@@ -394,7 +394,7 @@ function mountColumnVoting(ctx) {
         redraw();
       },
     },
-    { label: "Reset", secondary: true, onClick: () => { restart(); redraw(); } },
+    { label: "Restart trial", secondary: true, onClick: () => { restart(); redraw(); } },
   ]);
 
   const stage = buildStage(doc, root, VIEW_W, 300, "Per-column object evidence and consensus");

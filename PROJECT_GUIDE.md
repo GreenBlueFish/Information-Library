@@ -754,6 +754,24 @@ in `MATRIX3_OPTIONS`), `around`, `up` (the probe's direction), `k`, `azimuth`,
 `elevation`. Adding a preset is one line in `MATRICES2` or `MATRICES3`. Tests:
 `tests/src/widgets/eigen.test.js` checks every eigenpair against Av = λv.
 
+### 7.8 What every demo gets: Reset and fit-to-window
+
+`mountWidget` passes every widget through `src/widgets/demo-shell.js`, so a new type needs no code for either:
+
+- **↺ Reset demo**, top right of the card. It destroys the widget and mounts it again from the page's spec, so
+  sliders, presets, walk-through step, 3D view and simulation state are as the page first opened. Don't add a
+  widget-level button called "Reset"; name a partial one for what it does ("Restart trial", "Forget learning").
+- **Layout.** Drawings are capped to the viewport; controls and readouts sit beside them on a wide card and under
+  them on a narrow one ("Demo layout" in `assets/css/alexandria.css`).
+
+For this a widget must: append one `.widget` card to its container (`buildFrame`); put drawings in `.widget__plot`
+hosts whose `<svg>` has a `viewBox`; put controls in `.widget__controls` / `.widget__actions` (everything else is
+treated as a readout); build everything before mount returns, without appending to the card later; not change
+`ctx.spec`; and have `destroy()` stop timers, sounds and outside listeners. `tests/src/widgets/demo-shell.test.js`
+runs Reset over the widgets the pages use.
+
+---
+
 ## 8. Optional: serving over a static server (the `file://` tip)
 
 The site is designed to open straight from disk, but page content is loaded via

@@ -28,6 +28,8 @@
 //   15.3 an unregistered widget type shows a visible placeholder rather than
 //        halting rendering
 
+import { wrapDemo } from "./demo-shell.js";
+
 /**
  * The declarative spec for one widget, as it appears inside a page's `widget`
  * block (design.md — Model 4: WidgetSpec).
@@ -196,7 +198,7 @@ export function mountWidget(spec, container, options = {}) {
     spec,
     onState: options.onState,
   };
-  const instance = mountFn(ctx);
+  const instance = wrapDemo(mountFn, ctx);
 
   // Report the mounted instance to the per-render sink, if boot installed one,
   // so the boot wiring can destroy this render's widgets before re-rendering
