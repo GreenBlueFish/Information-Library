@@ -426,3 +426,11 @@ describe("widgets/sims (calculus)", () => {
     expect(SIMS.secant({}, { a: 1, h: 0.5 })[1].label).toBe("secant, slope 2.50");
   });
 });
+
+describe("widgets/sims (game theory)", () => {
+  it("mixed-guarantee: the worst case peaks at p = 3/7 with the value 1/7", () => {
+    const ends = (p) => SIMS["mixed-guarantee"]({}, { p })[0].points.map((pt) => pt.y);
+    expect(ends(3 / 7).every((y) => Math.abs(y - 1 / 7) < 1e-9)).toBe(true);
+    expect(SIMS["mixed-guarantee"]({}, { p: 0.8 })[0].label).toBe("your mix, held to -0.60");
+  });
+});

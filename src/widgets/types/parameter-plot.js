@@ -137,7 +137,7 @@ function mountParameterPlot(ctx) {
 
   /** Draw the plot from the CURRENT parameter state. */
   function redraw() {
-    plot.draw(simulate(config, state, params), { xLabel: config.xLabel, yLabel: config.yLabel });
+    plot.draw(simulate(config, state, params), { xLabel: config.xLabel, yLabel: config.yLabel, yMin: config.yMin, yMax: config.yMax });
   }
 
   // First paint: draw synchronously so the declared defaults are reflected
