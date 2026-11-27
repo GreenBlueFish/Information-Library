@@ -114,7 +114,7 @@ Where content, code, CSS, and governance material live:
 │       ├── brain/               # Brain & Neuromorphic: snn/, neuroscience/, foundations/,
 │       │                        #   neuromorphic-hardware/, computational-cortical-columns/.
 │       ├── electronics/         # analog-design/, ngspice/, communication-protocols/.
-│       ├── math/                # calculus/, game-theory/ (starter topics).
+│       ├── math/                # calculus/, game-theory/, the transforms, eigenvalues/.
 │       ├── finance/             # investing/.
 │       ├── games/               # poker/, racing/.
 │       └── credits/             # The one Image Credits page (hidden from the nav).
@@ -586,7 +586,8 @@ Guidance:
   with the blocks you need. `content/pages/brain/snn/index.json` is a good prose/list/
   callout template; `content/pages/brain/snn/neuron-models/index.json` additionally shows a
   `code` block and a `parameter-plot` **widget** block. The `calculus/` and
-  `game-theory/` folders are deliberately template topics to clone from.
+  `game-theory/` lessons show `table`, `math` and `problem` blocks alongside a
+  `parameter-plot`.
 
 ---
 
@@ -608,7 +609,9 @@ the simulators listed in `src/widgets/sims/index.js` (e.g. `"lif"`,
 Each control's `key` is the simulator parameter it drives; read the simulator's
 source for its keys and defaults, and any key you leave out keeps its default
 (a `config` field of the same name overrides that default). `config.xLabel` and
-`config.yLabel` title the axes. Without `config.sim` the widget draws its
+`config.yLabel` title the axes; `config.yMin` / `config.yMax` widen the y axis
+to include those values (they never clip data), so the axis stays put while a
+control moves the curves. Without `config.sim` the widget draws its
 generic example curves. Adding a simulator is one pure function
 `(config, state) => PlotSeries[]` plus a line in `sims/index.js`, with a case
 in `tests/src/widgets/sims.test.js`.

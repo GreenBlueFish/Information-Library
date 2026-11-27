@@ -47,7 +47,7 @@
  * The handle returned by {@link makePlot}.
  *
  * @typedef {Object} PlotHandle
- * @property {(series: PlotSeries[], axes?: {xLabel?: string, yLabel?: string}) => void} draw
+ * @property {(series: PlotSeries[], axes?: {xLabel?: string, yLabel?: string, yMin?: number, yMax?: number}) => void} draw
  *   Render (or re-render) the
  *   given series. Calling `draw` again fully replaces the previous drawing, so
  *   it is safe to call on every parameter change.
@@ -219,9 +219,9 @@ function buildSvg(list, axes = {}) {
 /**
  * Compute the data bounds across all series, guaranteeing a non-zero span so a
  * flat or single-point series still draws on a sensible axis.
- * @param {Array<{points: Array<{x:number,y:number}>}>} list
  * `yMin` / `yMax`, when given, widen the y range to include them, so an axis can
  * stay put while a parameter changes. They never clip data.
+ * @param {Array<{points: Array<{x:number,y:number}>}>} list
  * @param {{yMin?:number,yMax?:number}} [limits]
  * @returns {{minX:number,maxX:number,minY:number,maxY:number,spanX:number,spanY:number}}
  */
