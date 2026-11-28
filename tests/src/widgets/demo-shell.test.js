@@ -44,7 +44,7 @@ function pageSpecs() {
 /** Everything a reader can see: the markup and what each control holds. */
 function snapshot(box) {
   const values = [...box.querySelectorAll("input, select")].map((el) => String(el.value));
-  return box.innerHTML.replace(/eg-clip-\d+/g, "eg-clip") + "|" + values.join(",");
+  return box.innerHTML.replace(/-(p?)clip-\d+/g, "-$1clip") + "|" + values.join(",");
 }
 
 function fire(el, type) {
