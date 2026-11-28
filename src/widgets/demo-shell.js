@@ -46,7 +46,7 @@ function decorate(root, onReset) {
   if (title) head.appendChild(title);
   const reset = make("widget__reset", "button");
   reset.type = "button";
-  reset.textContent = "↺ Reset demo";
+  reset.textContent = "Reset demo";
   reset.title = "Put this demo back to the page's settings";
   reset.addEventListener("click", onReset);
   head.appendChild(reset);

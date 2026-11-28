@@ -758,7 +758,7 @@ in `MATRIX3_OPTIONS`), `around`, `up` (the probe's direction), `k`, `azimuth`,
 
 `mountWidget` passes every widget through `src/widgets/demo-shell.js`, so a new type needs no code for either:
 
-- **↺ Reset demo**, top right of the card. It destroys the widget and mounts it again from the page's spec, so
+- **Reset demo**, top right of the card. It destroys the widget and mounts it again from the page's spec, so
   sliders, presets, walk-through step, 3D view and simulation state are as the page first opened. Don't add a
   widget-level button called "Reset"; name a partial one for what it does ("Restart trial", "Forget learning").
 - **Layout.** Drawings are capped to the viewport; controls and readouts sit beside them on a wide card and under

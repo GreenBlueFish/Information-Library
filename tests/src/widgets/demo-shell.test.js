@@ -100,6 +100,7 @@ describe("widgets/demo-shell: Reset on every demo", () => {
           expect(box.querySelectorAll(".widget__head > .widget__reset").length).toBe(1);
           for (let round = 0; round < 2; round++) {
             disturb(box);
+            expect(snapshot(box) !== original).toBe(true);
             fire(box.querySelector(".widget__reset"), "click");
             expect(snapshot(box)).toBe(original);
           }
