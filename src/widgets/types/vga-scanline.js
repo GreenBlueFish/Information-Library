@@ -193,7 +193,7 @@ function mountVgaScanline(ctx) {
     },
     { label: "Jump to HSYNC", secondary: true, onClick: () => { jumpTo("h"); redraw(); } },
     { label: "Jump to VSYNC", secondary: true, onClick: () => { jumpTo("v"); redraw(); } },
-    { label: "Reset", secondary: true, onClick: () => { reset(); redraw(); } },
+    { label: "Restart scan", secondary: true, onClick: () => { reset(); redraw(); } },
   ]);
   playButton = actions.buttons[1];
   playButton.setAttribute("aria-pressed", "false");

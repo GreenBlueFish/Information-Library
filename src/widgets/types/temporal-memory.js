@@ -500,7 +500,7 @@ function mountTemporalMemory(ctx) {
       },
     },
     {
-      label: "Reset",
+      label: "Forget learning",
       secondary: true,
       onClick: () => {
         rebuild(false);
