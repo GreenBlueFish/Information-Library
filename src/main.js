@@ -127,6 +127,8 @@ import "./widgets/types/eigen-plane.js";
 import "./widgets/types/eigen-3d.js";
 import "./widgets/types/state-plane.js";
 import "./widgets/types/state-3d.js";
+import "./widgets/types/phase-portrait.js";
+import "./widgets/types/phase-3d.js";
 import "./widgets/types/conv-sequence.js";
 
 /**

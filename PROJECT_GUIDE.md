@@ -792,6 +792,28 @@ to turn. Adding a system is one entry in `SYSTEMS2` or `SYSTEMS3`. Tests:
 `tests/src/widgets/statespace.test.js` checks simulations against e^(At),
 transfer functions against C(sI − A)⁻¹B, and the placed poles.
 
+### 7.9 The phase-space widgets
+
+`phase-portrait` (`src/widgets/types/phase-portrait.js`, maths in
+`src/widgets/sims/phase.js`, example page `math/phase-space`) shows a nonlinear
+system with two states: the phase plane (arrows, nullclines by marching
+squares, fixed points found by Newton's method and classified from the
+Jacobian's trace and determinant, saddle manifolds, the path from the start,
+optionally a whole portrait; clicking the plane moves the start), the states
+against time, and either the trace–determinant plane or the bifurcation diagram
+(fixed points, and cycle extremes for the oscillators, for μ from −2 to 2).
+Keys, in order: `system` (a name in `FLOW2_OPTIONS`), `mu`, `x0`, `y0`, `lines`,
+`paths`, `diagram`. Choosing a system resets `mu` and the start to the preset's
+own. Adding a system is one entry in `FLOWS2` with `f`, `jac`, `view`, `x0`,
+`tEnd`; keep its interesting μ inside −2…2. `phase-3d` follows the Lorenz,
+Rössler or Chen system in space, a second path started 10⁻⁶ away, the distance
+between them (log scale) and the return map of successive z maxima, with the
+largest Lyapunov exponent in the readout. Keys: `system` (`FLOW3_OPTIONS`),
+`mu` (0 to 40), `twin`, `azimuth`, `elevation`. Both have the 8-step Next step ▶
+walk-through and Play ▶. Tests: `tests/src/widgets/phase.test.js` checks the
+fixed points and Jacobians, RK4 conservation, the Van der Pol and Hopf cycles
+and the Lorenz exponent against published values.
+
 ## 8. Optional: serving over a static server (the `file://` tip)
 
 The site is designed to open straight from disk, but page content is loaded via
