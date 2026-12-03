@@ -47,7 +47,7 @@
  * The handle returned by {@link makePlot}.
  *
  * @typedef {Object} PlotHandle
- * @property {(series: PlotSeries[], axes?: {xLabel?: string, yLabel?: string}) => void} draw
+ * @property {(series: PlotSeries[], axes?: {xLabel?: string, yLabel?: string, yMin?: number, yMax?: number}) => void} draw
  *   Render (or re-render) the
  *   given series. Calling `draw` again fully replaces the previous drawing, so
  *   it is safe to call on every parameter change.
@@ -184,7 +184,7 @@ function buildSvg(list, axes = {}) {
   svg.setAttribute("role", "img");
   svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
 
-  const bounds = computeBounds(list);
+  const bounds = computeBounds(list, axes);
   const area = {
     left: MARGIN.left,
     right: VIEW.width - MARGIN.right,
@@ -219,10 +219,13 @@ function buildSvg(list, axes = {}) {
 /**
  * Compute the data bounds across all series, guaranteeing a non-zero span so a
  * flat or single-point series still draws on a sensible axis.
+ * `yMin` / `yMax`, when given, widen the y range to include them, so an axis can
+ * stay put while a parameter changes. They never clip data.
  * @param {Array<{points: Array<{x:number,y:number}>}>} list
+ * @param {{yMin?:number,yMax?:number}} [limits]
  * @returns {{minX:number,maxX:number,minY:number,maxY:number,spanX:number,spanY:number}}
  */
-function computeBounds(list) {
+function computeBounds(list, limits = {}) {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const s of list) {
     for (const p of s.points) {
@@ -234,6 +237,8 @@ function computeBounds(list) {
   }
   // Fall back to a unit box when there is no data at all.
   if (!Number.isFinite(minX)) { minX = 0; maxX = 1; minY = 0; maxY = 1; }
+  if (Number.isFinite(limits.yMin)) minY = Math.min(minY, limits.yMin);
+  if (Number.isFinite(limits.yMax)) maxY = Math.max(maxY, limits.yMax);
 
   let spanX = maxX - minX;
   let spanY = maxY - minY;

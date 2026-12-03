@@ -23,11 +23,13 @@ import * as qrc from "./qrc.js";
 import * as quantum from "./quantum.js";
 import * as probability from "./probability.js";
 import * as calculus from "./calculus.js";
+import * as gameTheory from "./game-theory.js";
 
 export const SIMS = {
   "limit-band": calculus.limitBand,
   secant: calculus.secant,
   riemann: calculus.riemann,
+  "mixed-guarantee": gameTheory.mixedGuarantee,
   "esn-memory": qrc.esnMemory,
   "qrc-memory": qrc.qrcMemory,
   "qrc-phase": qrc.qrcPhase,

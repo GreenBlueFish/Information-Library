@@ -32,7 +32,7 @@ export function stdpWindow(config, state) {
 /**
  * Triplet STDP (Pfister & Gerstner 2006, minimal all-to-all model, visual
  * cortex fit): total weight change after 60 pre-post pairings, against pairing
- * frequency, for dt = +10 ms and -10 ms. Pair-only STDP gives a flat line;
+ * frequency, for dt = +10 ms and -10 ms. Pair-only STDP (A3+ = 0) loses the LTP and only grows more negative with frequency;
  * the triplet term adds LTP that grows with frequency.
  */
 export function stdpTriplet(config, state) {
