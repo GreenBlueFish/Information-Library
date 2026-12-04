@@ -817,6 +817,24 @@ walk-through and Play ▶. Tests: `tests/src/widgets/phase.test.js` checks the
 fixed points and Jacobians, RK4 conservation, the Van der Pol and Hopf cycles
 and the Lorenz exponent against published values.
 
+### 7.10 The complex analysis widgets
+
+`complex-map` (`src/widgets/types/complex-map.js`, maths in
+`src/widgets/sims/complex.js`, example page `math/complex-analysis`) draws
+w = f(z) as a map: the z-plane with a square or polar grid, a probe (click the
+plane to move it) and a small square round it, their images in the w-plane, and
+an optional colour wash. Keys, in order: `fn` (a name in `MAP_OPTIONS`), `re`,
+`im`, `grid`, `wash`. Adding a function is one entry in `MAP_FUNCS` with `f`,
+`df` (null if not analytic), the w-window `wview`, `cut` for a branch cut along
+the negative real axis, `singular` and `note`. `contour-3d` draws log₁₀|f| as a
+3D surface with a circle on it, the plane from above with the poles and
+residues, the integrand f(z(t))·z′(t) and the running total of (1/2πi)∫ f dz;
+`contourRunAccurate` refines the mesh when the circle passes close to a pole.
+Keys: `fn` (`CONTOUR_OPTIONS`), `cx`, `cy`, `rho`, `dir`, `t`, `azimuth`,
+`elevation`. A new function is one entry in `CONTOUR_FUNCS` with its poles,
+orders and exact residues; the tests integrate round every listed pole to check
+them. Both have the Next step ▶ walk-through; `contour-3d` also has Trace ▶.
+
 ## 8. Optional: serving over a static server (the `file://` tip)
 
 The site is designed to open straight from disk, but page content is loaded via
