@@ -1,0 +1,425 @@
+{
+  "title": "Filter Banks and the Fast Wavelet Transform",
+  "intro": "The sums that carry one level of a wavelet transform to the next are digital filters followed by throwing away every second output. Seen that way, three questions can be answered with frequency responses: why nothing is lost although half of each output is discarded, what the two filters do to a signal, and why the whole transform costs less than a fast Fourier transform.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One level as filtering"
+    },
+    {
+      "type": "prose",
+      "text": "Start with a list $s[0], \\ldots, s[N-1]$, with $N$ even, and a low-pass filter $h$ with $L$ entries. The high-pass filter is built from it as $g[n] = (-1)^n h[L-1-n]$. One level of analysis computes, for $k = 0, \\ldots, N/2 - 1$,"
+    },
+    {
+      "type": "math",
+      "tex": "a[k] = \\sum_{n=0}^{L-1} h[n]\\, s[2k + n], \\qquad d[k] = \\sum_{n=0}^{L-1} g[n]\\, s[2k + n]",
+      "caption": "indices are taken modulo N: the list is treated as periodic"
+    },
+    {
+      "type": "prose",
+      "text": "Each sum is the dot product of the filter with a window of the signal, and the window jumps two places between outputs. Compare with convolution, $\\sum_n h[n]\\, s[m - n]$, which reads the signal backwards. Ours reads forwards, so it is convolution with the time-reversed filter $h[-n]$, followed by keeping only the even outputs $m = 2k$. That second operation is called downsampling by 2. The sliding sum itself is explained on Discrete Convolution (#/math/convolution/discrete)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A level by hand with four taps"
+    },
+    {
+      "type": "prose",
+      "text": "Take the Daubechies four-tap filter, derived on Daubechies Wavelets (#/math/wavelets/daubechies):"
+    },
+    {
+      "type": "math",
+      "tex": "h = (0.48296,\\; 0.83652,\\; 0.22414,\\; -0.12941), \\qquad g = (-0.12941,\\; -0.22414,\\; 0.83652,\\; -0.48296)"
+    },
+    {
+      "type": "prose",
+      "text": "Apply it to $s = (9, 7, 3, 5, 6, 10, 2, 6)$. The first approximation uses samples 0 to 3:"
+    },
+    {
+      "type": "math",
+      "tex": "a[0] = 0.48296 \\times 9 + 0.83652 \\times 7 + 0.22414 \\times 3 - 0.12941 \\times 5 = 10.228"
+    },
+    {
+      "type": "prose",
+      "text": "The next window starts at sample 2, then 4, then 6. The last one runs off the end and wraps round to use $s[6], s[7], s[0], s[1]$. The results are"
+    },
+    {
+      "type": "math",
+      "tex": "a = (10.228,\\; 5.682,\\; 10.935,\\; 7.096), \\qquad d = (-2.639,\\; -1.319,\\; -4.243,\\; 2.544)"
+    },
+    {
+      "type": "prose",
+      "text": "The energy check: $\\sum a^2 = 306.82$ and $\\sum d^2 = 33.18$, together 340, the energy of $s$. Eight numbers went in and eight came out with the same energy, which strongly suggests that nothing was lost."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Synthesis"
+    },
+    {
+      "type": "prose",
+      "text": "Because the eight windows (four of $h$, four of $g$, each shifted by an even amount) are perpendicular and of length 1, the transform is orthogonal and its inverse is the transpose. Each coefficient puts back its own filter, scaled, at its own place:"
+    },
+    {
+      "type": "math",
+      "tex": "s[m] = \\sum_k \\left( h[m - 2k]\\, a[k] + g[m - 2k]\\, d[k] \\right)"
+    },
+    {
+      "type": "prose",
+      "text": "In filter language: insert a zero after every coefficient (upsampling by 2), filter with $h$ or $g$, now run the ordinary way round, and add the two outputs. The pair of analysis and synthesis is a two-channel filter bank, and the two streams of coefficients are its subbands."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What downsampling does to a spectrum"
+    },
+    {
+      "type": "prose",
+      "text": "Describe filters by their frequency responses, with $\\omega$ in radians per sample and the library's convention $e^{-j\\omega n}$:"
+    },
+    {
+      "type": "math",
+      "tex": "H(e^{j\\omega}) = \\sum_n h[n]\\, e^{-j\\omega n}, \\qquad G(e^{j\\omega}) = \\sum_n g[n]\\, e^{-j\\omega n}"
+    },
+    {
+      "type": "prose",
+      "text": "Below, $H(\\omega)$ is short for $H(e^{j\\omega})$, and $S(\\omega)$ is the transform of the signal. The filters are real. Filtering with the reversed filter gives the spectrum $H^{*}(\\omega) S(\\omega)$. Throwing away the odd outputs and later putting zeros in their place is the same as multiplying the filtered list $v[m]$ by $(1 + (-1)^m)/2$. Since $(-1)^m = e^{j\\pi m}$, the second half of that is a copy of the spectrum moved by $\\pi$:"
+    },
+    {
+      "type": "math",
+      "tex": "V(\\omega) \\to \\tfrac12 \\left[ V(\\omega) + V(\\omega + \\pi) \\right]"
+    },
+    {
+      "type": "prose",
+      "text": "The extra term $V(\\omega + \\pi)$ is aliasing: a frequency has become indistinguishable from its partner half a turn away, exactly as on Sampling and the DFT (#/math/fourier-transform/sampling-and-dft). Each channel alone aliases."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Perfect reconstruction"
+    },
+    {
+      "type": "prose",
+      "text": "Put the synthesis filter after the zeros and add the two channels. The output spectrum is"
+    },
+    {
+      "type": "math",
+      "tex": "\\hat{S}(\\omega) = \\tfrac12 \\left[ H(\\omega) H^{*}(\\omega) + G(\\omega) G^{*}(\\omega) \\right] S(\\omega)"
+    },
+    {
+      "type": "math",
+      "tex": "\\qquad \\quad + \\tfrac12 \\left[ H(\\omega) H^{*}(\\omega + \\pi) + G(\\omega) G^{*}(\\omega + \\pi) \\right] S(\\omega + \\pi)"
+    },
+    {
+      "type": "prose",
+      "text": "For the output to equal the input for every signal, the bracket on $S$ must be 2 and the bracket on the aliased copy must vanish:"
+    },
+    {
+      "type": "math",
+      "tex": "|H(\\omega)|^2 + |G(\\omega)|^2 = 2"
+    },
+    {
+      "type": "math",
+      "tex": "H(\\omega) H^{*}(\\omega + \\pi) + G(\\omega) G^{*}(\\omega + \\pi) = 0"
+    },
+    {
+      "type": "prose",
+      "text": "Now see how the choice of $g$ meets both. Insert $g[n] = (-1)^n h[L-1-n]$ into the sum and rename $m = L - 1 - n$. With $L$ even this gives"
+    },
+    {
+      "type": "math",
+      "tex": "G(\\omega) = -e^{-j\\omega(L-1)}\\, H^{*}(\\omega + \\pi)"
+    },
+    {
+      "type": "prose",
+      "text": "So $|G(\\omega)| = |H(\\omega + \\pi)|$. Replacing $\\omega$ by $\\omega + \\pi$ gives $G(\\omega + \\pi) = -e^{-j(\\omega + \\pi)(L-1)} H^{*}(\\omega)$. Multiply $G(\\omega)$ by the conjugate of this:"
+    },
+    {
+      "type": "math",
+      "tex": "G(\\omega)\\, G^{*}(\\omega + \\pi) = e^{j\\pi(L-1)}\\, H^{*}(\\omega + \\pi)\\, H(\\omega) = -H(\\omega)\\, H^{*}(\\omega + \\pi)"
+    },
+    {
+      "type": "prose",
+      "text": "because $L - 1$ is odd. The aliasing bracket cancels identically, for any $h$. What remains is one condition on the low-pass filter:"
+    },
+    {
+      "type": "math",
+      "tex": "|H(\\omega)|^2 + |H(\\omega + \\pi)|^2 = 2",
+      "caption": "the condition for perfect reconstruction with an orthogonal bank"
+    },
+    {
+      "type": "prose",
+      "text": "In terms of the taps this is the statement $\\sum_n h[n] h[n - 2m] = 1$ for $m = 0$ and 0 otherwise. The aliasing in the two channels is not prevented. It is made equal and opposite, so that it disappears in the sum."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Watch the aliases cancel"
+    },
+    {
+      "type": "prose",
+      "text": "Use Haar and the tone $s[n] = \\cos(0.8 \\pi n)$, 20 samples taken as periodic. For Haar, $|H(\\omega)| = \\sqrt{2}\\, |\\cos(\\omega/2)|$ and $|G(\\omega)| = \\sqrt{2}\\, |\\sin(\\omega/2)|$. Rebuild from the low channel alone, setting $d = 0$. The result contains two frequencies:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "the original $0.8\\pi$ with amplitude $\\cos^2(0.4\\pi) = 0.0955$,",
+        "an alias at $0.2\\pi$ with amplitude $\\cos(0.4\\pi) \\sin(0.4\\pi) = 0.2939$."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The alias is three times larger than what survives of the real tone. The high channel alone gives the original with amplitude $\\sin^2(0.4\\pi) = 0.9045$ and the same alias with the opposite sign. Add them: amplitude $0.0955 + 0.9045 = 1$ at $0.8\\pi$, and nothing at $0.2\\pi$."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The two responses"
+    },
+    {
+      "type": "prose",
+      "text": "The table gives $|H|$ and $|G|$ for the three filters of the viewer."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Frequency",
+        "Haar, low / high",
+        "Daubechies 4, low / high",
+        "Daubechies 8, low / high"
+      ],
+      "rows": [
+        [
+          "0",
+          "1.414 / 0",
+          "1.414 / 0",
+          "1.414 / 0"
+        ],
+        [
+          "$\\pi/4$",
+          "1.307 / 0.541",
+          "1.373 / 0.341",
+          "1.406 / 0.149"
+        ],
+        [
+          "$\\pi/2$",
+          "1 / 1",
+          "1 / 1",
+          "1 / 1"
+        ],
+        [
+          "$3\\pi/4$",
+          "0.541 / 1.307",
+          "0.341 / 1.373",
+          "0.149 / 1.406"
+        ],
+        [
+          "$\\pi$",
+          "0 / 1.414",
+          "0 / 1.414",
+          "0 / 1.414"
+        ]
+      ],
+      "caption": "magnitudes of the frequency responses; in every cell the squares add to 2"
+    },
+    {
+      "type": "prose",
+      "text": "Each high-pass magnitude is the low-pass magnitude read backwards: $|G(\\omega)| = |H(\\pi - \\omega)|$, a mirror image about $\\pi/2$. Filters related in this way are called quadrature mirror filters. The name was first used for the choice $g[n] = (-1)^n h[n]$ of Croisier, Esteban and Galand in the 1970s, which cancels aliasing but, with finitely many taps, gives exact reconstruction only in the two-tap case. The reversed and sign-flipped choice used here, found by Smith and Barnwell and by Mintzer in the 1980s, is also called a conjugate quadrature filter pair; wavelet books often use the older name for both. With more taps the cut between low and high becomes sharper."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The pyramid"
+    },
+    {
+      "type": "prose",
+      "text": "The full transform repeats the level on the approximations only. This is Mallat's pyramid algorithm: split $N$ samples into $a_1$ and $d_1$, then $a_1$ into $a_2$ and $d_2$, and so on to level $J$. The details are stored and never touched again. The total is $N/2 + N/4 + \\cdots + N/2^J$ details and $N/2^J$ approximations, again $N$ numbers. For a periodic transform of this kind, $N$ must be divisible by $2^J$."
+    },
+    {
+      "type": "prose",
+      "text": "In frequency terms, ideally, $d_1$ holds the upper half of the band $\\pi/2$ to $\\pi$, $d_2$ the band $\\pi/4$ to $\\pi/2$, $d_3$ the next octave down, and $a_J$ everything below $\\pi/2^J$. Real filters overlap at the edges, as the table shows. The low bands get finer frequency resolution and fewer, longer-spaced coefficients."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-dwt",
+        "title": "A spike split level by level",
+        "params": [
+          {
+            "key": "data",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "blocks",
+              "smooth wave",
+              "wave with a spike",
+              "noisy blocks",
+              "noisy smooth wave"
+            ],
+            "default": "wave with a spike"
+          },
+          {
+            "key": "filter",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Haar (2 taps)",
+              "Daubechies (4 taps)",
+              "Daubechies (8 taps)"
+            ],
+            "default": "Daubechies (4 taps)"
+          },
+          {
+            "key": "J",
+            "label": "Levels J",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 1
+          },
+          {
+            "key": "keep",
+            "label": "Details kept (percent)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 100
+          },
+          {
+            "key": "mode",
+            "label": "Thresholding",
+            "control": "select",
+            "options": [
+              "hard threshold",
+              "soft threshold"
+            ],
+            "default": "hard threshold"
+          },
+          {
+            "key": "look",
+            "label": "Show the wavelet of level",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "With one level, the solid curve in the panel coarse part and detail part still holds both the wave and most of the spike, because the spike is several samples wide. The dotted curve is flat except for a small ripple at the spike, swinging about 0.24 either side of zero. In the tiling, a few boxes of row d1, a little to the right of the middle, have a different colour from the rest: the largest detail there is 0.321, while away from the spike none exceeds 0.002. Move Details kept (percent) to 10: 13 of the 128 details remain, the six largest of them at the spike, and the difference from the samples is only 0.0006. At 0 percent it is 0.0325. Now put Details kept (percent) back to 100 and raise Levels J to 4: three more detail rows appear as the approximation is split again. The spike produces one prominent box in d3 (1.90) and one in d4 (1.92), while most of the slow wave stays in a4."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The operation count"
+    },
+    {
+      "type": "prose",
+      "text": "At a level whose input has length $M$, each of the two filters produces $M/2$ outputs at $L$ multiplications each: $ML$ multiplications in all, and $M(L - 1)$ additions. Computing only the outputs that are kept is the whole point: there is no need to filter and then discard. The input lengths are $N, N/2, N/4, \\ldots$, whose sum is less than $2N$ however many levels are used. So"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{multiplications} < 2 N L"
+    },
+    {
+      "type": "prose",
+      "text": "For $N = 256$ and $J = 4$ the inputs are $256 + 128 + 64 + 32 = 480$: that is 960 multiplications for Haar (before any shortcut), 1920 for four taps and 3840 for eight. A radix-2 fast Fourier transform of 256 points uses, by the count on The Fast Fourier Transform (#/math/fourier-transform/fft), $(N/2) \\log_2 N = 1024$ complex multiplications, each worth 4 real ones in the plain method: 4096."
+    },
+    {
+      "type": "prose",
+      "text": "The difference grows with length. For $N = 1\\,048\\,576$ and an eight-tap filter taken to full depth, the wavelet transform needs under $16.8$ million real multiplications; the same FFT count gives $10.5$ million complex ones, about 42 million real. The wavelet transform is proportional to $N$, the FFT to $N \\log N$. They do different jobs, of course: one gives octave bands localised in time, the other $N$ equally spaced frequencies. Long filters can themselves be applied with the FFT, see Fast Convolution with the FFT (#/math/convolution/fast-convolution), but for filters this short the direct sum is cheaper."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The ends of the signal"
+    },
+    {
+      "type": "prose",
+      "text": "A filter near the last sample needs samples that do not exist. The viewer, like this page, wraps round: the signal is treated as periodic. This keeps the transform orthogonal with exactly $N$ coefficients, but if the two ends do not match, the wrap is a jump and creates large details there. Take the ramp $s = (0, 1, \\ldots, 7)$ with four taps. A filter with two vanishing moments gives zero detail on a straight line, and indeed $d = (0, 0, 0, -2.828)$: only the window that wraps, over $6, 7, 0, 1$, sees anything. Other remedies are mirroring the signal at its ends, which suits symmetric filters (see Wavelets for Images (#/math/wavelets/images)), padding, or special boundary filters."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where do the first coefficients come from?"
+    },
+    {
+      "type": "prose",
+      "text": "The pyramid starts from $a_0[n] = \\int f(t) \\phi(t - n)\\, dt$, but what we are given is samples. The usual shortcut, which the viewer takes, is to use the samples themselves as $a_0$. Strang and Nguyen call it a wavelet crime. It is harmless for the arithmetic, since analysis followed by synthesis still returns the samples exactly. It does change what the coefficients mean. For a smooth $f$, the integral is close to the value of $f$ at the centre of mass of $\\phi$:"
+    },
+    {
+      "type": "math",
+      "tex": "a_0[n] \\approx f(n + \\mu), \\qquad \\mu = \\int t\\, \\phi(t)\\, dt = \\frac{1}{\\sqrt{2}} \\sum_n n\\, h[n]"
+    },
+    {
+      "type": "prose",
+      "text": "The second formula follows by inserting the two-scale equation into the integral, which gives $\\mu = \\mu/2 + \\sum n h[n] / (2\\sqrt{2})$. For four taps $\\mu = (3 - \\sqrt{3})/2 = 0.634$ of a sample. Take the viewer's smooth wave and compute the true integrals (with unit sample spacing, $\\phi$ of area 1). They differ from the samples by up to $0.070$, but from the wave evaluated $0.634$ of a sample later by at most $0.00002$. So the shortcut is mostly a small delay. In physical units with spacing $\\Delta t$, an orthonormal coefficient is approximately $\\sqrt{\\Delta t}$ times such a value. When accurate projections matter, a short prefilter turns samples into better starting coefficients."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Check yourself"
+    },
+    {
+      "type": "problem",
+      "title": "Haar as a filter bank",
+      "text": "For the Haar filter, verify the perfect reconstruction condition from the frequency response.",
+      "solution": [
+        "$H(\\omega) = (1 + e^{-j\\omega})/\\sqrt{2} = \\sqrt{2}\\, e^{-j\\omega/2} \\cos(\\omega/2)$.",
+        "So $|H(\\omega)|^2 = 2 \\cos^2(\\omega/2)$.",
+        "Then $|H(\\omega + \\pi)|^2 = 2 \\cos^2(\\omega/2 + \\pi/2) = 2 \\sin^2(\\omega/2)$.",
+        "The sum is $2 (\\cos^2 + \\sin^2) = 2$."
+      ],
+      "answer": "The two squared magnitudes add to 2 at every frequency"
+    },
+    {
+      "type": "problem",
+      "title": "A filter that fails",
+      "text": "Does $h = (\\tfrac{\\sqrt{2}}{4}, \\tfrac{\\sqrt{2}}{2}, \\tfrac{\\sqrt{2}}{4})$, a smoothing filter with $H(0) = \\sqrt{2}$, satisfy the condition?",
+      "solution": [
+        "$H(\\omega) = \\sqrt{2}\\, e^{-j\\omega} (1 + \\cos\\omega)/2$.",
+        "So $|H(\\omega)|^2 + |H(\\omega + \\pi)|^2 = \\tfrac12 [(1 + \\cos\\omega)^2 + (1 - \\cos\\omega)^2] = 1 + \\cos^2\\omega$.",
+        "This equals 2 only where $\\cos\\omega = \\pm 1$. At $\\omega = \\pi/2$ it is 1."
+      ],
+      "answer": "No: it cannot be the low-pass filter of an orthogonal bank"
+    },
+    {
+      "type": "problem",
+      "title": "Count the work",
+      "text": "How many multiplications does a full-depth transform of $N = 64$ samples need with the four-tap filter, going down to one approximation?",
+      "solution": [
+        "The input lengths are $64, 32, 16, 8, 4, 2$: six levels.",
+        "Their sum is 126.",
+        "With $L = 4$ multiplications per input sample: $126 \\times 4 = 504$.",
+        "This is below the bound $2NL = 512$. The last level, on 2 samples with 4 taps, works because the indices wrap round."
+      ],
+      "answer": "504"
+    },
+    {
+      "type": "prose",
+      "text": "Next: choosing the taps, in Daubechies Wavelets (#/math/wavelets/daubechies)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sources and further reading"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Stéphane Mallat, A theory for multiresolution signal decomposition: the wavelet representation, IEEE Transactions on Pattern Analysis and Machine Intelligence 11 (1989), 674–693.",
+        "Mark J. T. Smith and Thomas P. Barnwell, Exact reconstruction techniques for tree-structured subband coders, IEEE Transactions on Acoustics, Speech, and Signal Processing 34 (1986), 434–441.",
+        "Gilbert Strang and Truong Nguyen, Wavelets and Filter Banks (Wellesley-Cambridge Press, 1996).",
+        "Martin Vetterli, Jelena Kovačević and Vivek K Goyal, Foundations of Signal Processing (Cambridge University Press, 2014).",
+        "Stéphane Mallat, A Wavelet Tour of Signal Processing: The Sparse Way, 3rd edition (Academic Press, 2009)."
+      ]
+    }
+  ]
+}

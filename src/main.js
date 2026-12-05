@@ -134,6 +134,8 @@ import "./widgets/types/complex-map.js";
 import "./widgets/types/contour-3d.js";
 import "./widgets/types/green-string.js";
 import "./widgets/types/green-field.js";
+import "./widgets/types/wavelet-cwt.js";
+import "./widgets/types/wavelet-dwt.js";
 
 /**
  * @typedef {import("./router.js").TopicNode} TopicNode

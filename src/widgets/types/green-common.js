@@ -68,7 +68,7 @@ export function pen(doc, svg) {
 /**
  * Draw the 3D surface in the top part of the stage. Returns S(a, b, h), the
  * screen point of fractions (a, b) at height fraction h (clamped).
- * o: { height, inside, az, el, focus, aLabel, bLabel }.
+ * o: { height, inside, az, el, focus, aLabel, bLabel, n (quads per side, default 40) }.
  */
 export function drawSurface(p, o) {
   const g = p.panel(0, 0, W, H3, o.focus);
@@ -85,7 +85,7 @@ export function drawSurface(p, o) {
   const S = (a, b, h) => scr(P(2 * a - 1, 2 * b - 1, LIFT * clamp(h)));
   const floor = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => S(a, b, 0));
   p.add(g, "path", { d: `${poly(floor)} Z`, class: "zs-floor" });
-  for (const q of surfaceQuads(o.height, o.az, o.el, 40, o.inside)) {
+  for (const q of surfaceQuads(o.height, o.az, o.el, o.n ?? 40, o.inside)) {
     p.add(g, "path", { d: `${poly(q.pts.map(scr))} Z`, class: `zs-face zs-band-${q.band}${q.inside ? "" : " zs-face--outside"}` });
   }
   const la = scr(P(1.14, -1, 0)), lb = scr(P(-1.14, 0.3, 0));
@@ -97,7 +97,7 @@ export function drawSurface(p, o) {
 
 /**
  * A line plot. o: { x, y, w, h, title, xr: [lo, hi], curves: [{ pts: [[x, y]], cls }],
- * marks: [{ x, label }], dots: [{ x, y }], foot, focus, id, cap }.
+ * marks: [{ x, label }], dots: [{ x, y }], foot, focus, id, cap, ticks: [[x, text]] }.
  */
 export function drawPlot(p, o) {
   const g = p.panel(o.x, o.y, o.w, o.h, o.focus);
@@ -118,7 +118,8 @@ export function drawPlot(p, o) {
     p.text(g, left - 4, Y(v) + 4, sfmt(v, 3), "sim-label zs-hint", "end");
   }
   const xs = niceStep(o.xr[1] - o.xr[0]);
-  for (let v = Math.ceil(o.xr[0] / xs - 1e-9) * xs; v <= o.xr[1] + 1e-9; v += xs) p.text(g, X(v), bot + 14, sfmt(v, 2), "sim-label zs-hint");
+  if (o.ticks) for (const [v, s] of o.ticks) p.text(g, X(v), bot + 14, s, "sim-label zs-hint");
+  else for (let v = Math.ceil(o.xr[0] / xs - 1e-9) * xs; v <= o.xr[1] + 1e-9; v += xs) p.text(g, X(v), bot + 14, sfmt(v, 2), "sim-label zs-hint");
   const body = p.add(g, "g", { "clip-path": `url(#${o.id})` });
   for (const m of o.marks ?? []) p.add(body, "path", { d: `M${X(m.x).toFixed(1)} ${top} V${bot}`, class: "zs-probe-line" });
   for (const c of o.curves) {
@@ -137,7 +138,8 @@ export function drawPlot(p, o) {
 /**
  * The widget shell: controls, buttons, stage, walk-through, readout, dragging.
  * o: { params, label, idle, steps(md), model(state), draw(p, md, state, step), readout(md),
- *      playLabel, play: { key, next(value) → value | null, start }, onStep(i, panel) }.
+ *      playLabel, play: { key, next(value) → value | null, start }, height (stage, default HGT),
+ *      drag (false: no surface to turn) }.
  */
 export function mountShell(ctx, o) {
   const spec = ctx.spec ?? {};
@@ -165,7 +167,8 @@ export function mountShell(ctx, o) {
       ticker.start(); setPressed(true); schedule();
     } },
   ]);
-  const stage = buildStage(doc, root, W, HGT, o.label);
+  const high = o.height ?? HGT;
+  const stage = buildStage(doc, root, W, high, o.label);
   const walk = doc.createElement("p");
   walk.className = "zs-walk";
   root.appendChild(walk);
@@ -190,8 +193,10 @@ export function mountShell(ctx, o) {
   };
   const onUp = () => { drag = null; };
   const handlers = [["pointerdown", onDown], ["pointermove", onMove], ["pointerup", onUp], ["pointercancel", onUp]];
-  for (const [n, h] of handlers) svg.addEventListener(n, h);
-  svg.classList?.add("zs-draggable");
+  if (o.drag !== false) {
+    for (const [n, h] of handlers) svg.addEventListener(n, h);
+    svg.classList?.add("zs-draggable");
+  }
 
   function schedule() {
     if (pending || destroyed) return;
