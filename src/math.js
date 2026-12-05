@@ -44,7 +44,7 @@ const OPS = {
   cdot: "·", times: "×", div: "÷", pm: "±", mp: "∓", ast: "∗", star: "⋆", circ: "∘",
   bullet: "∙", approx: "≈", sim: "∼", simeq: "≃", cong: "≅", equiv: "≡", propto: "∝",
   ne: "≠", neq: "≠", mid: "∣", le: "≤", leq: "≤", ge: "≥", geq: "≥", ll: "≪", gg: "≫",
-  lt: "<", gt: ">", in: "∈", notin: "∉", subset: "⊂", subseteq: "⊆", cup: "∪", cap: "∩",
+  lt: "<", gt: ">", in: "∈", notin: "∉", subset: "⊂", subseteq: "⊆", supset: "⊃", supseteq: "⊇", cup: "∪", cap: "∩",
   to: "→", rightarrow: "→", leftarrow: "←", Rightarrow: "⇒", Leftarrow: "⇐",
   leftrightarrow: "↔", Leftrightarrow: "⇔", mapsto: "↦", uparrow: "↑", downarrow: "↓",
   parallel: "∥", perp: "⊥", angle: "∠", deg: "°", prime: "′", ldots: "…", cdots: "⋯",
