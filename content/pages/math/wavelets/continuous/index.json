@@ -1,10 +1,739 @@
 {
   "title": "The Continuous Wavelet Transform",
-  "intro": "This page is being written.",
+  "intro": "Take one short wave. Stretch it, slide it along a signal, and at every stretch and every position write down how strongly the two agree. The result is a function of two variables that shows which wiggles happen when. This page builds that function carefully: why the definition carries a square root, what the numbers are for a plain sine, which frequency a scale stands for, when the signal can be recovered, how a computer evaluates it, and where a finite record can no longer be trusted.",
   "blocks": [
     {
+      "type": "heading",
+      "level": 2,
+      "text": "The definition, one piece at a time"
+    },
+    {
       "type": "prose",
-      "text": "This page is being written."
+      "text": "A fixed window gives the same resolution at every frequency, and Time and Frequency (#/math/wavelets/time-frequency) shows why that is a poor fit for many signals. The repair is to analyse with copies of one pulse at many widths. The pulse $\\psi(t)$ is called the mother wavelet. It has finite energy, it is concentrated near $t = 0$, and it oscillates about zero. The copy at position $b$ and scale $a > 0$ is"
+    },
+    {
+      "type": "math",
+      "tex": "\\psi_{a,b}(t) = \\frac{1}{\\sqrt{a}}\\, \\psi\\left( \\frac{t - b}{a} \\right)"
+    },
+    {
+      "type": "prose",
+      "text": "Read the argument from the inside. Subtracting $b$ moves the centre to $t = b$. Dividing by $a$ stretches: with $a = 2$ every feature of the pulse takes twice as long, with $a = 0.5$ half as long. The continuous wavelet transform of a signal $x(t)$ is the inner product of the signal with each copy:"
+    },
+    {
+      "type": "math",
+      "tex": "W(a,b) = \\int x(t)\\, \\psi_{a,b}^{*}(t)\\, dt = \\frac{1}{\\sqrt{a}} \\int x(t)\\, \\psi^{*}\\left( \\frac{t - b}{a} \\right) dt"
+    },
+    {
+      "type": "prose",
+      "text": "The star is the complex conjugate; for a real wavelet it does nothing. $W(a,b)$ is large in size when the signal near $b$ rises and falls in step with the stretched pulse, and close to zero when the signal there is flat, or wiggles much faster or much slower than the pulse. A plot of $|W|$, or often of $|W|^2$, over position and scale is called a scalogram."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why divide by the square root of the scale"
+    },
+    {
+      "type": "prose",
+      "text": "Stretching a pulse by $a$ makes it last longer, so without a correction a wide copy would carry more energy than a narrow one and large scales would win for no good reason. Compute the energy of a copy with the substitution $u = (t - b)/a$, $dt = a\\, du$:"
+    },
+    {
+      "type": "math",
+      "tex": "\\int |\\psi_{a,b}(t)|^2\\, dt = \\frac{1}{a} \\int \\left| \\psi\\left( \\frac{t-b}{a} \\right) \\right|^2 dt = \\frac{1}{a} \\int |\\psi(u)|^2\\, a\\, du = \\int |\\psi(u)|^2\\, du"
+    },
+    {
+      "type": "prose",
+      "text": "The factor $1/\\sqrt{a}$, squared, cancels the $a$ from the substitution. Every copy has the same energy as the mother, and the viewer's wavelets all have energy 1. The same substitution gives a second form of the transform, handy for calculating:"
+    },
+    {
+      "type": "math",
+      "tex": "W(a,b) = \\sqrt{a} \\int x(b + a u)\\, \\psi^{*}(u)\\, du"
+    },
+    {
+      "type": "prose",
+      "text": "It says: look at the signal around $b$ through a magnifying glass of power $a$, compare with the unstretched wavelet, and multiply by $\\sqrt{a}$. Other books divide by $a$ instead of $\\sqrt{a}$. That choice makes a sine of fixed height give a ridge of fixed height at every frequency. Neither is wrong, but numbers from the two cannot be compared without converting, so check which one a program uses."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A sine through the Morlet wavelet"
+    },
+    {
+      "type": "prose",
+      "text": "The Morlet wavelet used by the viewer is a complex wave inside a bell:"
+    },
+    {
+      "type": "math",
+      "tex": "\\psi(t) = \\pi^{-1/4}\\, e^{6jt}\\, e^{-t^2/2}"
+    },
+    {
+      "type": "prose",
+      "text": "Its energy is $\\int \\pi^{-1/2} e^{-t^2}\\, dt = \\pi^{-1/2} \\sqrt{\\pi} = 1$. Feed it the tone $x(t) = \\sin(\\omega t)$ with $\\omega = 2\\pi f$. Step 1: use the second form of the transform, remembering that the conjugate turns $e^{6ju}$ into $e^{-6ju}$:"
+    },
+    {
+      "type": "math",
+      "tex": "W = \\sqrt{a}\\, \\pi^{-1/4} \\int \\sin(\\omega b + \\omega a u)\\, e^{-6ju}\\, e^{-u^2/2}\\, du"
+    },
+    {
+      "type": "prose",
+      "text": "Step 2: split the sine into exponentials, $\\sin\\theta = (e^{j\\theta} - e^{-j\\theta})/(2j)$. Step 3: each piece needs the same standard integral, the transform of a bell:"
+    },
+    {
+      "type": "math",
+      "tex": "\\int e^{j \\nu u}\\, e^{-u^2/2}\\, du = \\sqrt{2\\pi}\\, e^{-\\nu^2/2}"
+    },
+    {
+      "type": "prose",
+      "text": "with $\\nu = a\\omega - 6$ for the first piece and $\\nu = -(a\\omega + 6)$ for the second. Step 4: collect. Since $\\pi^{-1/4}\\sqrt{2\\pi}/2 = \\pi^{1/4}/\\sqrt{2}$,"
+    },
+    {
+      "type": "math",
+      "tex": "W(a,b) = -j\\, \\pi^{1/4} \\sqrt{\\frac{a}{2}} \\left[ e^{j\\omega b}\\, e^{-(a\\omega - 6)^2/2} - e^{-j\\omega b}\\, e^{-(a\\omega + 6)^2/2} \\right]"
+    },
+    {
+      "type": "prose",
+      "text": "For a positive frequency near the ridge, $a\\omega$ is about 6, so the second term carries a factor of roughly $e^{-72}$, less than $10^{-31}$. Dropping it,"
+    },
+    {
+      "type": "math",
+      "tex": "|W(a,b)| = \\pi^{1/4} \\sqrt{\\frac{a}{2}}\\; e^{-(2\\pi f a - 6)^2/2}",
+      "caption": "for a unit sine; multiply by the amplitude for any other"
+    },
+    {
+      "type": "prose",
+      "text": "Two lessons are visible. The size does not depend on $b$: a steady tone gives a ridge of constant height. The phase does depend on $b$, through $e^{j\\omega b}$: the real and imaginary parts of $W$ swing once per period of the tone as the wavelet slides."
+    },
+    {
+      "type": "prose",
+      "text": "Now numbers. The viewer's signal two tones together is $0.7 \\sin(2\\pi t) + 0.7 \\sin(6\\pi t)$. Take $a = 0.97$. For the 1 hertz part, $2\\pi f a = 6.0947$, the exponential is $e^{-0.0947^2/2} = 0.9955$, and $\\pi^{1/4} = 1.3313$, $\\sqrt{0.97/2} = 0.6964$. A unit sine gives $1.3313 \\times 0.6964 \\times 0.9955 = 0.923$, and with amplitude 0.7 it gives $0.646$. For the 3 hertz part, $2\\pi f a = 18.3$ and the exponential is utterly negligible. At $a = 0.32$ the roles swap: $2\\pi \\times 3 \\times 0.32 = 6.0319$ and the 3 hertz part gives $0.7 \\times 0.532 = 0.373$."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-cwt",
+        "title": "Two tones at once, Morlet wavelet",
+        "params": [
+          {
+            "key": "signal",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "two tones, one after the other",
+              "two tones together",
+              "rising chirp",
+              "tone with a click",
+              "step",
+              "corner"
+            ],
+            "default": "two tones together"
+          },
+          {
+            "key": "wavelet",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Morlet",
+              "Mexican hat",
+              "Haar"
+            ],
+            "default": "Morlet"
+          },
+          {
+            "key": "a",
+            "label": "Scale a (seconds)",
+            "control": "range",
+            "min": 0.1,
+            "max": 2,
+            "step": 0.01,
+            "default": 0.97
+          },
+          {
+            "key": "b",
+            "label": "Position b (seconds)",
+            "control": "range",
+            "min": 0,
+            "max": 8,
+            "step": 0.05,
+            "default": 2
+          },
+          {
+            "key": "azimuth",
+            "label": "Turn (degrees)",
+            "control": "range",
+            "min": -180,
+            "max": 180,
+            "step": 5,
+            "default": -20
+          },
+          {
+            "key": "elevation",
+            "label": "Tilt (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 85,
+            "step": 5,
+            "default": 45
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "At Scale a = 0.97 and Position b = 2 the readout gives W = 0 − 0.646j, |W| = 0.646, the number just computed. Move Position b to 2.25, a quarter of a period of the slow tone later: |W| is still 0.646 but W has turned to 0.646 + 0j. Now set Scale a to 0.32: |W| = 0.373. The two tones have equal amplitude, yet the lower one reads higher by a factor of about 1.73. That is the square-root normalisation at work, since the square root of the ratio of the scales is about 1.74."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Which frequency does a scale mean"
+    },
+    {
+      "type": "prose",
+      "text": "It is tempting to say that the Morlet wavelet at scale $a$ is tuned to $6/a$ radians per second, because that is the frequency of the wave inside its bell. For a given scale, that is indeed where its spectrum is centred. But the scalogram is usually read the other way: fix the tone, run through the scales, and find the largest $|W|$. Then the factor $\\sqrt{a}$ also changes. Write $p = a\\omega$ and take the logarithm of $\\sqrt{a}\\, e^{-(a\\omega - 6)^2/2}$:"
+    },
+    {
+      "type": "math",
+      "tex": "\\ln |W| = \\tfrac12 \\ln a - \\tfrac12 (a\\omega - 6)^2 + \\text{constant}"
+    },
+    {
+      "type": "prose",
+      "text": "Differentiate with respect to $a$ and set to zero:"
+    },
+    {
+      "type": "math",
+      "tex": "\\frac{1}{2a} - \\omega (a\\omega - 6) = 0"
+    },
+    {
+      "type": "prose",
+      "text": "Multiply by $a$ to get $p^2 - 6p - \\tfrac12 = 0$, whose positive root is"
+    },
+    {
+      "type": "math",
+      "tex": "p = \\frac{6 + \\sqrt{38}}{2} = 6.0822"
+    },
+    {
+      "type": "prose",
+      "text": "So a tone of $f$ hertz peaks at $a = 6.0822/(2\\pi f)$, and a ridge found at scale $a$ stands for $f = 6.0822/(2\\pi a) \\approx 0.968/a$ hertz. For 1 hertz the peak is at $a = 0.968$ s, for 3 hertz at $a = 0.3227$ s. The naive value $6/(2\\pi a)$ is $1.35$ percent lower. The same calculation for the other two wavelets of the viewer gives a different constant for each:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "wavelet",
+        "product aω at the peak",
+        "frequency read from a ridge at scale a (Hz)"
+      ],
+      "rows": [
+        [
+          "Morlet",
+          "6.082",
+          "0.968 / a"
+        ],
+        [
+          "Mexican hat",
+          "1.581",
+          "0.252 / a"
+        ],
+        [
+          "Haar",
+          "5.573",
+          "0.887 / a"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "For the Mexican hat the spectrum is proportional to $s^2 e^{-s^2/2}$, so $|W|$ is proportional to $a^{5/2} e^{-a^2 \\omega^2/2}$ and the same differentiation gives $a^2\\omega^2 = 5/2$. For Haar the equation has no closed solution and the viewer solves it numerically. The lesson is that scale is not frequency. It turns into a frequency only once you name the wavelet, the normalisation and the rule (spectral centre, or peak of a sine)."
+    },
+    {
+      "type": "prose",
+      "text": "A signal whose frequency changes shows the rule in use. The rising chirp is $\\sin(2\\pi(0.5t + 0.1875t^2))$. Its instantaneous frequency is the rate of change of the phase divided by $2\\pi$, namely $0.5 + 0.375t$ hertz. At $t = 2, 4, 6$ that is $1.25$, $2$ and $2.75$ hertz, so the ridge should sit near $a = 0.774$, $0.484$ and $0.352$."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-cwt",
+        "title": "Following a rising chirp",
+        "params": [
+          {
+            "key": "signal",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "two tones, one after the other",
+              "two tones together",
+              "rising chirp",
+              "tone with a click",
+              "step",
+              "corner"
+            ],
+            "default": "rising chirp"
+          },
+          {
+            "key": "wavelet",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Morlet",
+              "Mexican hat",
+              "Haar"
+            ],
+            "default": "Morlet"
+          },
+          {
+            "key": "a",
+            "label": "Scale a (seconds)",
+            "control": "range",
+            "min": 0.1,
+            "max": 2,
+            "step": 0.01,
+            "default": 0.48
+          },
+          {
+            "key": "b",
+            "label": "Position b (seconds)",
+            "control": "range",
+            "min": 0,
+            "max": 8,
+            "step": 0.05,
+            "default": 4
+          },
+          {
+            "key": "azimuth",
+            "label": "Turn (degrees)",
+            "control": "range",
+            "min": -180,
+            "max": 180,
+            "step": 5,
+            "default": -20
+          },
+          {
+            "key": "elevation",
+            "label": "Tilt (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 85,
+            "step": 5,
+            "default": 45
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "At Scale a = 0.48 and Position b = 4 the readout gives |W| = 0.611 and says that at this b the largest value is at a = 0.482. Move Position b to 2: the largest value moves to a = 0.755, and at b = 6 to a = 0.357. The readout picks the best of 81 scales spaced evenly on the logarithmic axis, about 4 percent apart, which is why it lands near the predictions 0.774, 0.484 and 0.352 rather than exactly on them."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The transform as a bank of filters"
+    },
+    {
+      "type": "prose",
+      "text": "Fix the scale and let $b$ vary. Then $W(a, \\cdot)$ is a signal in $b$, and it is the output of a filter. To see what filter, write $\\hat{\\psi}(\\omega) = \\int \\psi(t)\\, e^{-j\\omega t}\\, dt$ and expand $x$ in its inverse Fourier transform, $x(t) = \\int X(f)\\, e^{j2\\pi f t}\\, df$ (The Fourier Transform (#/math/fourier-transform)). The inner integral over $t$, with $t = b + au$, is the conjugate of a wavelet spectrum, and the result is"
+    },
+    {
+      "type": "math",
+      "tex": "W(a,b) = \\int X(f)\\, \\sqrt{a}\\, \\hat{\\psi}^{*}(2\\pi f a)\\, e^{j2\\pi f b}\\, df"
+    },
+    {
+      "type": "prose",
+      "text": "The spectrum of $x$ is multiplied by $\\sqrt{a}\\, \\hat{\\psi}^{*}(2\\pi f a)$ and transformed back. In time this is a convolution of $x$ with $h_a(t) = \\psi^{*}(-t/a)/\\sqrt{a}$, as in The Convolution Theorem (#/math/convolution/convolution-theorem). For an oscillating wavelet $\\hat{\\psi}$ is a hump away from zero, so each scale is a band-pass filter. Halving $a$ moves the passband up by a factor of 2 and doubles its width."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Real and complex wavelets"
+    },
+    {
+      "type": "prose",
+      "text": "The Mexican hat, $\\psi(t) = \\frac{2}{\\sqrt{3}\\, \\pi^{1/4}} (1 - t^2)\\, e^{-t^2/2}$, is real. For a sine it gives a different picture. Because the wavelet is even, only the even part of $\\sin(\\omega b + \\omega a u)$ survives, and"
+    },
+    {
+      "type": "math",
+      "tex": "W(a,b) = \\sqrt{a}\\, \\sin(\\omega b)\\, \\hat{\\psi}(a\\omega), \\qquad \\hat{\\psi}(s) = \\frac{2\\sqrt{2\\pi}}{\\sqrt{3}\\, \\pi^{1/4}}\\, s^2 e^{-s^2/2} = 2.174\\, s^2 e^{-s^2/2}"
+    },
+    {
+      "type": "prose",
+      "text": "There is no constant ridge any more: $W$ itself oscillates along $b$ and passes through zero twice per period. Take two tones together at $a = 0.25$. At $b = 2$ both sines are at a zero crossing, so $W = 0$. At $b = 2.25$ the slow sine is $+1$ and the fast one $-1$. With $\\hat{\\psi}(\\pi/2) = 1.562$ for the slow tone and $\\hat{\\psi}(3\\pi/2) = 0.0007$ for the fast one,"
+    },
+    {
+      "type": "math",
+      "tex": "W = 0.5 \\times 0.7 \\times (1.562 - 0.0007) = 0.546"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-cwt",
+        "title": "The same two tones, Mexican hat",
+        "params": [
+          {
+            "key": "signal",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "two tones, one after the other",
+              "two tones together",
+              "rising chirp",
+              "tone with a click",
+              "step",
+              "corner"
+            ],
+            "default": "two tones together"
+          },
+          {
+            "key": "wavelet",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Morlet",
+              "Mexican hat",
+              "Haar"
+            ],
+            "default": "Mexican hat"
+          },
+          {
+            "key": "a",
+            "label": "Scale a (seconds)",
+            "control": "range",
+            "min": 0.1,
+            "max": 2,
+            "step": 0.01,
+            "default": 0.25
+          },
+          {
+            "key": "b",
+            "label": "Position b (seconds)",
+            "control": "range",
+            "min": 0,
+            "max": 8,
+            "step": 0.05,
+            "default": 2
+          },
+          {
+            "key": "azimuth",
+            "label": "Turn (degrees)",
+            "control": "range",
+            "min": -180,
+            "max": 180,
+            "step": 5,
+            "default": -20
+          },
+          {
+            "key": "elevation",
+            "label": "Tilt (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 85,
+            "step": 5,
+            "default": 45
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "At Scale a = 0.25 and Position b = 2 the readout gives W = 0, |W| = 0. Move Position b to 2.25 and it gives |W| = 0.546. The surface shows ripples along b instead of smooth ridges. A real wavelet marks where the crests and troughs are; a complex one such as Morlet reports a size and a phase separately, which is what you want for measuring the strength of an oscillation."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Zero area and admissibility"
+    },
+    {
+      "type": "prose",
+      "text": "A wavelet must have zero area, $\\int \\psi(t)\\, dt = \\hat{\\psi}(0) = 0$. A constant added to the signal then changes nothing, so the transform responds to variation only. The precise condition needed to get the signal back is stronger in form. Define"
+    },
+    {
+      "type": "math",
+      "tex": "C_{\\psi} = \\int_0^{\\infty} \\frac{|\\hat{\\psi}(s)|^2}{s}\\, ds"
+    },
+    {
+      "type": "prose",
+      "text": "The wavelet is called admissible when this integral is finite (and, so as to be of any use, not zero). Because of the division by $s$, a wavelet whose $\\hat{\\psi}(0)$ is not zero makes the integral diverge at the origin. For a wavelet that decays reasonably fast, zero area is also enough for finiteness. For a complex wavelet the integral over negative frequencies has to be looked at as well."
+    },
+    {
+      "type": "prose",
+      "text": "The three constants of the viewer, for the wavelets as normalised there:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Mexican hat: $|\\hat{\\psi}(s)|^2 = \\frac{4 \\cdot 2\\pi}{3\\sqrt{\\pi}} s^4 e^{-s^2}$. The integral $\\int_0^\\infty s^3 e^{-s^2}\\, ds$ equals $\\tfrac12$, so $C_{\\psi} = \\frac{8\\sqrt{\\pi}}{3} \\cdot \\frac12 = \\frac{4\\sqrt{\\pi}}{3} = 2.3633$.",
+        "Haar: $|\\hat{\\psi}(s)| = 4\\sin^2(s/4)/|s|$, and numerical integration gives $C_{\\psi} = 0.6931$, which is $\\ln 2$.",
+        "Morlet: numerical integration gives $C_{\\psi} = 1.0624$ over positive frequencies and practically nothing over negative ones. Strictly, $\\hat{\\psi}(0) = \\pi^{-1/4}\\sqrt{2\\pi}\\, e^{-18} = 2.87 \\times 10^{-8}$ is not zero, so the integral diverges, but so slowly that no computation notices. Adding a small constant inside the brackets removes the defect (Choosing a Wavelet (#/math/wavelets/families))."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Getting the signal back"
+    },
+    {
+      "type": "prose",
+      "text": "The inversion formula for a real admissible wavelet, using positive scales only, is"
+    },
+    {
+      "type": "math",
+      "tex": "x(t) = \\frac{1}{C_{\\psi}} \\int_0^{\\infty} \\int_{-\\infty}^{\\infty} W(a,b)\\, \\psi_{a,b}(t)\\, db\\, \\frac{da}{a^2}",
+      "caption": "for signals of finite energy; equality in the mean-square sense"
+    },
+    {
+      "type": "prose",
+      "text": "Why it works, and why the power is $a^{-2}$. Step 1: for one scale, the integral over $b$ is a convolution of $W(a, \\cdot)$ with the stretched wavelet. In the frequency domain the first has spectrum $X(f) \\sqrt{a}\\, \\hat{\\psi}^{*}(a\\omega)$ and the second $\\sqrt{a}\\, \\hat{\\psi}(a\\omega)$, with $\\omega = 2\\pi f$. Their product is"
+    },
+    {
+      "type": "math",
+      "tex": "a\\, X(f)\\, |\\hat{\\psi}(a\\omega)|^2"
+    },
+    {
+      "type": "prose",
+      "text": "Step 2: integrate over scales with the weight $da/a^2$. One power of $a$ cancels:"
+    },
+    {
+      "type": "math",
+      "tex": "X(f) \\int_0^{\\infty} |\\hat{\\psi}(a\\omega)|^2\\, \\frac{da}{a}"
+    },
+    {
+      "type": "prose",
+      "text": "Step 3: substitute $s = a|\\omega|$, so $da/a = ds/s$. For $\\omega > 0$ the integral becomes $C_{\\psi}$, whatever $\\omega$ is. For $\\omega < 0$ it is the same integral of $|\\hat{\\psi}(-s)|^2/s$, which equals $C_{\\psi}$ when $\\psi$ is real. So every frequency comes back multiplied by the same constant, and dividing by $C_{\\psi}$ gives $X(f)$."
+    },
+    {
+      "type": "prose",
+      "text": "With the Morlet wavelet, which sees essentially only positive frequencies, the same steps return the positive-frequency half of the spectrum and nothing else. That half is half of the analytic signal. For a real signal the missing half is the mirror image, so"
+    },
+    {
+      "type": "math",
+      "tex": "x(t) = \\frac{2}{C_{\\psi}}\\, \\mathrm{Re} \\int_0^{\\infty} \\int_{-\\infty}^{\\infty} W(a,b)\\, \\psi_{a,b}(t)\\, db\\, \\frac{da}{a^2}",
+      "caption": "real x, analytic wavelet; a constant offset cannot be recovered"
+    },
+    {
+      "type": "prose",
+      "text": "The same bookkeeping gives an energy identity for a real wavelet, $\\int_0^\\infty \\int |W|^2\\, db\\, da/a^2 = C_{\\psi} \\int |x|^2\\, dt$. For an analytic wavelet and a real signal the right side is halved."
+    },
+    {
+      "type": "prose",
+      "text": "A numerical test. Take $x(t) = e^{-t^2/2} \\cos 5t$, whose value at 0 is 1, and carry out both integrals on a computer over $0.01 \\le a \\le 50$. The Mexican hat formula returns $1.000$. The Morlet double integral returns $0.500$ before the factor 2 and $1.000$ after it. Cut the scales down to the viewer's range, $0.1 \\le a \\le 2$, and the answers drop to $0.969$ and $0.973$: the missing few percent live at scales outside the range. For a pure tone the fraction recovered from that range is easy to find from the integral in step 3. With Morlet it is essentially all of a 1 hertz tone but only $0.70$ of a 0.5 hertz tone, whose ridge sits near the edge $a = 2$. With the Mexican hat it is $0.94$ at 1 hertz and only $0.13$ at 3 hertz, whose ridge lies below $a = 0.1$."
+    },
+    {
+      "type": "prose",
+      "text": "The transform is highly redundant: a signal of one variable has become a function of two, and neighbouring values are strongly related. That is why not every function of $(a,b)$ is the transform of some signal, and why a small subset of values, taken at $a = 2^j$ and $b = 2^j k$ with a suitably designed wavelet, can be enough (Multiresolution Analysis (#/math/wavelets/multiresolution))."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Computing it"
+    },
+    {
+      "type": "prose",
+      "text": "For $N$ samples spaced $\\Delta t$ apart and $M$ scales, the direct method evaluates a sum of up to $N$ terms for each of $N$ positions at each scale, about $M N^2$ multiplications. The filter form is much cheaper:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Take one fast Fourier transform of the samples, giving $X_k$ at frequencies $f_k$.",
+        "For each scale, multiply $X_k$ by $\\sqrt{a}\\, \\hat{\\psi}^{*}(2\\pi f_k a)$, using the formula for $\\hat{\\psi}$, with $f_k$ negative in the upper half of the list.",
+        "Inverse transform. The result is $W(a, b)$ at every sample position $b$ at once."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Count with $N = 1024$ and $M = 64$, taking $\\tfrac{N}{2}\\log_2 N = 5120$ complex multiplications per fast transform (The Fast Fourier Transform (#/math/fourier-transform/fft)). Direct: $64 \times 1024^2 = 67{,}108{,}864$. With transforms: $5120$ once, then $1024 + 5120$ per scale, in all $398{,}336$, about 168 times fewer. One warning: the fast transform treats the record as periodic, so a wavelet near the end wraps round to the start. Padding the record with zeros before transforming prevents the wrap, but cannot invent the data that are missing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The cone of influence"
+    },
+    {
+      "type": "prose",
+      "text": "A real record starts and stops. Near its ends the wavelet hangs over into times with no data, and the values there are partly made up by whatever padding was used. Wide wavelets suffer further in. The region of the scalogram that edge effects can reach is called the cone of influence. Torrence and Compo measure it by an e-folding time: the distance over which the power $|W|^2$ produced by an isolated spike falls by a factor $e^{-2}$. For the Morlet wavelet a spike at $t_0$ gives $|W|^2$ proportional to $e^{-(b - t_0)^2/a^2}$, and the exponent reaches $-2$ at a distance $\\sqrt{2}\\, a$. For a record from 0 to 8 seconds the positions that are clear of both ends are:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "scale a (s)",
+        "e-folding distance √2 a (s)",
+        "positions b clear of the edges (s)"
+      ],
+      "rows": [
+        [
+          "0.1",
+          "0.14",
+          "0.14 to 7.86"
+        ],
+        [
+          "0.5",
+          "0.71",
+          "0.71 to 7.29"
+        ],
+        [
+          "1",
+          "1.41",
+          "1.41 to 6.59"
+        ],
+        [
+          "2",
+          "2.83",
+          "2.83 to 5.17"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "This is a rule of thumb, not a sharp wall: outside the cone the edge effect is small but not zero. The viewer shows none of it, because its signals are defined by formulas for all times, before 0 and after 8 as well. With measured data you should draw the cone on every scalogram."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A wavelet that finds a jump"
+    },
+    {
+      "type": "prose",
+      "text": "One last hand calculation, on the step $x = 0$ for $t < 4$ and $1$ after, with the viewer's Haar wavelet: $+1$ for $-\\tfrac12 \\le u < 0$, $-1$ for $0 \\le u < \\tfrac12$. Put the centre on the jump, $b = 4$. The positive half sees zeros. The negative half sees ones. So"
+    },
+    {
+      "type": "math",
+      "tex": "W(a, 4) = \\sqrt{a} \\int x(4 + au)\\, \\psi(u)\\, du = \\sqrt{a} \\times \\left( -\\tfrac12 \\right) = -\\frac{\\sqrt{a}}{2}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-cwt",
+        "title": "The Haar wavelet on a step",
+        "params": [
+          {
+            "key": "signal",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "two tones, one after the other",
+              "two tones together",
+              "rising chirp",
+              "tone with a click",
+              "step",
+              "corner"
+            ],
+            "default": "step"
+          },
+          {
+            "key": "wavelet",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Morlet",
+              "Mexican hat",
+              "Haar"
+            ],
+            "default": "Haar"
+          },
+          {
+            "key": "a",
+            "label": "Scale a (seconds)",
+            "control": "range",
+            "min": 0.1,
+            "max": 2,
+            "step": 0.01,
+            "default": 1
+          },
+          {
+            "key": "b",
+            "label": "Position b (seconds)",
+            "control": "range",
+            "min": 0,
+            "max": 8,
+            "step": 0.05,
+            "default": 4
+          },
+          {
+            "key": "azimuth",
+            "label": "Turn (degrees)",
+            "control": "range",
+            "min": -180,
+            "max": 180,
+            "step": 5,
+            "default": -20
+          },
+          {
+            "key": "elevation",
+            "label": "Tilt (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 85,
+            "step": 5,
+            "default": 45
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "At Scale a = 1 and Position b = 4 the readout gives W = −0.5, |W| = 0.5. Set Scale a to 0.25: W = −0.25. The response sits at the jump at every scale and shrinks like the square root of the scale. How fast it shrinks tells you how rough the signal is, the subject of Choosing a Wavelet (#/math/wavelets/families)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Problems"
+    },
+    {
+      "type": "problem",
+      "title": "The scale for a given frequency",
+      "text": "At what scale does a 10 hertz tone give its largest Morlet response?",
+      "solution": [
+        "The peak satisfies $a \\omega = p = 6.0822$ with $\\omega = 2\\pi \\times 10 = 62.83$ rad/s.",
+        "So $a = 6.0822/62.83 = 0.0968$ s.",
+        "The viewer's smallest scale is $0.1$ s, so this ridge would lie just below the bottom of its surface."
+      ],
+      "answer": "$a = 0.0968$ s"
+    },
+    {
+      "type": "problem",
+      "title": "Amplitude from a reading",
+      "text": "A steady 2 hertz tone of unknown amplitude $A$ gives $|W| = 0.5$ with the Morlet wavelet at $a = 0.484$. Find $A$.",
+      "solution": [
+        "Compute $2\\pi f a = 2\\pi \\times 2 \\times 0.484 = 6.082$.",
+        "The exponential is $e^{-0.082^2/2} = 0.9966$ and the prefactor is $\\pi^{1/4}\\sqrt{0.484/2} = 0.655$.",
+        "A unit sine would give $0.655 \\times 0.9966 = 0.653$.",
+        "So $A = 0.5/0.653 = 0.766$."
+      ],
+      "answer": "$A = 0.766$"
+    },
+    {
+      "type": "problem",
+      "title": "A constant offset",
+      "text": "What happens to $W(a,b)$ if a constant $c$ is added to the signal, and what does that mean for inversion?",
+      "solution": [
+        "The extra term is $\\sqrt{a}\\, c \\int \\psi^{*}(u)\\, du$.",
+        "A wavelet has zero area, so the term vanishes and $W$ is unchanged.",
+        "Two signals that differ by a constant therefore have the same transform. This does not contradict the inversion formula, which is stated for signals of finite energy, and a nonzero constant over all time has infinite energy."
+      ],
+      "answer": "W is unchanged, so a constant offset has to be stored separately"
+    },
+    {
+      "type": "problem",
+      "title": "Slope of a ridge",
+      "text": "Two steady tones of equal amplitude, at 1 and 4 hertz, are analysed with the Morlet wavelet. What is the ratio of their ridge heights?",
+      "solution": [
+        "At its peak a tone has $a\\omega = p$, the same $p$ for both, so the exponential factor is the same.",
+        "The remaining factor is $\\sqrt{a}$, and $a = p/(2\\pi f)$, so the height is proportional to $1/\\sqrt{f}$.",
+        "The ratio of the 1 hertz height to the 4 hertz height is $\\sqrt{4/1} = 2$."
+      ],
+      "answer": "2 to 1, the lower tone reading higher"
+    },
+    {
+      "type": "prose",
+      "text": "Next, which wave to choose for which job: Choosing a Wavelet (#/math/wavelets/families)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sources and further reading"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Stéphane Mallat, A Wavelet Tour of Signal Processing: The Sparse Way, 3rd edition (Academic Press, 2009).",
+        "Ingrid Daubechies, Ten Lectures on Wavelets (Society for Industrial and Applied Mathematics, 1992).",
+        "Christopher Torrence and Gilbert P. Compo, A practical guide to wavelet analysis, Bulletin of the American Meteorological Society 79 (1998), 61–78.",
+        "Alexander Grossmann and Jean Morlet, Decomposition of Hardy functions into square integrable wavelets of constant shape, SIAM Journal on Mathematical Analysis 15 (1984), 723–736."
+      ]
     }
   ]
 }

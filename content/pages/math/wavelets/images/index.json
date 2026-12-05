@@ -1,10 +1,574 @@
 {
   "title": "Wavelets for Images",
-  "intro": "This page is being written.",
+  "intro": "A grey picture is a grid of numbers, and most of that grid is smooth: sky, skin, a painted wall. A wavelet transform in two directions collects the smooth part into a small corner and leaves large numbers only where something changes. This page builds the two-dimensional transform from the one-dimensional one, works a small picture by hand, and then opens up the two wavelet filters inside the JPEG 2000 standard, including an integer version that loses nothing at all.",
   "blocks": [
     {
+      "type": "heading",
+      "level": 2,
+      "text": "A picture as an array"
+    },
+    {
       "type": "prose",
-      "text": "This page is being written."
+      "text": "Write the picture as $x[r, c]$, where $r$ counts rows from the top and $c$ counts columns from the left. Each entry is the brightness of one pixel, often a whole number from 0 (black) to 255 (white). Neighbouring pixels are usually nearly equal, in both directions. That is the same redundancy as between neighbouring samples of a sound, and the same cure applies: split into what neighbours share and how they differ."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One dimension, twice"
+    },
+    {
+      "type": "prose",
+      "text": "The simplest way to handle two directions is to take them one at a time. First apply one level of the one-dimensional transform to every row. Each row turns into a low half and a high half, written side by side. Then apply one level to every column of that result, again putting the low half first, here meaning on top. The array falls into four quarters, each half as wide and half as tall as the original. They are called subbands."
+    },
+    {
+      "type": "prose",
+      "text": "This is called a separable transform. If $W$ is the matrix of one level in one dimension (low-pass rows on top, high-pass rows below), the row step is $X W^{\\top}$ and the column step multiplies by $W$ on the left:"
+    },
+    {
+      "type": "math",
+      "tex": "C = W X W^{\\top}"
+    },
+    {
+      "type": "prose",
+      "text": "Matrix multiplication can be done in either order, so rows first or columns first gives the same $C$. If $W$ is orthogonal, as it is for Haar and the Daubechies filters, then $X = W^{\\top} C W$ and the sum of squares of the entries is unchanged."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The names of the four quarters"
+    },
+    {
+      "type": "prose",
+      "text": "Two letters name each quarter. In this library, and in the JPEG 2000 standard, the first letter says which filter ran along the rows (the horizontal direction) and the second which ran down the columns (the vertical direction). Some books and programs use the opposite order, so always check."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Subband",
+        "Along each row",
+        "Down each column",
+        "Where it sits",
+        "What makes it large"
+      ],
+      "rows": [
+        [
+          "LL",
+          "low",
+          "low",
+          "top left",
+          "overall brightness: a small copy of the picture"
+        ],
+        [
+          "HL",
+          "high",
+          "low",
+          "top right",
+          "change from left to right: vertical edges"
+        ],
+        [
+          "LH",
+          "low",
+          "high",
+          "bottom left",
+          "change from top to bottom: horizontal edges"
+        ],
+        [
+          "HH",
+          "high",
+          "high",
+          "bottom right",
+          "change in both at once: corners, diagonal detail, fine texture"
+        ]
+      ],
+      "caption": "naming used on this page"
+    },
+    {
+      "type": "prose",
+      "text": "The point that trips people up: high-pass along the rows detects edges that are vertical, because moving along a row is what crosses them."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Haar on a block of four"
+    },
+    {
+      "type": "prose",
+      "text": "With the orthonormal Haar filter each one-dimensional step is a sum or a difference divided by $\\sqrt{2}$ (see The Haar Transform (#/math/wavelets/haar)). Two such steps divide by 2. So a block of four pixels with top row $p, q$ and bottom row $u, v$ gives one number in each subband:"
+    },
+    {
+      "type": "math",
+      "tex": "\\mathrm{LL} = \\frac{p + q + u + v}{2}, \\qquad \\mathrm{HL} = \\frac{p - q + u - v}{2}"
+    },
+    {
+      "type": "math",
+      "tex": "\\mathrm{LH} = \\frac{p + q - u - v}{2}, \\qquad \\mathrm{HH} = \\frac{p - q - u + v}{2}"
+    },
+    {
+      "type": "prose",
+      "text": "Read them as patterns. LL adds everything. HL is left column minus right column. LH is top row minus bottom row. HH is one diagonal minus the other. The same four formulas, with the same signs, take the four coefficients back to $p, q, u, v$: for instance $p = (\\mathrm{LL} + \\mathrm{HL} + \\mathrm{LH} + \\mathrm{HH})/2$ and $q = (\\mathrm{LL} - \\mathrm{HL} + \\mathrm{LH} - \\mathrm{HH})/2$."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A small picture by hand"
+    },
+    {
+      "type": "prose",
+      "text": "Here is a picture of 16 pixels: a dark square, a brighter strip down its right side, and a bright strip along the bottom."
+    },
+    {
+      "type": "math",
+      "tex": "X = \\begin{pmatrix} 20 & 20 & 20 & 60 \\\\ 20 & 20 & 20 & 60 \\\\ 20 & 20 & 20 & 60 \\\\ 80 & 80 & 80 & 80 \\end{pmatrix}"
+    },
+    {
+      "type": "prose",
+      "text": "Cut it into four blocks of four and apply the formulas to each. The top left block is all 20, so $\\mathrm{LL} = 40$ and the other three are 0. The top right block has rows $20, 60$ and $20, 60$: $\\mathrm{LL} = 80$, $\\mathrm{HL} = (20 - 60 + 20 - 60)/2 = -40$, and LH and HH are 0. The bottom left block has rows $20, 20$ and $80, 80$: $\\mathrm{LL} = 100$ and $\\mathrm{LH} = (40 - 160)/2 = -60$. The bottom right block has rows $20, 60$ and $80, 80$: $\\mathrm{LL} = 120$, $\\mathrm{HL} = -20$, $\\mathrm{LH} = -40$ and $\\mathrm{HH} = -20$."
+    },
+    {
+      "type": "prose",
+      "text": "Now gather each kind of number into its own quarter, keeping the position of the block it came from:"
+    },
+    {
+      "type": "math",
+      "tex": "C_1 = \\begin{pmatrix} 40 & 80 & 0 & -40 \\\\ 100 & 120 & 0 & -20 \\\\ 0 & 0 & 0 & 0 \\\\ -60 & -40 & 0 & -20 \\end{pmatrix}"
+    },
+    {
+      "type": "prose",
+      "text": "Look at where the non-zero details are. HL (top right) is non-zero only in its right column, where the vertical edge is. LH (bottom left) is non-zero only in its bottom row, where the horizontal edge is. HH (bottom right) has a single entry, at the corner where the two meet. Each detail quarter is a map of one kind of edge, in its place."
+    },
+    {
+      "type": "prose",
+      "text": "Check the energy. The squares of the pixels add to $40000$. The four quarters hold LL $32400$, HL $2000$, LH $5200$ and HH $400$, which add to $40000$."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "More levels"
+    },
+    {
+      "type": "prose",
+      "text": "LL is a half-size picture, so it can be transformed again. The three detail quarters are left alone. Here the new LL block has rows $40, 80$ and $100, 120$:"
+    },
+    {
+      "type": "math",
+      "tex": "\\mathrm{LL}_2 = 170, \\quad \\mathrm{HL}_2 = -30, \\quad \\mathrm{LH}_2 = -50, \\quad \\mathrm{HH}_2 = -10"
+    },
+    {
+      "type": "prose",
+      "text": "These four replace the top left quarter of $C_1$:"
+    },
+    {
+      "type": "math",
+      "tex": "C_2 = \\begin{pmatrix} 170 & -30 & 0 & -40 \\\\ -50 & -10 & 0 & -20 \\\\ 0 & 0 & 0 & 0 \\\\ -60 & -40 & 0 & -20 \\end{pmatrix}"
+    },
+    {
+      "type": "prose",
+      "text": "The one number 170 is four times the mean brightness 42.5, because each two-dimensional level of orthonormal Haar doubles the mean. After $J$ levels there are $3J + 1$ subbands: three detail quarters per level and one final LL, which has $1/4^J$ of the pixels. For a $512 \\times 512$ picture and five levels that is 16 subbands, with an LL of $16 \\times 16$."
+    },
+    {
+      "type": "prose",
+      "text": "What do the basis pictures look like? Each is a product of two one-dimensional functions: $\\phi(x)\\phi(y)$ for LL, $\\psi(x)\\phi(y)$ for HL, $\\phi(x)\\psi(y)$ for LH and $\\psi(x)\\psi(y)$ for HH, with $x$ across and $y$ down, each stretched and shifted. For Haar they are small tiles of light and dark. The spaces they span are the two-dimensional version of the ladder on Multiresolution Analysis (#/math/wavelets/multiresolution)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Compression: drop the small ones"
+    },
+    {
+      "type": "prose",
+      "text": "$C_2$ has 9 non-zero entries out of 16 and the picture is already described more briefly. To go further, set to zero every coefficient whose size is below a threshold. With a threshold of 25, six numbers survive: $170, -60, -50, -40, -40, -30$. The ones lost are $-20, -20, -10$. Because the transform is orthogonal, the squared error in the picture equals the energy dropped: $400 + 400 + 100 = 900$. Spread over 16 pixels, the mean squared error is 56.25."
+    },
+    {
+      "type": "prose",
+      "text": "Image quality is often quoted as the peak signal-to-noise ratio, in decibels, for pictures whose largest possible value is 255:"
+    },
+    {
+      "type": "math",
+      "tex": "\\mathrm{PSNR} = 10 \\log_{10} \\frac{255^2}{\\mathrm{MSE}}"
+    },
+    {
+      "type": "prose",
+      "text": "Here it is 30.6 dB. With a threshold of 15 only the $-10$ is lost, the mean squared error is 6.25 and the PSNR is 40.2 dB. A higher PSNR means a smaller error, though it does not always agree with what an eye judges best."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A larger test"
+    },
+    {
+      "type": "prose",
+      "text": "A $4 \\times 4$ picture is too small to show how sparse the transform can be. Take a computed one of $256 \\times 256$ pixels, with $c$ and $r$ from 0 to 255: the brightness is $60 + 40 \\sin(2\\pi c/256) \\sin(2\\pi r/256)$, plus 100 inside the circle of radius 60 centred at $c = 100.5$, $r = 140.5$. So it has gentle shading and one sharp curved edge. One level of Haar puts 99.77 percent of the energy into LL, 0.10 percent into each of HL and LH, and 0.03 percent into HH. Then do five levels, keep only the largest coefficients over the whole array, and rebuild:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Filter (periodic)",
+        "Largest 2 percent kept (1311 numbers)",
+        "Largest 5 percent kept (3277 numbers)"
+      ],
+      "rows": [
+        [
+          "Haar",
+          "44.4 dB",
+          "50.9 dB"
+        ],
+        [
+          "Daubechies, 4 taps",
+          "47.8 dB",
+          "71.2 dB"
+        ],
+        [
+          "Daubechies, 8 taps",
+          "44.5 dB",
+          "65.3 dB"
+        ]
+      ],
+      "caption": "PSNR of the rebuilt test picture, without rounding to whole grey levels"
+    },
+    {
+      "type": "prose",
+      "text": "Four taps beat Haar because they spend very few numbers on the shading. Eight taps do not beat four here: a longer wavelet overlaps the circle from more positions, so more coefficients are spent on the edge. The ranking depends on the picture. Remember too that a real file must also record which coefficients were kept and how large they are, so the percentage of numbers kept is not the compression ratio."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One row at a time in the viewer"
+    },
+    {
+      "type": "prose",
+      "text": "The discrete viewer works on a one-dimensional signal. Think of the blocks signal as one row of a picture crossing several objects, so that its jumps are vertical edges."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-dwt",
+        "title": "A scan line with edges",
+        "params": [
+          {
+            "key": "data",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "blocks",
+              "smooth wave",
+              "wave with a spike",
+              "noisy blocks",
+              "noisy smooth wave"
+            ],
+            "default": "blocks"
+          },
+          {
+            "key": "filter",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Haar (2 taps)",
+              "Daubechies (4 taps)",
+              "Daubechies (8 taps)"
+            ],
+            "default": "Haar (2 taps)"
+          },
+          {
+            "key": "J",
+            "label": "Levels J",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "keep",
+            "label": "Details kept (percent)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "mode",
+            "label": "Thresholding",
+            "control": "select",
+            "options": [
+              "hard threshold",
+              "soft threshold"
+            ],
+            "default": "hard threshold"
+          },
+          {
+            "key": "look",
+            "label": "Show the wavelet of level",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 4
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "With Details kept (percent) at 5, the 12 largest details and the 16 approximations are kept, and the difference from the samples is 0.0383. In the tiling, the coloured detail boxes sit under the jumps. Move Details kept (percent) to 100: 14 details are non-zero, 30 numbers in all with the approximations, and the difference is 0. Then set Details kept (percent) to 0 to see only the coarse row, the one-dimensional counterpart of the small LL picture."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cost"
+    },
+    {
+      "type": "prose",
+      "text": "For an $N \\times N$ picture and filters with $L$ taps, the row pass of the first level computes $N^2$ outputs with $L$ multiplications each, and so does the column pass: $2 L N^2$ in all. Each further level works on a quarter as many pixels. Since $1 + \\tfrac14 + \\tfrac1{16} + \\cdots = \\tfrac43$, every level together costs less than $\\tfrac83 L N^2$. For $N = 512$ and $L = 4$, the first level takes 2097152 multiplications and five levels take 2793472. The work grows in proportion to the number of pixels."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two filters in JPEG 2000"
+    },
+    {
+      "type": "prose",
+      "text": "JPEG 2000 (ISO/IEC 15444-1, also published as ITU-T Recommendation T.800) is a still-image standard built on this transform. Its filters are not orthogonal. The reason is symmetry: apart from Haar, a real orthogonal wavelet of compact support cannot be symmetric, as noted on Daubechies Wavelets (#/math/wavelets/daubechies). Symmetric filters allow the picture to be mirrored at its borders without creating extra coefficients, and do not shift features to one side. The price is that analysis and synthesis use two different pairs of filters, which together still reconstruct exactly. Such a system is called biorthogonal."
+    },
+    {
+      "type": "prose",
+      "text": "The first pair is the Le Gall 5/3, from Le Gall and Tabatabai's work of 1988. The numbers count the taps of the analysis low-pass and high-pass filters, written here centred:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{low: } \\left(-\\tfrac18,\\; \\tfrac14,\\; \\tfrac34,\\; \\tfrac14,\\; -\\tfrac18\\right), \\qquad \\text{high: } \\left(-\\tfrac12,\\; 1,\\; -\\tfrac12\\right)"
+    },
+    {
+      "type": "prose",
+      "text": "The low-pass taps add to 1, so LL keeps the brightness range of the picture and does not double at each level. The high-pass taps add to 0, and so does the sum weighted by position: the filter gives exactly zero on any constant or straight ramp. That is two vanishing moments."
+    },
+    {
+      "type": "prose",
+      "text": "The second pair is the CDF 9/7, from the biorthogonal wavelets of Cohen, Daubechies and Feauveau (1992). To six decimals, with the centre tap first and the others mirrored:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Analysis filter",
+        "Centre",
+        "±1",
+        "±2",
+        "±3",
+        "±4"
+      ],
+      "rows": [
+        [
+          "low (9 taps)",
+          "0.602949",
+          "0.266864",
+          "−0.078223",
+          "−0.016864",
+          "0.026749"
+        ],
+        [
+          "high (7 taps)",
+          "1.115087",
+          "−0.591272",
+          "−0.057544",
+          "0.091272",
+          "none"
+        ]
+      ],
+      "caption": "the taps are irrational numbers, rounded here"
+    },
+    {
+      "type": "prose",
+      "text": "This high-pass filter has four vanishing moments, so smooth shading produces smaller details than with 5/3. Because the taps are irrational and computed in finite precision, JPEG 2000 uses 9/7 for lossy coding. It uses 5/3, in an integer form, for lossless coding."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The lifting scheme"
+    },
+    {
+      "type": "prose",
+      "text": "Lifting, introduced by Wim Sweldens in the 1990s, computes a wavelet transform as a chain of small corrections. Split the samples into those at even and odd positions. Predict each odd sample from its even neighbours and keep only the error of the prediction. Then update each even sample using the errors next to it, so that it represents a properly smoothed signal. For the 5/3 transform on integers $x[n]$ the standard's formulas are"
+    },
+    {
+      "type": "math",
+      "tex": "y[2n+1] = x[2n+1] - \\left\\lfloor \\frac{x[2n] + x[2n+2]}{2} \\right\\rfloor",
+      "caption": "predict: the high-pass output"
+    },
+    {
+      "type": "math",
+      "tex": "y[2n] = x[2n] + \\left\\lfloor \\frac{y[2n-1] + y[2n+1] + 2}{4} \\right\\rfloor",
+      "caption": "update: the low-pass output"
+    },
+    {
+      "type": "prose",
+      "text": "The brackets $\\lfloor \\; \\rfloor$ round down to a whole number. At the ends the signal is mirrored about the end sample: for $N$ samples, $x[-1] = x[1]$ and $x[N] = x[N-2]$."
+    },
+    {
+      "type": "prose",
+      "text": "Without the rounding these are the filters above. The first line is $y[2n+1] = -\\tfrac12 x[2n] + x[2n+1] - \\tfrac12 x[2n+2]$. Put that and its neighbour $y[2n-1]$ into the second line and collect terms:"
+    },
+    {
+      "type": "math",
+      "tex": "y[2n] = -\\tfrac18 x[2n-2] + \\tfrac14 x[2n-1] + \\tfrac34 x[2n] + \\tfrac14 x[2n+1] - \\tfrac18 x[2n+2]"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A worked integer example"
+    },
+    {
+      "type": "prose",
+      "text": "Take the eight pixel values $x = (12, 14, 19, 25, 24, 18, 11, 9)$. Mirroring gives $x[8] = x[6] = 11$. Predict the four odd positions:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "$y[1] = 14 - \\lfloor (12 + 19)/2 \\rfloor = 14 - 15 = -1$",
+        "$y[3] = 25 - \\lfloor (19 + 24)/2 \\rfloor = 25 - 21 = 4$",
+        "$y[5] = 18 - \\lfloor (24 + 11)/2 \\rfloor = 18 - 17 = 1$",
+        "$y[7] = 9 - \\lfloor (11 + 11)/2 \\rfloor = 9 - 11 = -2$"
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Then update the even positions. The first needs $y[-1]$, which by the mirror rule equals $y[1] = -1$:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "$y[0] = 12 + \\lfloor (-1 - 1 + 2)/4 \\rfloor = 12 + 0 = 12$",
+        "$y[2] = 19 + \\lfloor (-1 + 4 + 2)/4 \\rfloor = 19 + 1 = 20$",
+        "$y[4] = 24 + \\lfloor (4 + 1 + 2)/4 \\rfloor = 24 + 1 = 25$",
+        "$y[6] = 11 + \\lfloor (1 - 2 + 2)/4 \\rfloor = 11 + 0 = 11$"
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The low band is $(12, 20, 25, 11)$ and the high band is $(-1, 4, 1, -2)$: four integers that look like the signal and four small ones."
+    },
+    {
+      "type": "prose",
+      "text": "Now undo it. The update added to each even sample something computed only from the odd outputs, which are still available. So subtract exactly the same thing, rounding and all: $x[2n] = y[2n] - \\lfloor (y[2n-1] + y[2n+1] + 2)/4 \\rfloor$. For example $x[2] = 20 - 1 = 19$. With all the even samples recovered, undo the prediction: $x[2n+1] = y[2n+1] + \\lfloor (x[2n] + x[2n+2])/2 \\rfloor$, so $x[3] = 4 + 21 = 25$. Every pixel returns exactly. The rounding is harmless because it is never inverted, only recomputed. This is the idea that makes lossless wavelet coding possible."
+    },
+    {
+      "type": "prose",
+      "text": "The 9/7 filters factor into lifting steps too, with four steps (predict, update, predict, update) using irrational constants, followed by a scaling of the two bands. Lifting needs fewer operations than direct filtering and can overwrite the data in place."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "From coefficients to a file"
+    },
+    {
+      "type": "prose",
+      "text": "A JPEG 2000 coder may first cut the picture into tiles and, for colour, convert to one brightness and two colour-difference components. It then applies the two-dimensional transform for several levels. In lossy coding each subband is quantised: with step size $\\Delta$, a coefficient $c$ is stored as the integer"
+    },
+    {
+      "type": "math",
+      "tex": "q = \\operatorname{sign}(c) \\left\\lfloor \\frac{|c|}{\\Delta} \\right\\rfloor"
+    },
+    {
+      "type": "prose",
+      "text": "Everything with $|c| < \\Delta$ becomes 0, an interval twice as wide as the others, called the dead zone. With $\\Delta = 8$ and $c = -29.3$ we get $q = -3$, and a decoder that places the value in the middle of its interval rebuilds $-(3 + \\tfrac12) \\times 8 = -28$. In lossless coding with 5/3 the integers are not quantised."
+    },
+    {
+      "type": "prose",
+      "text": "The integers are then cut into small rectangular code blocks inside each subband and coded bit plane by bit plane, most significant first, by a method of David Taubman's called embedded block coding with optimised truncation (EBCOT). Because the bits are ordered by importance, a file can be cut short and still give a whole picture of lower quality. Because the transform is a ladder of sizes, a viewer can also decode only the coarse levels to get a small version."
+    },
+    {
+      "type": "prose",
+      "text": "The older JPEG standard instead transforms separate $8 \\times 8$ blocks with a cosine transform. Pushed to strong compression it shows the block edges. Wavelet coding avoids that grid, and its typical faults are blur and ringing around sharp edges. JPEG 2000 was chosen for digital cinema distribution, but it has not replaced JPEG for everyday photographs."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Other uses, and a limit"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Fingerprints: the FBI's compression standard for fingerprint images, wavelet scalar quantisation (WSQ), is built on a wavelet transform with the 9/7 filters.",
+        "Noise removal: threshold the detail subbands and leave LL alone, as described for signals on Compression and Noise Removal (#/math/wavelets/compression).",
+        "Edges and texture: large details mark edges at each size, and the energy in each subband is a simple description of a texture.",
+        "Blending two pictures: mix coarse subbands over wide regions and fine ones over narrow regions, so that no seam shows."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The limit comes from separability. HL and LH have clear directions, but HH responds to both diagonals alike, and an edge at a slant or along a curve produces a whole chain of large coefficients at every level. Transforms with oriented, elongated basis functions, such as the curvelets of Candès and Donoho, were designed for this."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Check yourself"
+    },
+    {
+      "type": "problem",
+      "title": "One block",
+      "text": "A block has top row $7, 1$ and bottom row $7, 1$. Find the four orthonormal Haar coefficients and check the energy.",
+      "solution": [
+        "$\\mathrm{LL} = (7 + 1 + 7 + 1)/2 = 8$.",
+        "$\\mathrm{HL} = (7 - 1 + 7 - 1)/2 = 6$.",
+        "$\\mathrm{LH} = (7 + 1 - 7 - 1)/2 = 0$ and $\\mathrm{HH} = (7 - 1 - 7 + 1)/2 = 0$.",
+        "Pixels: $49 + 1 + 49 + 1 = 100$. Coefficients: $64 + 36 = 100$."
+      ],
+      "answer": "LL = 8, HL = 6, LH = 0, HH = 0: a vertical edge shows in HL only"
+    },
+    {
+      "type": "problem",
+      "title": "Back again",
+      "text": "A block has $\\mathrm{LL} = 10$, $\\mathrm{HL} = 0$, $\\mathrm{LH} = -4$, $\\mathrm{HH} = 2$. Find the pixels.",
+      "solution": [
+        "$p = (10 + 0 - 4 + 2)/2 = 4$.",
+        "$q = (10 - 0 - 4 - 2)/2 = 2$.",
+        "$u = (10 + 0 + 4 - 2)/2 = 6$.",
+        "$v = (10 - 0 + 4 + 2)/2 = 8$."
+      ],
+      "answer": "Top row 4, 2; bottom row 6, 8"
+    },
+    {
+      "type": "problem",
+      "title": "A ramp through 5/3",
+      "text": "Apply the integer 5/3 transform to $x = (10, 13, 16, 19, 22, 25)$.",
+      "hint": "Work out all the high-pass values first.",
+      "solution": [
+        "Mirroring gives $x[6] = x[4] = 22$.",
+        "$y[1] = 13 - \\lfloor 26/2 \\rfloor = 0$, $y[3] = 19 - \\lfloor 38/2 \\rfloor = 0$, $y[5] = 25 - \\lfloor 44/2 \\rfloor = 3$.",
+        "$y[-1] = y[1] = 0$, so $y[0] = 10 + \\lfloor 2/4 \\rfloor = 10$ and $y[2] = 16 + \\lfloor 2/4 \\rfloor = 16$.",
+        "$y[4] = 22 + \\lfloor (0 + 3 + 2)/4 \\rfloor = 23$."
+      ],
+      "answer": "Low (10, 16, 23), high (0, 0, 3): zero on the ramp, except where the mirror turns it back"
+    },
+    {
+      "type": "problem",
+      "title": "Counting subbands",
+      "text": "A $1024 \\times 1024$ picture is transformed for six levels. How many subbands are there, how large is the final LL, and what fraction of the coefficients are in the three finest subbands?",
+      "solution": [
+        "$3 \\times 6 + 1 = 19$ subbands.",
+        "The side halves six times: $1024/64 = 16$, so LL is $16 \\times 16$.",
+        "Each finest subband has a quarter of the coefficients, so the three have $3/4$."
+      ],
+      "answer": "19 subbands, LL of 16 × 16, three quarters"
+    },
+    {
+      "type": "prose",
+      "text": "Next: both viewers, signal by signal, in A Gallery of Wavelet Transforms (#/math/wavelets/gallery)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sources and further reading"
+    },
+    {
+      "type": "list",
+      "items": [
+        "ITU-T Recommendation T.800, equivalent to ISO/IEC 15444-1, Information technology: JPEG 2000 image coding system: Core coding system.",
+        "David S. Taubman and Michael W. Marcellin, JPEG2000: Image Compression Fundamentals, Standards and Practice (Kluwer, 2002).",
+        "Albert Cohen, Ingrid Daubechies and Jean-Christophe Feauveau, Biorthogonal bases of compactly supported wavelets, Communications on Pure and Applied Mathematics 45 (1992), 485–560.",
+        "Didier Le Gall and Ali Tabatabai, Sub-band coding of digital images using symmetric short kernel filters and arithmetic coding techniques, Proceedings of ICASSP 1988, 761–764.",
+        "Wim Sweldens, The lifting scheme: a custom-design construction of biorthogonal wavelets, Applied and Computational Harmonic Analysis 3 (1996), 186–200.",
+        "Stéphane Mallat, A Wavelet Tour of Signal Processing: The Sparse Way, 3rd edition (Academic Press, 2009)."
+      ]
     }
   ]
 }

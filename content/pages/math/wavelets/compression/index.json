@@ -1,10 +1,596 @@
 {
   "title": "Compression and Noise Removal",
-  "intro": "This page is being written.",
+  "intro": "After a wavelet transform, most signals consist of a few large numbers and a great many small ones. Keep the large ones and you have compression. Observe that random noise spreads itself thinly over all of them, and you have a way of removing it. This page explains why the method works, how to choose a threshold, what the viewer shows, where Fourier does better, and where wavelet thresholding goes wrong.",
   "blocks": [
     {
+      "type": "heading",
+      "level": 2,
+      "text": "Sparsity: why small numbers matter"
+    },
+    {
       "type": "prose",
-      "text": "This page is being written."
+      "text": "A list is called sparse when only a few of its entries are far from zero. The samples of a signal are rarely sparse. Their wavelet coefficients often are: on a smooth stretch the details are tiny, since the wavelet cannot see slowly varying trends (Choosing a Wavelet (#/math/wavelets/families)), and only the few wavelets that sit on a jump or a spike come out large. In the viewer's blocks signal, 256 samples become 16 coarse averages and 240 details, of which only 14 are not zero when the Haar wavelet is used."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Energy is neither made nor lost"
+    },
+    {
+      "type": "prose",
+      "text": "The viewer's transforms are orthogonal: the samples $x$ and the coefficients $c$ are related by $c = Wx$ with $W^{\\top} W = I$ (The Haar Transform (#/math/wavelets/haar) builds one such matrix). Then"
+    },
+    {
+      "type": "math",
+      "tex": "\\sum_k c_k^2 = x^{\\top} W^{\\top} W x = \\sum_n x_n^2",
+      "caption": "Parseval's relation for an orthogonal transform"
+    },
+    {
+      "type": "prose",
+      "text": "Now change the coefficients to $\\hat{c}$ and rebuild $\\hat{x} = W^{\\top} \\hat{c}$. The same identity applied to the difference gives"
+    },
+    {
+      "type": "math",
+      "tex": "\\sum_n (x_n - \\hat{x}_n)^2 = \\sum_k (c_k - \\hat{c}_k)^2"
+    },
+    {
+      "type": "prose",
+      "text": "The error in the signal can be read off from the coefficients without rebuilding anything. If we may keep only $K$ coefficients unchanged and must replace the others by zero, the squared error is the sum of the squares of those dropped. That sum is smallest when the dropped ones are the smallest in size. So keeping the $K$ largest is not a rule of thumb: for an orthogonal transform it is the best possible choice of $K$ coefficients in the least-squares sense."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Hard and soft thresholds"
+    },
+    {
+      "type": "prose",
+      "text": "Keeping the largest is the same as choosing a number $\\lambda$, the threshold, and treating each coefficient $y$ by itself. There are two usual rules:"
+    },
+    {
+      "type": "math",
+      "tex": "\\eta_{\\mathrm{hard}}(y) = \\begin{cases} y & |y| > \\lambda \\\\ 0 & |y| \\le \\lambda \\end{cases}"
+    },
+    {
+      "type": "math",
+      "tex": "\\eta_{\\mathrm{soft}}(y) = \\begin{cases} y - \\lambda & y > \\lambda \\\\ 0 & |y| \\le \\lambda \\\\ y + \\lambda & y < -\\lambda \\end{cases}"
+    },
+    {
+      "type": "prose",
+      "text": "Hard keeps or kills. Soft also pulls every survivor towards zero by $\\lambda$, so that there is no sudden jump in the output as a coefficient crosses the threshold. Soft thresholding has a tidy meaning: it is the value $c$ that minimises $(c - y)^2 + 2\\lambda |c|$, a trade between staying close to the data and being small. For $c > 0$ the derivative is $2(c - y) + 2\\lambda$, which vanishes at $c = y - \\lambda$; that is allowed only if $y > \\lambda$. The negative side is the mirror image, and otherwise the minimum is at $c = 0$."
+    },
+    {
+      "type": "prose",
+      "text": "A small example. Take the coefficients $(5, -3, 1.2, -0.4, 0.2)$ and $\\lambda = 1$."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "coefficient",
+        "5",
+        "−3",
+        "1.2",
+        "−0.4",
+        "0.2",
+        "squared error"
+      ],
+      "rows": [
+        [
+          "hard",
+          "5",
+          "−3",
+          "1.2",
+          "0",
+          "0",
+          "0.16 + 0.04 = 0.2"
+        ],
+        [
+          "soft",
+          "4",
+          "−2",
+          "0.2",
+          "0",
+          "0",
+          "1 + 1 + 1 + 0.16 + 0.04 = 3.2"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "For pure compression of clean data, hard is plainly better: soft adds error to the coefficients that were kept. Its virtues appear with noise."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Compression in the viewer"
+    },
+    {
+      "type": "prose",
+      "text": "The control Details kept (percent) keeps that share of the 240 details (at four levels), the largest first; the 16 approximations are always kept, and details that are exactly zero are not counted. The threshold in the readout is the size of the largest detail that was dropped."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-dwt",
+        "title": "Blocks, Haar: an exact copy from a few numbers",
+        "params": [
+          {
+            "key": "data",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "blocks",
+              "smooth wave",
+              "wave with a spike",
+              "noisy blocks",
+              "noisy smooth wave"
+            ],
+            "default": "blocks"
+          },
+          {
+            "key": "filter",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Haar (2 taps)",
+              "Daubechies (4 taps)",
+              "Daubechies (8 taps)"
+            ],
+            "default": "Haar (2 taps)"
+          },
+          {
+            "key": "J",
+            "label": "Levels J",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "keep",
+            "label": "Details kept (percent)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 6
+          },
+          {
+            "key": "mode",
+            "label": "Thresholding",
+            "control": "select",
+            "options": [
+              "hard threshold",
+              "soft threshold"
+            ],
+            "default": "hard threshold"
+          },
+          {
+            "key": "look",
+            "label": "Show the wavelet of level",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 4
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "At 6 percent the readout says 30 of 256 numbers kept (14 details, 16 approximations), threshold 0, energy kept 100 percent, difference 0: an exact copy from fewer than one eighth of the numbers. Move Details kept (percent) down to 5: 28 numbers, 99.54 percent of the energy, difference 0.0383. A real coder must also record where the kept coefficients sit, so the saving in bits is smaller than the count of numbers suggests."
+    },
+    {
+      "type": "prose",
+      "text": "Check the last readout against the energy identity. The root-mean-square difference is $\\sqrt{(1/256) \\sum \\text{dropped}^2}$. At 5 percent two nonzero details are lost, and $256 \\times 0.0383^2 = 0.375$ is the sum of their squares. Haar suits this signal exactly. A smooth signal prefers a longer filter."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-dwt",
+        "title": "A smooth wave under the 8-tap Daubechies filter",
+        "params": [
+          {
+            "key": "data",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "blocks",
+              "smooth wave",
+              "wave with a spike",
+              "noisy blocks",
+              "noisy smooth wave"
+            ],
+            "default": "smooth wave"
+          },
+          {
+            "key": "filter",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Haar (2 taps)",
+              "Daubechies (4 taps)",
+              "Daubechies (8 taps)"
+            ],
+            "default": "Daubechies (8 taps)"
+          },
+          {
+            "key": "J",
+            "label": "Levels J",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "keep",
+            "label": "Details kept (percent)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "mode",
+            "label": "Thresholding",
+            "control": "select",
+            "options": [
+              "hard threshold",
+              "soft threshold"
+            ],
+            "default": "hard threshold"
+          },
+          {
+            "key": "look",
+            "label": "Show the wavelet of level",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 4
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "At 10 percent (40 numbers) the difference from the samples is 0.0049. Change Wavelet to Daubechies (4 taps): 0.0249. Change it to Haar (2 taps): 0.0755, about fifteen times the first. Four vanishing moments make the details of a smooth wave far smaller than one does."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Noise in the wavelet domain"
+    },
+    {
+      "type": "prose",
+      "text": "Suppose we observe $x_n = f_n + \\sigma z_n$, where $f$ is the signal and the $z_n$ are independent standard normal numbers. The transform is linear, so $Wx = Wf + \\sigma Wz$. Because $W$ is orthogonal, the covariance of $Wz$ is $W I W^{\\top} = I$: the transformed noise is again independent standard normal, with the same $\\sigma$ in every coefficient. Meanwhile the signal concentrates into a few large coefficients. Signal stands tall and sparse; noise lies low and everywhere. A threshold separates them."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing the threshold"
+    },
+    {
+      "type": "prose",
+      "text": "How high does the noise reach? The universal threshold of Donoho and Johnstone is"
+    },
+    {
+      "type": "math",
+      "tex": "\\lambda = \\sigma \\sqrt{2 \\ln N}"
+    },
+    {
+      "type": "prose",
+      "text": "for $N$ samples. For $N = 256$: $\\ln 256 = 5.545$, twice that is $11.09$, and the square root is $3.330$. The idea is that the largest of $N$ independent noise values is very unlikely to be much above this level. For our case the chance that a single standard normal exceeds $3.330$ in size is $0.00087$, so the chance that all 240 pure-noise details stay below it is about $(1 - 0.00087)^{240} = 0.81$. Thus a signal-free stretch usually comes out completely flat. That is a deliberately cautious choice. It favours a clean-looking result over the smallest average error, and small true details are sacrificed with the noise."
+    },
+    {
+      "type": "prose",
+      "text": "We seldom know $\\sigma$. Estimate it from the finest details $d_1$, which in most signals are almost all noise. The median of $|z|$ for a standard normal is $0.6745$ (half of all values are smaller), so"
+    },
+    {
+      "type": "math",
+      "tex": "\\hat{\\sigma} = \\frac{\\operatorname{median}\\, |d_1|}{0.6745}",
+      "caption": "the median absolute deviation estimate"
+    },
+    {
+      "type": "prose",
+      "text": "A median is used because the few large coefficients caused by jumps barely move it, whereas they would inflate a standard deviation. On the viewer's noisy blocks, whose true $\\sigma$ is $0.15$, the 128 finest Haar details give $\\hat{\\sigma} = 0.163$ and $\\lambda = 0.163 \\times 3.330 = 0.542$. Exactly 12 of the 240 details are larger than that. Twelve is 5 percent."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-dwt",
+        "title": "Removing noise from the blocks",
+        "params": [
+          {
+            "key": "data",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "blocks",
+              "smooth wave",
+              "wave with a spike",
+              "noisy blocks",
+              "noisy smooth wave"
+            ],
+            "default": "noisy blocks"
+          },
+          {
+            "key": "filter",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Haar (2 taps)",
+              "Daubechies (4 taps)",
+              "Daubechies (8 taps)"
+            ],
+            "default": "Haar (2 taps)"
+          },
+          {
+            "key": "J",
+            "label": "Levels J",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "keep",
+            "label": "Details kept (percent)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "mode",
+            "label": "Thresholding",
+            "control": "select",
+            "options": [
+              "hard threshold",
+              "soft threshold"
+            ],
+            "default": "hard threshold"
+          },
+          {
+            "key": "look",
+            "label": "Show the wavelet of level",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 4
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "At 5 percent with hard threshold the readout shows 12 details kept, threshold 0.4986, and a difference from the clean signal of 0.0588, against 0.1552 for the noisy samples. Move Details kept (percent) to 100: nothing is removed and the figure is 0.1552 again. Move it to 0: too much is removed and it is 0.2371. Back at 5, choose soft threshold: 0.1188, because every large jump coefficient has been shortened by about 0.5. Soft does better with a gentler threshold: at 25 percent it gives 0.0747."
+    },
+    {
+      "type": "prose",
+      "text": "Notice that the difference from the samples, which is all you could compute with real data, keeps falling as you keep more. It cannot tell you when to stop. Only the difference from the clean signal, known here because the data are made up, has a minimum. This is why a rule for $\\lambda$ based on the noise level is needed."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The recipe"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Transform the data over a few levels.",
+        "Estimate $\\hat{\\sigma}$ from the finest details.",
+        "Leave the approximations alone. Threshold the details, hard or soft, at $\\hat{\\sigma} \\sqrt{2 \\ln N}$ or at a smaller, data-dependent value.",
+        "Invert the transform."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Compared with Fourier"
+    },
+    {
+      "type": "prose",
+      "text": "The same game can be played with sines and cosines: transform the 256 samples with an orthonormal Fourier basis (The Fast Fourier Transform (#/math/fourier-transform/fft) computes it) and keep the largest coefficients. With equal counts of numbers kept:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "signal",
+        "numbers kept",
+        "Fourier: RMS difference",
+        "best of the three wavelets: RMS difference"
+      ],
+      "rows": [
+        [
+          "blocks",
+          "30",
+          "0.1018",
+          "0 (Haar)"
+        ],
+        [
+          "wave with a spike",
+          "40",
+          "0.1033",
+          "0.0030 (Daubechies, 8 taps)"
+        ],
+        [
+          "smooth wave",
+          "40",
+          "0 (needs only 2)",
+          "0.0049 (Daubechies, 8 taps)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Wavelets win by a wide margin where there are jumps and spikes, which need very many sines to build. Fourier wins outright on the smooth wave, which is nothing but a 2 cycle sine and a 5 cycle cosine that fit the record exactly, so two Fourier coefficients describe it with no error. No basis is best for everything: the right one is the one in which your signal is sparse. Had the waves not fitted a whole number of cycles into the record, the Fourier result would have been far less spectacular."
+    },
+    {
+      "type": "prose",
+      "text": "The same holds with noise. On the noisy smooth wave, keeping just the two largest Fourier coefficients leaves a difference from the clean signal of $0.025$. The wavelet filters cannot match that."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-dwt",
+        "title": "A noisy smooth wave",
+        "params": [
+          {
+            "key": "data",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "blocks",
+              "smooth wave",
+              "wave with a spike",
+              "noisy blocks",
+              "noisy smooth wave"
+            ],
+            "default": "noisy smooth wave"
+          },
+          {
+            "key": "filter",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Haar (2 taps)",
+              "Daubechies (4 taps)",
+              "Daubechies (8 taps)"
+            ],
+            "default": "Daubechies (8 taps)"
+          },
+          {
+            "key": "J",
+            "label": "Levels J",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "keep",
+            "label": "Details kept (percent)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 0
+          },
+          {
+            "key": "mode",
+            "label": "Thresholding",
+            "control": "select",
+            "options": [
+              "hard threshold",
+              "soft threshold"
+            ],
+            "default": "hard threshold"
+          },
+          {
+            "key": "look",
+            "label": "Show the wavelet of level",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "default": 4
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "At 0 percent only the 16 approximations remain, and the difference from the clean signal is 0.1073, against 0.2587 for the noisy samples. Raise Details kept (percent) to 25 and it worsens to 0.2204. Here the finest details contain almost nothing but noise: the estimate of σ from them is 0.258, the universal threshold is 0.858, and none of the 240 details exceeds it, so the rule also removes them all."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limit: the answer depends on where the signal starts"
+    },
+    {
+      "type": "prose",
+      "text": "The discrete transform keeps every second output at each level. As a result, shifting a signal by one sample does not simply shift its coefficients; it can change them completely. With four levels only shifts by multiples of $2^4 = 16$ samples merely move them along. Take the clean blocks signal and shift it round by 0, 1, 2, up to 15 samples: the number of nonzero Haar details ranges from 11 to 18. Do the same with the noisy blocks, keeping 12 details each time and shifting the answer back: the difference from the clean signal ranges from $0.059$ to $0.096$. The viewer's unshifted case happens to be the luckiest."
+    },
+    {
+      "type": "prose",
+      "text": "The cure, called cycle spinning by Coifman and Donoho, is to do exactly that for many shifts and average the results. Averaging the 16 reconstructions gives a difference of $0.053$, better than every one of them taken singly, whose average difference is $0.077$. An equivalent systematic method, the stationary or undecimated wavelet transform, skips the discarding of samples at the cost of more numbers."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Other limits"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Near jumps, thresholding can leave small bumps shaped like the wavelet. Longer filters make them wider.",
+        "Weak true features smaller than the threshold vanish with the noise.",
+        "The rule above assumes noise that is independent from sample to sample, Gaussian and of constant strength. Correlated noise needs a separate threshold on each level; occasional wild outliers survive thresholding.",
+        "Periodic transforms, as in the viewer, treat the end of the record as joined to its start; a mismatch there produces large coefficients."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Problems"
+    },
+    {
+      "type": "problem",
+      "title": "Error from dropped coefficients",
+      "text": "An orthogonal transform of 4 samples gives $(10, -2, 1, 0.5)$. The two smallest are set to zero. What is the root-mean-square error of the rebuilt samples?",
+      "solution": [
+        "The squared error equals the sum of squares of the dropped coefficients: $1^2 + 0.5^2 = 1.25$.",
+        "Divide by the number of samples: $1.25/4 = 0.3125$.",
+        "Take the square root: $0.559$. No inverse transform was needed."
+      ],
+      "answer": "$0.559$"
+    },
+    {
+      "type": "problem",
+      "title": "Hard and soft",
+      "text": "Apply both rules with $\\lambda = 2$ to the details $(6, -2.5, 1.5, -0.3)$.",
+      "solution": [
+        "Hard keeps values larger than 2 in size unchanged: $(6, -2.5, 0, 0)$.",
+        "Soft also moves the survivors 2 towards zero: $6 - 2 = 4$ and $-2.5 + 2 = -0.5$, giving $(4, -0.5, 0, 0)$."
+      ],
+      "answer": "hard $(6, -2.5, 0, 0)$, soft $(4, -0.5, 0, 0)$"
+    },
+    {
+      "type": "problem",
+      "title": "A universal threshold",
+      "text": "A record of $N = 4096$ samples has a median finest-level detail size of $0.027$. Find $\\hat{\\sigma}$ and $\\lambda$.",
+      "solution": [
+        "$\\hat{\\sigma} = 0.027 / 0.6745 = 0.0400$.",
+        "$\\ln 4096 = 8.318$; $\\sqrt{2 \\times 8.318} = \\sqrt{16.636} = 4.079$.",
+        "$\\lambda = 0.0400 \\times 4.079 = 0.163$."
+      ],
+      "answer": "$\\hat{\\sigma} = 0.040$, $\\lambda = 0.163$"
+    },
+    {
+      "type": "prose",
+      "text": "The two-dimensional version of all this is on Wavelets for Images (#/math/wavelets/images)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sources and further reading"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Stéphane Mallat, A Wavelet Tour of Signal Processing: The Sparse Way, 3rd edition (Academic Press, 2009).",
+        "David L. Donoho and Iain M. Johnstone, Ideal spatial adaptation by wavelet shrinkage, Biometrika 81 (1994), 425–455.",
+        "David L. Donoho, De-noising by soft-thresholding, IEEE Transactions on Information Theory 41 (1995), 613–627.",
+        "Ronald R. Coifman and David L. Donoho, Translation-invariant de-noising, in Wavelets and Statistics, edited by Anestis Antoniadis and Georges Oppenheim, Lecture Notes in Statistics 103 (Springer, 1995)."
+      ]
     }
   ]
 }
