@@ -184,15 +184,18 @@ export const MODES = ["hard threshold", "soft threshold"];
 
 /**
  * Keep the largest `percent` % of the detail coefficients (all approximation
- * coefficients are kept). Soft mode also pulls the kept ones towards zero by the
+ * coefficients are kept; zero details are not counted). Soft mode also pulls the kept ones towards zero by the
  * threshold, the size of the largest dropped one.
  */
 export function compress(c, percent, mode = MODES[0]) {
   const all = [];
   c.d.forEach((row, j) => row.forEach((v, k) => all.push([Math.abs(v), j, k])));
   all.sort((p, q) => q[0] - p[0] || p[1] - q[1] || p[2] - q[2]);
-  const K = Math.max(0, Math.min(all.length, Math.round((percent / 100) * all.length)));
-  const threshold = K < all.length ? all[K][0] : 0;
+  const wanted = Math.max(0, Math.min(all.length, Math.round((percent / 100) * all.length)));
+  // Coefficients that are zero (to rounding) are never counted as kept.
+  let K = wanted;
+  while (K > 0 && all[K - 1][0] < 1e-9) K--;
+  const threshold = wanted < all.length && all[wanted][0] >= 1e-9 ? all[wanted][0] : 0;
   const kept = c.d.map((row) => row.map(() => false));
   for (let i = 0; i < K; i++) kept[all[i][1]][all[i][2]] = true;
   const d = c.d.map((row, j) => row.map((v, k) => {

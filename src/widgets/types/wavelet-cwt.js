@@ -134,7 +134,7 @@ function draw(uid) {
     drawPlot(p, {
       x: w1 + w2 + 20, y, w: w3, h: HP, id: `wc-clip-${uid}-a`, title: `|W| at b = ${sfmt(b, 2)}`, xr: [lg(AMIN), lg(AMAX)], focus: step === 5,
       curves: [{ pts: md.alongA.map((q) => [lg(q[0]), q[1]]), cls: "ct-curve ct-curve--0" }], marks: [{ x: lg(a) }], dots: [{ x: lg(a), y: md.size }],
-      foot: "against log₁₀ a",
+      foot: "against a (log axis)", ticks: [0.1, 0.2, 0.5, 1, 2].map((v) => [lg(v), String(v)]),
     });
   };
 }

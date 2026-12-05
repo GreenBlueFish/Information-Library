@@ -97,7 +97,7 @@ export function drawSurface(p, o) {
 
 /**
  * A line plot. o: { x, y, w, h, title, xr: [lo, hi], curves: [{ pts: [[x, y]], cls }],
- * marks: [{ x, label }], dots: [{ x, y }], foot, focus, id, cap }.
+ * marks: [{ x, label }], dots: [{ x, y }], foot, focus, id, cap, ticks: [[x, text]] }.
  */
 export function drawPlot(p, o) {
   const g = p.panel(o.x, o.y, o.w, o.h, o.focus);
@@ -118,7 +118,8 @@ export function drawPlot(p, o) {
     p.text(g, left - 4, Y(v) + 4, sfmt(v, 3), "sim-label zs-hint", "end");
   }
   const xs = niceStep(o.xr[1] - o.xr[0]);
-  for (let v = Math.ceil(o.xr[0] / xs - 1e-9) * xs; v <= o.xr[1] + 1e-9; v += xs) p.text(g, X(v), bot + 14, sfmt(v, 2), "sim-label zs-hint");
+  if (o.ticks) for (const [v, s] of o.ticks) p.text(g, X(v), bot + 14, s, "sim-label zs-hint");
+  else for (let v = Math.ceil(o.xr[0] / xs - 1e-9) * xs; v <= o.xr[1] + 1e-9; v += xs) p.text(g, X(v), bot + 14, sfmt(v, 2), "sim-label zs-hint");
   const body = p.add(g, "g", { "clip-path": `url(#${o.id})` });
   for (const m of o.marks ?? []) p.add(body, "path", { d: `M${X(m.x).toFixed(1)} ${top} V${bot}`, class: "zs-probe-line" });
   for (const c of o.curves) {
