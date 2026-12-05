@@ -88,7 +88,7 @@ export function drawSurface(p, o) {
   for (const q of surfaceQuads(o.height, o.az, o.el, 40, o.inside)) {
     p.add(g, "path", { d: `${poly(q.pts.map(scr))} Z`, class: `zs-face zs-band-${q.band}${q.inside ? "" : " zs-face--outside"}` });
   }
-  const la = scr(P(1.14, -1, 0)), lb = scr(P(-1, 1.14, 0));
+  const la = scr(P(1.14, -1, 0)), lb = scr(P(-1.14, 0.3, 0));
   p.text(g, la[0], la[1] + 4, o.aLabel);
   p.text(g, lb[0], lb[1] + 4, o.bLabel);
   p.text(g, W - 12, H3 - 10, "drag to turn", "sim-label zs-hint", "end");
