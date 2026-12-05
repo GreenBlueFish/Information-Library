@@ -130,6 +130,8 @@ import "./widgets/types/state-3d.js";
 import "./widgets/types/phase-portrait.js";
 import "./widgets/types/phase-3d.js";
 import "./widgets/types/conv-sequence.js";
+import "./widgets/types/complex-map.js";
+import "./widgets/types/contour-3d.js";
 
 /**
  * @typedef {import("./router.js").TopicNode} TopicNode
