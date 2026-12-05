@@ -67,6 +67,10 @@ describe("green's functions — fields", () => {
       close((v(x + h, y) + v(x - h, y) + v(x, y + h) + v(x, y - h) - 4 * v(x, y)) / (h * h), 0, 1e-4);
       close(c.value(0.6, 1.2, x, y), c.value(x, y, 0.6, 1.2), 1e-12);
     }
+    // The walk-through swaps source and probe, so a probe at the disc's centre becomes a source there.
+    const disc = K.fieldCase("disc, grounded rim");
+    close(disc.value(0, 0, 1, 1), disc.value(1, 1, 0, 0), 1e-12);
+    close(disc.value(0, 0, 3, 0), 0, 1e-12);
   });
   it("heat cases solve the heat equation and their totals match quadrature; so do the wave totals", () => {
     for (const c of K.FIELD_CASES.filter((f) => f.family === "heat")) {

@@ -72,7 +72,7 @@ function boundaryText(md) {
   const e = 1e-5;
   const slope = md.plane ? (c.value(x0, y0, q[0], e) - c.value(x0, y0, q[0], -e)) / (2 * e) : (c.value(x0, y0, e, q[1]) - c.value(x0, y0, -e, q[1])) / (2 * e);
   return insulated
-    ? `The condition is ${c.boundary}. At ${where} the pieces are ${parts.map(num).join(" and ")}: equal slopes in opposite directions, so the slope across the boundary is ${num(slope)}.`
+    ? `The condition is ${c.boundary}. At ${where} the pieces are equal, ${parts.map(num).join(" and ")}, and by symmetry their slopes across the boundary are equal and opposite, so the slope of G across it is ${num(slope)}.`
     : `The condition is ${c.boundary}. At ${where} the pieces are ${parts.map(num).join(", ")}, and their sum is ${num(c.value(x0, y0, q[0], q[1]))}.`;
 }
 

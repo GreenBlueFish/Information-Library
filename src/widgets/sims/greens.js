@@ -130,6 +130,7 @@ function planarSources(kind, x0, y0) {
   if (kind === "quad") return [real, { x: -x0, y: y0, w: -1 }, { x: x0, y: -y0, w: -1 }, { x: -x0, y: -y0, w: 1 }];
   if (kind === "disc") {
     const r2 = x0 * x0 + y0 * y0, f = (DISC_R * DISC_R) / r2;
+    if (r2 === 0) return [real]; // a source at the centre: the image has gone to infinity, leaving the constant ln R/(2π)
     return [real, { x: f * x0, y: f * y0, w: -1 }];
   }
   return [real];
@@ -147,7 +148,10 @@ function planar(name, kind, eq, boundary, note) {
   const parts = (x0, y0, x, y) => {
     const list = sources(x0, y0).map((q) => q.w * logSource(x, y, q.x, q.y));
     // The disc image's part is ln(|z₀| |z − z*| / R)/(2π): the logarithm of the distance plus a constant.
-    if (kind === "disc") list[1] += Math.log(Math.hypot(x0, y0) / DISC_R) / TAU;
+    if (kind === "disc") {
+      if (list.length > 1) list[1] += Math.log(Math.hypot(x0, y0) / DISC_R) / TAU;
+      else list.push(Math.log(DISC_R) / TAU);
+    }
     return list;
   };
   const value = (x0, y0, x, y) => parts(x0, y0, x, y).reduce((a, b) => a + b, 0);
