@@ -132,6 +132,8 @@ import "./widgets/types/phase-3d.js";
 import "./widgets/types/conv-sequence.js";
 import "./widgets/types/complex-map.js";
 import "./widgets/types/contour-3d.js";
+import "./widgets/types/green-string.js";
+import "./widgets/types/green-field.js";
 
 /**
  * @typedef {import("./router.js").TopicNode} TopicNode
