@@ -70,8 +70,9 @@ export function model(st) {
   return { sig, wav, a, b, here, size: mag(here), surf, alongB, alongA, bestA: best[0], bestSize: best[1], peakB: peakB[0], peakSize: peakB[1] };
 }
 
-const wText = (md) => (md.wav.complex
-  ? `W = ${sfmt(md.here[0], 3)} ${md.here[1] < 0 ? "−" : "+"} ${sfmt(Math.abs(md.here[1]), 3)}j, |W| = ${sfmt(md.size, 3)}`
+// The sign of the imaginary part is taken from the rounded value, so a tiny negative number reads "+ 0j", not "− 0j".
+export const wText = (md) => (md.wav.complex
+  ? `W = ${sfmt(md.here[0], 3)} ${sfmt(md.here[1], 3).startsWith("−") ? "−" : "+"} ${sfmt(Math.abs(md.here[1]), 3)}j, |W| = ${sfmt(md.size, 3)}`
   : `W = ${sfmt(md.here[0], 3)}, |W| = ${sfmt(md.size, 3)}`);
 
 /** The eight walk-through steps. */
@@ -79,7 +80,7 @@ export function walkSteps(md) {
   const { sig, wav, a, b, bestA, bestSize, peakB, peakSize } = md;
   return [
     { title: "The signal", text: `The bottom left panel shows the signal (${sig.name}) over 0 to 8 seconds. We want to know which frequencies are present, and when.` },
-    { title: "The wavelet", text: `${wav.formula}: ${wav.note}. It lasts a short while and its area is zero.` },
+    { title: "The wavelet", text: `${wav.formula}: ${wav.note}. It lasts a short while and its area is zero${wav.name === "Morlet" ? " (for this Morlet wavelet, without the correction term, only to within 3 × 10⁻⁸)" : ""}.` },
     { title: "Stretch and shift", text: `ψ((t − b)/a)/√a is the same shape stretched by a = ${sfmt(a, 2)} and moved to b = ${sfmt(b, 2)}. It is drawn over the signal (real part, height scaled to fit). A large a looks for slow changes, a small a for fast ones.` },
     { title: "One number", text: `Multiply the signal by that wavelet (its complex conjugate, if complex) and integrate: ${wText(md)}. It is large when the signal near b wiggles the way the wavelet does.` },
     { title: "Slide along", text: `Moving b with the scale fixed gives the red slice and the middle panel. At a = ${sfmt(a, 2)} its largest value is ${sfmt(peakSize, 3)}, at b = ${sfmt(peakB, 3)}.` },

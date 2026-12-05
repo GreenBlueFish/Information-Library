@@ -208,6 +208,23 @@ export function compress(c, percent, mode = MODES[0]) {
 export const energy = (v) => v.reduce((s, x) => s + x * x, 0);
 export const rms = (u, v) => Math.sqrt(u.reduce((s, x, i) => s + (x - v[i]) ** 2, 0) / u.length);
 
+/**
+ * Where the basis function of coefficient 0 of level j (a detail, or the approximation if
+ * detail is false) has the centre of its energy, in samples from its first sample, without
+ * wrapping. Coefficient k of that level sits 2^j k samples later.
+ */
+export function atomCentre(h, j, detail = true) {
+  let c = detail ? highpass(h) : h.slice();
+  for (let i = 1; i < j; i++) {
+    const out = new Array(2 * c.length - 1 + h.length - 1).fill(0);
+    c.forEach((v, m) => h.forEach((w, n) => { out[2 * m + n] += v * w; }));
+    c = out;
+  }
+  let e = 0, t = 0;
+  c.forEach((v, n) => { e += v * v; t += n * v * v; });
+  return t / e;
+}
+
 /** The basis function of one detail coefficient (level j ≥ 1, place k), as N samples. */
 export function atom(h, j, k) {
   const d = Array.from({ length: j }, (_, i) => new Array(N >> (i + 1)).fill(0));

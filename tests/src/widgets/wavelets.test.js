@@ -4,7 +4,7 @@ import { describe, it, expect } from "../../harness.js";
 import { ensureDom } from "../../dom.js";
 import { mountWidget } from "../../../src/widgets/registry.js";
 import * as K from "../../../src/widgets/sims/wavelets.js";
-import { model as cModel, walkSteps as cSteps, DEFAULT_PARAMS as CP } from "../../../src/widgets/types/wavelet-cwt.js";
+import { model as cModel, walkSteps as cSteps, wText as cWText, DEFAULT_PARAMS as CP } from "../../../src/widgets/types/wavelet-cwt.js";
 import { model as dModel, walkSteps as dSteps, DEFAULT_PARAMS as DP } from "../../../src/widgets/types/wavelet-dwt.js";
 
 const close = (a, b, tol = 1e-6) => { if (!(Math.abs(a - b) <= tol)) throw new Error(`${a} is not within ${tol} of ${b}`); };
@@ -48,6 +48,13 @@ describe("wavelets — continuous transform", () => {
   it("Haar transform of a step has the closed form −√a/2 at the jump", () => {
     for (const a of [0.2, 1.5]) close(K.cwt(K.signal("step"), K.wavelet("Haar"), a, 4)[0], -Math.sqrt(a) / 2, 1e-9);
   });
+  it("the readout never shows a minus sign on a zero imaginary part", () => {
+    const md = cModel({ signal: "two tones, one after the other", wavelet: "Morlet", a: 0.32, b: 2 });
+    expect(Math.abs(md.here[1]) < 5e-4).toBe(true);
+    expect(cWText(md).includes("− 0j")).toBe(false);
+    expect(cWText({ ...md, here: [0, -1e-9] }).includes("+ 0j")).toBe(true);
+    expect(cWText({ ...md, here: [0, -0.646] }).includes("− 0.646j")).toBe(true);
+  });
 });
 
 describe("wavelets — discrete transform", () => {
@@ -72,6 +79,23 @@ describe("wavelets — discrete transform", () => {
     const dropped = c.d.reduce((s, r, j) => s + r.reduce((t, v, k) => t + (cut.kept[j][k] ? 0 : v * v), 0), 0);
     close(256 * K.rms(K.idwt(cut, h), x) ** 2, dropped, 1e-8);
     expect(cut.K).toBe(24);
+  });
+  it("the tiling puts the largest detail of each level under the spike, for every filter", () => {
+    // The spike is at t = 0.62, sample 158.7. Without the shift, the 8-tap box of d5 sat at sample 80.
+    for (const f of K.FILTER_OPTIONS) {
+      const md = dModel({ data: "wave with a spike", filter: f, J: 5, keep: 100, mode: K.MODES[0], look: 1 });
+      md.c.d.forEach((r, j) => {
+        const s = 2 ** (j + 1);
+        let kb = 0;
+        r.forEach((v, k) => { if (Math.abs(v) > Math.abs(r[kb])) kb = k; });
+        const centre = (kb * s + md.shifts[j] + (s - 1) / 2) % K.N;
+        expect(Math.abs(centre - 158.7) <= s).toBe(true);
+      });
+    }
+    // Haar boxes are not moved; the centre matches the energy centre of the periodic basis function.
+    for (let j = 1; j <= 6; j++) close(K.atomCentre(K.FILTERS[0].h, j) - (2 ** j - 1) / 2, 0, 1e-12);
+    const h = K.FILTERS[1].h, a = K.atom(h, 3, 5);
+    close(a.reduce((t, v, n) => t + n * v * v, 0) / K.energy(a), 40 + K.atomCentre(h, 3), 1e-9);
   });
   it("thresholding removes noise from blocks", () => {
     const { x, clean } = K.samples(K.data("noisy blocks")), h = K.FILTERS[0].h;
