@@ -1,10 +1,513 @@
 {
   "title": "Time and Frequency",
-  "intro": "This page is being written.",
+  "intro": "A melody is a list of frequencies that happen in a certain order. A Fourier transform of the whole recording gives you the list and hides the order. This page shows exactly how badly it hides it, builds the first repair (the windowed Fourier transform), measures the price of that repair, and arrives at the idea behind wavelets: let the length of the window depend on the frequency you are looking for.",
   "blocks": [
     {
+      "type": "heading",
+      "level": 2,
+      "text": "Two signals, one magnitude spectrum"
+    },
+    {
       "type": "prose",
-      "text": "This page is being written."
+      "text": "Take a record of 8 seconds. Signal $x_1$ is a 1 hertz sine, $\\sin(2\\pi t)$, for the first four seconds and a 3 hertz sine, $\\sin(6\\pi t)$, for the last four. Signal $x_2$ plays the same two tones in the opposite order. Anybody listening could tell them apart. The question is whether the magnitude of the Fourier transform can."
+    },
+    {
+      "type": "prose",
+      "text": "Use the convention of The Fourier Transform (#/math/fourier-transform):"
+    },
+    {
+      "type": "math",
+      "tex": "X(f) = \\int x(t)\\, e^{-j2\\pi f t}\\, dt"
+    },
+    {
+      "type": "prose",
+      "text": "First notice a relation between the two signals. Read $x_1$ backwards from $t = 8$ and turn it upside down. For $t < 4$ the time $8 - t$ lies in the second half, so $-x_1(8 - t) = -\\sin(6\\pi(8 - t)) = \\sin(6\\pi t)$, because $48\\pi$ is a whole number of turns. For $t > 4$ the same step gives $\\sin(2\\pi t)$. Both halves match $x_2$:"
+    },
+    {
+      "type": "math",
+      "tex": "x_2(t) = -x_1(8 - t)"
+    },
+    {
+      "type": "prose",
+      "text": "Now transform. Substitute $u = 8 - t$ in the integral for $X_2$. The limits swap and swap back, and the exponent becomes $e^{-j2\\pi f(8 - u)}$:"
+    },
+    {
+      "type": "math",
+      "tex": "X_2(f) = -\\int_0^8 x_1(u)\\, e^{-j2\\pi f (8 - u)}\\, du = -e^{-j16\\pi f} \\int_0^8 x_1(u)\\, e^{j2\\pi f u}\\, du"
+    },
+    {
+      "type": "prose",
+      "text": "Since $x_1$ is real, the last integral is the complex conjugate of $X_1(f)$. The factor in front has size 1. Therefore, at every frequency,"
+    },
+    {
+      "type": "math",
+      "tex": "|X_2(f)| = |X_1(f)|"
+    },
+    {
+      "type": "prose",
+      "text": "The two magnitude spectra are not merely similar. They are identical. Some values, computed from the integral:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "frequency (Hz)",
+        "magnitude of X1",
+        "magnitude of X2",
+        "phase of X1",
+        "phase of X2"
+      ],
+      "rows": [
+        [
+          "1",
+          "2.000",
+          "2.000",
+          "−90°",
+          "−90°"
+        ],
+        [
+          "1.125",
+          "1.322",
+          "1.322",
+          "180°",
+          "0°"
+        ],
+        [
+          "2",
+          "0",
+          "0",
+          "undefined",
+          "undefined"
+        ],
+        [
+          "3",
+          "2.000",
+          "2.000",
+          "−90°",
+          "−90°"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The order has not been lost from the transform as a whole: the inverse transform rebuilds each signal exactly. It is stored in the phase, as at 1.125 hertz, where the two differ by half a turn. But phase is a poor place to look. To learn when the 3 hertz tone started you would have to combine the phases of all frequencies at once. A magnitude spectrum, the plot most people draw, says only that 1 hertz and 3 hertz were both present somewhere. See Reading a Spectrum (#/math/fourier-transform/spectrum)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cut the signal into pieces"
+    },
+    {
+      "type": "prose",
+      "text": "The natural repair is to look at one stretch of time at a time. Pick a window $w(t)$, a bump centred at zero that dies away on both sides. Slide it to time $\\tau$, multiply the signal by it so that only the neighbourhood of $\\tau$ survives, and transform what is left:"
+    },
+    {
+      "type": "math",
+      "tex": "S(\\tau, f) = \\int x(t)\\, w(t - \\tau)\\, e^{-j2\\pi f t}\\, dt",
+      "caption": "the short-time (or windowed) Fourier transform"
+    },
+    {
+      "type": "prose",
+      "text": "The result depends on two variables, when ($\\tau$) and what frequency ($f$). A picture of $|S(\\tau, f)|^2$ over the plane is called a spectrogram. It is what you see in speech and birdsong software."
+    },
+    {
+      "type": "prose",
+      "text": "A convenient window is the Gaussian $w(t) = e^{-t^2/(2s^2)}$. Its length is set by $s$. Let us see what it does to a steady tone $\\sin(2\\pi f_0 t)$. Write the sine as two complex exponentials. The one at $+f_0$ gives, at frequency $f$, the transform of the window shifted to $f_0$:"
+    },
+    {
+      "type": "math",
+      "tex": "|S(\\tau, f)| \\approx \\frac{1}{2}\\, s\\sqrt{2\\pi}\\; e^{-2\\pi^2 s^2 (f - f_0)^2}",
+      "caption": "for positive f well away from zero; the term from −f0 is dropped"
+    },
+    {
+      "type": "prose",
+      "text": "So a tone that has a single sharp frequency appears as a band of finite height in $f$. Take $s = 0.2828$ s and $f = f_0 = 1$ Hz. The formula gives $0.5 \\times 0.2828 \\times 2.5066 = 0.354$. The term we dropped is smaller by the factor $e^{-8\\pi^2 s^2} = 0.0018$."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The price: short windows blur frequency"
+    },
+    {
+      "type": "prose",
+      "text": "To make the numbers comparable we measure the width of a window by the spread of its energy $|w|^2$. Here $|w|^2 = e^{-t^2/s^2}$, a bell with variance $s^2/2$, so its standard deviation in time is $\\sigma_t = s/\\sqrt{2}$. The transform of the window is also a bell, and the spread of its energy in hertz is $\\sigma_f = 1/(4\\pi\\sigma_t)$. Halve one and the other doubles."
+    },
+    {
+      "type": "prose",
+      "text": "Two tests show what this means. Test A: can we separate a 1 hertz tone from a 3 hertz tone? We ask how much of the 1 hertz tone leaks into the reading at 3 hertz. From the formula above, with $s^2 = 2\\sigma_t^2$ and a difference of 2 Hz, the leaked fraction of the height is $e^{-16\\pi^2\\sigma_t^2}$. For $\\sigma_t = 0.05$ s the exponent is $-0.395$, and for $\\sigma_t = 0.2$ s it is $-6.317$."
+    },
+    {
+      "type": "prose",
+      "text": "Test B: can we separate two clicks 0.3 s apart? A click is a spike at one instant $t_0$. Its spectrogram is $w(t_0 - \\tau)^2$ at every frequency, a bell in $\\tau$ with standard deviation $\\sigma_t$. Add the energies of the two bells (this ignores their interference, which averages out over frequency) and compare the value midway between the clicks with the value at one click. For $\\sigma_t = 0.05$ s the midway value is twice $e^{-4.5} = 0.0111$ against a peak of $1 + e^{-18}$, a ratio of 0.022: two clearly separate clicks. For $\\sigma_t = 0.2$ s it is $2 \\times 0.7548$ against $1 + 0.3247$, a ratio of 1.14: the middle is higher than the clicks themselves, and they have merged into one hump."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "time spread σt (s)",
+        "frequency spread σf (Hz)",
+        "leak from 1 Hz into 3 Hz",
+        "midway value between clicks / value at a click"
+      ],
+      "rows": [
+        [
+          "0.05",
+          "1.59",
+          "0.674",
+          "0.022 (separate)"
+        ],
+        [
+          "0.2",
+          "0.40",
+          "0.0018",
+          "1.14 (merged)"
+        ],
+        [
+          "1.0",
+          "0.080",
+          "below 1e−60",
+          "1.01 (completely merged)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "No row wins both tests by a wide margin, and a spectrogram uses one row for the whole plane. A long window gives fine frequencies and vague times; a short window the reverse."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The uncertainty limit"
+    },
+    {
+      "type": "prose",
+      "text": "Is this the fault of the Gaussian? Could a cleverer window be narrow in both? No. To state the limit we need definitions. Let $g(t)$ have finite energy $E = \\int |g|^2\\, dt$, and let $G(\\omega) = \\int g(t)\\, e^{-j\\omega t}\\, dt$ be its transform in angular frequency $\\omega = 2\\pi f$. Treat $|g|^2/E$ as a distribution of weight over time, with mean $t_0$ and standard deviation $\\sigma_t$:"
+    },
+    {
+      "type": "math",
+      "tex": "\\sigma_t^2 = \\frac{\\int (t - t_0)^2 |g(t)|^2\\, dt}{\\int |g(t)|^2\\, dt}, \\qquad \\sigma_\\omega^2 = \\frac{\\int (\\omega - \\omega_0)^2 |G(\\omega)|^2\\, d\\omega}{\\int |G(\\omega)|^2\\, d\\omega}"
+    },
+    {
+      "type": "prose",
+      "text": "Here $\\omega_0$ is the mean frequency, computed with the weight $|G|^2$. The statement is that, whenever both integrals make sense and $g$ is not zero,"
+    },
+    {
+      "type": "math",
+      "tex": "\\sigma_t\\, \\sigma_\\omega \\ge \\frac{1}{2}",
+      "caption": "equivalently σt σf ≥ 1/(4π) with frequency in hertz"
+    },
+    {
+      "type": "prose",
+      "text": "Proof, in four steps. Shifting $g$ in time or multiplying it by $e^{-j\\omega_0 t}$ moves the means without changing the spreads, so take $t_0 = 0$ and $\\omega_0 = 0$. We also take $g$ smooth and decaying fast enough that the boundary term below vanishes."
+    },
+    {
+      "type": "prose",
+      "text": "Step 1. Differentiating in time multiplies the transform by $j\\omega$, so Parseval's theorem turns the frequency spread into a statement about the slope:"
+    },
+    {
+      "type": "math",
+      "tex": "\\sigma_\\omega^2 = \\frac{1}{E} \\int |g'(t)|^2\\, dt"
+    },
+    {
+      "type": "prose",
+      "text": "Step 2. The Cauchy–Schwarz inequality, applied to the two functions $t g$ and $g'$, says that"
+    },
+    {
+      "type": "math",
+      "tex": "\\left| \\int t\\, g^{*} g'\\, dt \\right|^2 \\le \\int t^2 |g|^2\\, dt \\int |g'|^2\\, dt = E^2\\, \\sigma_t^2\\, \\sigma_\\omega^2"
+    },
+    {
+      "type": "prose",
+      "text": "Step 3. Twice the real part of $g^* g'$ is the derivative of $|g|^2$. Integrate by parts:"
+    },
+    {
+      "type": "math",
+      "tex": "2\\, \\mathrm{Re} \\int t\\, g^{*} g'\\, dt = \\int t\\, \\frac{d}{dt}|g|^2\\, dt = \\left[ t |g|^2 \\right]_{-\\infty}^{\\infty} - \\int |g|^2\\, dt = -E"
+    },
+    {
+      "type": "prose",
+      "text": "Step 4. A complex number is at least as large as its real part, so the integral in step 2 has size at least $E/2$. Hence $E^2/4 \\le E^2 \\sigma_t^2 \\sigma_\\omega^2$, which is the claim."
+    },
+    {
+      "type": "prose",
+      "text": "Equality needs equality in step 2, which means $g' = c\\, t\\, g$ for a constant $c$, and a real $c$ for step 4. The solutions that die away are $g = A e^{c t^2/2}$ with $c < 0$: Gaussians. Putting the means back, the best possible functions are Gaussians shifted in time and multiplied by a complex exponential. Dennis Gabor proposed in 1946 to describe signals by exactly such pieces, Gaussian-windowed oscillations, each occupying the smallest possible patch of the time–frequency plane. The windowed Fourier transform with a Gaussian window is often called the Gabor transform."
+    },
+    {
+      "type": "prose",
+      "text": "Check the bound on two functions. For $g = e^{-t^2/2}$, $|g|^2 = e^{-t^2}$ has variance $\\sigma_t^2 = 0.5$, and $g' = -t g$ gives $\\sigma_\\omega^2 = 0.5$. The product is $\\sqrt{0.5}\\sqrt{0.5} = 0.5$, right on the bound. For $g = e^{-|t|}$, $E = 1$, $\\sigma_t^2 = 0.5$, and $|g'| = |g|$ gives $\\sigma_\\omega^2 = 1$. The product is $0.7071$, above the bound. The same result in hertz appears on Properties of the Transform (#/math/fourier-transform/properties)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why one window length is the wrong choice"
+    },
+    {
+      "type": "prose",
+      "text": "With a window of fixed length, a slow wave and a fast one are examined very differently. Take $\\sigma_t = 0.2$ s and call the window's useful length $4\\sigma_t = 0.8$ s. At 1 Hz it holds 0.8 of a cycle, too little to call it a frequency at all. At 20 Hz it holds 16 cycles, far more than needed to name the frequency, and any event shorter than the window is smeared over it."
+    },
+    {
+      "type": "prose",
+      "text": "What we would like is a window that holds about the same number of cycles whatever the frequency: long for slow waves, short for fast ones. That is what stretching a single wave does. Take one short oscillating pulse, the mother wavelet, and make copies by stretching it by a scale $a$:"
+    },
+    {
+      "type": "math",
+      "tex": "\\psi_{a,b}(t) = \\frac{1}{\\sqrt{a}}\\, \\psi\\left( \\frac{t - b}{a} \\right)"
+    },
+    {
+      "type": "prose",
+      "text": "Stretching by $a$ multiplies the time spread by $a$ and divides both the centre frequency and the frequency spread by $a$. The product $\\sigma_t \\sigma_\\omega$ does not change, and neither does the ratio of centre frequency to spread. Engineers call a set of filters with a fixed ratio of centre frequency to bandwidth constant-Q."
+    },
+    {
+      "type": "prose",
+      "text": "Take the Morlet wavelet of the viewer, a complex wave $e^{6jt}$ inside the bell $e^{-t^2/2}$. Its energy is a bell with $\\sigma_t = 1/\\sqrt{2}$, and its spectrum is a bell centred at $\\omega = 6$ with $\\sigma_\\omega = 1/\\sqrt{2}$. Hence at scale $a$ the centre is $6/(2\\pi a)$ hertz:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "scale a (s)",
+        "centre frequency (Hz)",
+        "time spread σt (s)",
+        "frequency spread σf (Hz)",
+        "product σt σf"
+      ],
+      "rows": [
+        [
+          "0.97",
+          "0.984",
+          "0.686",
+          "0.116",
+          "0.0796"
+        ],
+        [
+          "0.32",
+          "2.984",
+          "0.226",
+          "0.352",
+          "0.0796"
+        ],
+        [
+          "0.1",
+          "9.549",
+          "0.071",
+          "1.125",
+          "0.0796"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Every row sits on the limit $1/(4\\pi) = 0.0796$. The limit has not been beaten. The patches have only changed shape: at large scales they are long and thin in frequency, at small scales short in time and tall in frequency. In every case $4\\sigma_t$ holds $2.70$ cycles of the centre frequency. This suits many signals, in which slow things last a long time and sudden things contain high frequencies. It is not best for all: two long-lived high tones close together are better separated by a long fixed window."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Watch the order come back"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-cwt",
+        "title": "Two tones in turn, seen in time and scale",
+        "params": [
+          {
+            "key": "signal",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "two tones, one after the other",
+              "two tones together",
+              "rising chirp",
+              "tone with a click",
+              "step",
+              "corner"
+            ],
+            "default": "two tones, one after the other"
+          },
+          {
+            "key": "wavelet",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Morlet",
+              "Mexican hat",
+              "Haar"
+            ],
+            "default": "Morlet"
+          },
+          {
+            "key": "a",
+            "label": "Scale a (seconds)",
+            "control": "range",
+            "min": 0.1,
+            "max": 2,
+            "step": 0.01,
+            "default": 0.97
+          },
+          {
+            "key": "b",
+            "label": "Position b (seconds)",
+            "control": "range",
+            "min": 0,
+            "max": 8,
+            "step": 0.05,
+            "default": 2
+          },
+          {
+            "key": "azimuth",
+            "label": "Turn (degrees)",
+            "control": "range",
+            "min": -180,
+            "max": 180,
+            "step": 5,
+            "default": -20
+          },
+          {
+            "key": "elevation",
+            "label": "Tilt (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 85,
+            "step": 5,
+            "default": 45
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "This is the signal x1, shown from 0 to 8 seconds. At Scale a = 0.97 and Position b = 2 the readout gives |W| = 0.906. Move Position b to 6: it falls to 0.017, because there is no 1 hertz wave there. Now set Scale a to 0.32 and |W| rises to 0.532, and moving Position b back to 2 drops it to 0. The surface shows both facts at once: a ridge near a = 0.97 over the first half and a ridge near a = 0.32 over the second. Finally set Scale a to 0.5 and Position b to 4, on the switch: |W| = 0.187, a weak response at a scale that fits neither tone."
+    },
+    {
+      "type": "prose",
+      "text": "A second case shows the short window at work: a 1 hertz tone with a very brief click added at 5 seconds."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "wavelet-cwt",
+        "title": "A click on top of a tone",
+        "params": [
+          {
+            "key": "signal",
+            "label": "Signal",
+            "control": "select",
+            "options": [
+              "two tones, one after the other",
+              "two tones together",
+              "rising chirp",
+              "tone with a click",
+              "step",
+              "corner"
+            ],
+            "default": "tone with a click"
+          },
+          {
+            "key": "wavelet",
+            "label": "Wavelet",
+            "control": "select",
+            "options": [
+              "Morlet",
+              "Mexican hat",
+              "Haar"
+            ],
+            "default": "Morlet"
+          },
+          {
+            "key": "a",
+            "label": "Scale a (seconds)",
+            "control": "range",
+            "min": 0.1,
+            "max": 2,
+            "step": 0.01,
+            "default": 0.1
+          },
+          {
+            "key": "b",
+            "label": "Position b (seconds)",
+            "control": "range",
+            "min": 0,
+            "max": 8,
+            "step": 0.05,
+            "default": 5
+          },
+          {
+            "key": "azimuth",
+            "label": "Turn (degrees)",
+            "control": "range",
+            "min": -180,
+            "max": 180,
+            "step": 5,
+            "default": -20
+          },
+          {
+            "key": "elevation",
+            "label": "Tilt (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 85,
+            "step": 5,
+            "default": 45
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "At Scale a = 0.1 and Position b = 5 the readout gives |W| = 0.116, and the middle panel shows one narrow spike. Move Position b to 2 and |W| drops to 0: the small wavelet does not respond to the slow tone. Raise Scale a to 0.97 at Position b = 5 and |W| = 0.938, only a little above the 0.923 you read at b = 2. At this scale the tone dominates and the click barely changes the number."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Problems"
+    },
+    {
+      "type": "problem",
+      "title": "A window for two tones",
+      "text": "A Gaussian window has $\\sigma_t = 10$ ms. What is the smallest possible $\\sigma_f$ for any window with that time spread, and what is it for the Gaussian?",
+      "solution": [
+        "The limit is $\\sigma_t \\sigma_f \\ge 1/(4\\pi)$, so $\\sigma_f \\ge 1/(4\\pi \\times 0.01\\ \\mathrm{s})$.",
+        "$4\\pi \\times 0.01 = 0.12566$, and its reciprocal is $7.96$ Hz.",
+        "The Gaussian attains the limit, so its spread is exactly $7.96$ Hz. Tones a few hertz apart will overlap heavily."
+      ],
+      "answer": "$\\sigma_f = 7.96$ Hz, attained by the Gaussian"
+    },
+    {
+      "type": "problem",
+      "title": "The other direction",
+      "text": "You need a frequency spread of $0.5$ Hz. How short can the window be?",
+      "solution": [
+        "Rearrange: $\\sigma_t \\ge 1/(4\\pi \\sigma_f) = 1/(4\\pi \\times 0.5)$.",
+        "This is $1/6.2832 = 0.159$ s.",
+        "Events closer together than a few tenths of a second will then run into one another."
+      ],
+      "answer": "$\\sigma_t \\ge 0.159$ s"
+    },
+    {
+      "type": "problem",
+      "title": "Choosing a scale",
+      "text": "With the Morlet wavelet, which scale has its centre frequency at 50 Hz, and what are its two spreads?",
+      "solution": [
+        "The centre is $6/(2\\pi a)$ hertz, so $a = 6/(2\\pi \\times 50) = 0.0191$ s.",
+        "The time spread is $a/\\sqrt{2} = 0.0135$ s.",
+        "The frequency spread is $1/(2\\pi a \\sqrt{2}) = 5.89$ Hz.",
+        "Check the ratio: $50/5.89$ is about $8.5$, the same as at every other scale, since $6/(1/\\sqrt{2}) = 8.49$."
+      ],
+      "answer": "$a = 0.0191$ s, $\\sigma_t = 13.5$ ms, $\\sigma_f = 5.89$ Hz"
+    },
+    {
+      "type": "prose",
+      "text": "Next, the transform built from these stretched copies, with its inverse: The Continuous Wavelet Transform (#/math/wavelets/continuous)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sources and further reading"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Dennis Gabor, Theory of communication, Journal of the Institution of Electrical Engineers 93, Part III (1946), 429–457.",
+        "Stéphane Mallat, A Wavelet Tour of Signal Processing: The Sparse Way, 3rd edition (Academic Press, 2009).",
+        "Ingrid Daubechies, Ten Lectures on Wavelets (Society for Industrial and Applied Mathematics, 1992)."
+      ]
     }
   ]
 }
