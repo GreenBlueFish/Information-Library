@@ -71,10 +71,10 @@ export function walkSteps(md) {
     { title: "Its shape", text: `Away from x = s there is no load, so each side solves the equation with f = 0 and obeys the boundary condition at its own end. The two pieces meet at x = s with the same height, G(s, s) = ${sfmt(gss, 4)}.` },
     { title: "The kink", text: `At x = s the slope jumps: ∂G/∂x = ${sfmt(L, 4)} just left and ${sfmt(R, 4)} just right, a jump of ${sfmt(R - L, 4)}. Integrating −u″ + q u = δ across the point shows that the jump must be −1.` },
     { title: "The surface and reciprocity", text: `The surface holds one slice for every source point s. It is unchanged when x and s swap: G(${sfmt(x, 2)}, ${sfmt(s, 2)}) = ${sfmt(green(p, k, x, s), 4)} = G(${sfmt(s, 2)}, ${sfmt(x, 2)}). A load here moves that point as much as a load there moves this one.` },
-    { title: "A sum of eigenfunctions", text: `G is also Σ φₙ(x) φₙ(s)/λₙ. The first eigenvalues are λ₁ = ${sfmt(lam1, 3)} and λ₂ = ${sfmt(lam2, 3)}. The dashed curve keeps N = ${N} term${N === 1 ? "" : "s"}; its largest distance from G is ${sfmt(md.err, 4)}. The terms shrink like 1/n², and the kink is the last thing to appear.` },
+    { title: "A sum of eigenfunctions", text: `G is also Σ φₙ(x) φₙ(s)/λₙ. The first eigenvalues are λ₁ = ${sfmt(lam1, 3)} and λ₂ = ${sfmt(lam2, 3)}. The dotted curve keeps N = ${N} term${N === 1 ? "" : "s"}; its largest distance from G is ${sfmt(md.err, 4)}. The terms shrink like 1/n², and the kink is the last thing to appear.` },
     { title: "Superposition", text: load.points
       ? `This load is made of point loads (${md.parts.map(([at, w]) => `${w > 0 ? "+" : "−"}1 at ${sfmt(at, 2)}`).join(", ")}), so u is that same sum of slices of G. Choose another Load f(x) to see a spread load built the same way.`
-      : `Cut the load (${load.name}) into 8 slices and treat each as a point load of strength f × width: the faint curves are their responses and the dashed curve their sum. In the limit of thin slices the sum is u(x) = ∫ G(x, s′) f(s′) ds′, the solid curve.` },
+      : `Cut the load (${load.name}) into 8 slices and treat each as a point load of strength f × width: the faint curves are their responses and the dotted curve their sum. In the limit of thin slices the sum is u(x) = ∫ G(x, s′) f(s′) ds′, the solid curve.` },
     { title: "What to notice", text: p.note },
   ];
 }
