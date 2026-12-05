@@ -835,6 +835,23 @@ Keys: `fn` (`CONTOUR_OPTIONS`), `cx`, `cy`, `rho`, `dir`, `t`, `azimuth`,
 orders and exact residues; the tests integrate round every listed pole to check
 them. Both have the Next step ▶ walk-through; `contour-3d` also has Trace ▶.
 
+### 7.11 The wavelet widgets
+
+`wavelet-cwt` (`src/widgets/types/wavelet-cwt.js`, maths in
+`src/widgets/sims/wavelets.js`, example page `math/wavelets`) draws |W(a, b)| of
+a signal as a 3D surface over position and scale, with the wavelet laid over the
+signal and slices along b and along a. Keys, in order: `signal` (a name in
+`SIGNAL_OPTIONS`), `wavelet`, `a`, `b`, `azimuth`, `elevation`. `wavelet-dwt`
+shows a periodic orthogonal transform of 256 samples: the rebuilt signal, one
+box per coefficient (drawn where its basis function responds), and thresholding.
+Keys: `data` (`DATA_OPTIONS`), `filter`, `J`, `keep`, `mode`, `look`. A new
+signal is one entry in `SIGNALS` (with the places it is not smooth in `jumps`)
+or `DATA`; a new filter is one entry in `FILTERS`, and the tests check its
+orthonormality and vanishing moments. Both share the shell in
+`green-common.js` and have the Next step ▶ walk-through.
+
+---
+
 ## 8. Optional: serving over a static server (the `file://` tip)
 
 The site is designed to open straight from disk, but page content is loaded via
