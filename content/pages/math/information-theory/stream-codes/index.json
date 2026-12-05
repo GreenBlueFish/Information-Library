@@ -1,10 +1,560 @@
 {
   "title": "Arithmetic and Dictionary Coding",
-  "intro": "This page is being written.",
+  "intro": "A symbol code pays a whole number of bits for every symbol. Arithmetic coding removes that restriction by giving one string of bits to the entire message, and so comes within about two bits of the ideal for the whole file. The Lempel–Ziv methods go further and need no probabilities at all: they build a dictionary out of the text they have already seen. This page works both by hand, and ends with what no compressor can do.",
   "blocks": [
     {
+      "type": "heading",
+      "level": 2,
+      "text": "A message as an interval"
+    },
+    {
       "type": "prose",
-      "text": "This page is being written."
+      "text": "Take three symbols A, B, C with probabilities 0.7, 0.2 and 0.1 (the source called three symbols, uneven in the coding viewer). Cut the interval from 0 to 1 into pieces with those lengths: A gets $[0, 0.7)$, B gets $[0.7, 0.9)$, C gets $[0.9, 1)$. The square bracket means the left end belongs to the piece and the right end does not."
+    },
+    {
+      "type": "prose",
+      "text": "The first symbol of a message picks one piece. Now cut that piece in the same proportions and let the second symbol pick a part of it. Continue. Each symbol narrows the interval, and multiplies its width by the symbol's probability. After the whole message the width equals the probability of the message."
+    },
+    {
+      "type": "prose",
+      "text": "In formulas: if the current interval starts at $l$ and has width $w$, and the next symbol owns the part $[F, F + p)$ of the unit interval, then"
+    },
+    {
+      "type": "math",
+      "tex": "l \\to l + w F, \\qquad w \\to w\\, p"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Encoding AABAC"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "symbol read",
+        "its F and p",
+        "new interval",
+        "width"
+      ],
+      "rows": [
+        [
+          "A",
+          "0, 0.7",
+          "[0, 0.7)",
+          "0.7"
+        ],
+        [
+          "A",
+          "0, 0.7",
+          "[0, 0.49)",
+          "0.49"
+        ],
+        [
+          "B",
+          "0.7, 0.2",
+          "[0.343, 0.441)",
+          "0.098"
+        ],
+        [
+          "A",
+          "0, 0.7",
+          "[0.343, 0.4116)",
+          "0.0686"
+        ],
+        [
+          "C",
+          "0.9, 0.1",
+          "[0.40474, 0.4116)",
+          "0.00686"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Check the third row: the old interval starts at 0 with width 0.49, so the new start is $0 + 0.49 \\times 0.7 = 0.343$ and the new width $0.49 \\times 0.2 = 0.098$. All these numbers are exact. The last width is $0.7 \\times 0.7 \\times 0.2 \\times 0.7 \\times 0.1 = 0.00686$."
+    },
+    {
+      "type": "prose",
+      "text": "Different messages of five symbols get intervals that do not overlap. So any number inside the final interval identifies the message. We send a short one, written in binary."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How many bits"
+    },
+    {
+      "type": "prose",
+      "text": "A string of $\\ell$ bits $b_1 b_2 \\ldots b_\\ell$ stands for all binary fractions that begin $0.b_1 b_2 \\ldots b_\\ell$. That is an interval of width $2^{-\\ell}$ starting at a multiple of $2^{-\\ell}$. If we choose a string whose whole interval lies inside the message's interval, then whatever bits may follow in the file, the decoder is still inside the right interval, and no code string for one message begins the code string of another."
+    },
+    {
+      "type": "prose",
+      "text": "How long must $\\ell$ be? Let the final width be $W$, and take"
+    },
+    {
+      "type": "math",
+      "tex": "\\ell = \\lceil -\\log_2 W \\rceil + 1",
+      "caption": "always enough"
+    },
+    {
+      "type": "prose",
+      "text": "Then $2^{-\\ell} \\le W/2$. The first multiple of $2^{-\\ell}$ at or above the left end lies less than one step $2^{-\\ell}$ beyond it, and the step after it ends less than two steps beyond the left end, which is no more than $W$. So a whole dyadic interval fits."
+    },
+    {
+      "type": "prose",
+      "text": "For AABAC, $-\\log_2 0.00686 = 7.19$, so $\\ell = 9$ is guaranteed to work. Here we are lucky and 8 bits suffice: the string 01101000 is the number $104/256 = 0.40625$, and its interval $[0.40625, 0.41015625)$ lies inside $[0.40474, 0.4116)$."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Decoding"
+    },
+    {
+      "type": "prose",
+      "text": "The decoder has the number $x = 0.40625$, the same probabilities, and knows that five symbols were sent. (Otherwise the alphabet needs an end-of-message symbol.) It asks which piece contains $x$, writes down that symbol, and stretches the piece back to the unit interval:"
+    },
+    {
+      "type": "math",
+      "tex": "x \\to \\frac{x - F}{p}"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "step",
+        "x",
+        "piece containing x",
+        "symbol",
+        "next x"
+      ],
+      "rows": [
+        [
+          "1",
+          "0.40625",
+          "[0, 0.7)",
+          "A",
+          "0.40625 / 0.7 = 0.58036"
+        ],
+        [
+          "2",
+          "0.58036",
+          "[0, 0.7)",
+          "A",
+          "0.58036 / 0.7 = 0.82908"
+        ],
+        [
+          "3",
+          "0.82908",
+          "[0.7, 0.9)",
+          "B",
+          "(0.82908 − 0.7) / 0.2 = 0.64541"
+        ],
+        [
+          "4",
+          "0.64541",
+          "[0, 0.7)",
+          "A",
+          "0.64541 / 0.7 = 0.92201"
+        ],
+        [
+          "5",
+          "0.92201",
+          "[0.9, 1)",
+          "C",
+          "stop: five symbols read"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The bound, and why it beats symbol codes"
+    },
+    {
+      "type": "prose",
+      "text": "A message $x^n$ costs at most $\\lceil -\\log_2 p(x^n) \\rceil + 1 < -\\log_2 p(x^n) + 2$ bits. Averaging over messages,"
+    },
+    {
+      "type": "math",
+      "tex": "E[\\ell] < H(X_1, \\ldots, X_n) + 2",
+      "caption": "two bits of overhead for the whole message"
+    },
+    {
+      "type": "prose",
+      "text": "For independent symbols the cost per symbol is therefore below $H + 2/n$. Compare the very biased coin, 0.99 and 0.01. For 1000 tosses the entropy is 80.8 bits, so arithmetic coding averages less than 82.8. Huffman coding in blocks of four, which already needs a table of 16 words, averages 272.7. A table for blocks of 1000 would have $2^{1000}$ words. Arithmetic coding needs no table: it computes the one interval it wants."
+    },
+    {
+      "type": "prose",
+      "text": "On a short message the advantage may not show. AABAC took 8 bits, while the Huffman symbol code A = 0, B = 10, C = 11 writes it in 7. The two bits of overhead are paid once, and over thousands of symbols they disappear."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Doing it with a real computer"
+    },
+    {
+      "type": "prose",
+      "text": "The intervals soon become far narrower than ordinary floating-point numbers can resolve. The remedy is to send bits as soon as they are settled. After AA the interval is $[0, 0.49)$, entirely below one half, so the first bit is certainly 0. After AAB it is $[0.343, 0.441)$, inside $[0.25, 0.5)$, so the first two bits are 01. A settled bit is shifted out and the interval doubled, which keeps the numbers in a fixed-size integer. Practical versions, such as the one published by Witten, Neal and Cleary in 1987, also handle the awkward case of an interval that keeps straddling the middle, and take care that rounding is done identically on both sides. Rissanen and Pasco developed the finite-precision methods in 1976."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Adaptive models"
+    },
+    {
+      "type": "prose",
+      "text": "Nothing above needs the same cut at every step. The probabilities may depend on everything already coded, because the decoder has seen it too. If the model gives the next symbol probability $q(x_i \\mid x^{i-1})$, the final width is the product of these, and the cost is within 2 bits of $-\\sum_i \\log_2 q(x_i \\mid x^{i-1})$. This separates compression into two jobs: modelling, which is predicting the next symbol, and coding, which arithmetic coding does almost perfectly."
+    },
+    {
+      "type": "prose",
+      "text": "A classic model for a binary source of unknown bias is Laplace's rule: after seeing $n_0$ zeros and $n_1$ ones,"
+    },
+    {
+      "type": "math",
+      "tex": "q(\\text{next} = 1) = \\frac{n_1 + 1}{n_0 + n_1 + 2}"
+    },
+    {
+      "type": "prose",
+      "text": "For the string 0001000000 the successive probabilities of what actually came are $\\tfrac12, \\tfrac23, \\tfrac34, \\tfrac15, \\tfrac46, \\tfrac57, \\tfrac68, \\tfrac79, \\tfrac8{10}, \\tfrac9{11}$. Their product is exactly $\\tfrac1{110}$, so the ideal length is $\\log_2 110 = 6.78$ bits for 10 symbols, with the bias never sent. In general a string with $k$ ones out of $n$ gets probability"
+    },
+    {
+      "type": "math",
+      "tex": "q(x^n) = \\frac{k!\\,(n-k)!}{(n+1)!} = \\frac{1}{(n+1) \\binom{n}{k}}"
+    },
+    {
+      "type": "prose",
+      "text": "so the cost is $\\log_2 (n+1) + \\log_2 \\binom{n}{k}$: the count, then the position among strings with that count. It is the enumerative scheme of Typical Sequences and Entropy Rate (#/math/information-theory/typical-sequences), produced one symbol at a time. Better models, which condition on the previous few symbols, give better compression."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "LZ77: point back at the past"
+    },
+    {
+      "type": "prose",
+      "text": "In 1977 Ziv and Lempel proposed coding without any probabilities. Repeated material is replaced by a reference to its earlier occurrence. The coder keeps a window of recent text. At each step it finds the longest string, starting at the current position, that also starts somewhere in the window, and writes a triple: how far back, how many characters, and the next character."
+    },
+    {
+      "type": "prose",
+      "text": "Here is the string abracadabrad. When several matches are equally long we take the nearest, and we always keep one character to put in the third place."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "triple (back, length, next)",
+        "text produced",
+        "total so far"
+      ],
+      "rows": [
+        [
+          "(0, 0, a)",
+          "a",
+          "a"
+        ],
+        [
+          "(0, 0, b)",
+          "b",
+          "ab"
+        ],
+        [
+          "(0, 0, r)",
+          "r",
+          "abr"
+        ],
+        [
+          "(3, 1, c)",
+          "ac",
+          "abrac"
+        ],
+        [
+          "(2, 1, d)",
+          "ad",
+          "abracad"
+        ],
+        [
+          "(7, 4, d)",
+          "abrad",
+          "abracadabrad"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Take the last triple. The text so far is abracad, seven characters. Going back 7 lands on the first a; copying 4 characters gives abra; then comes d."
+    },
+    {
+      "type": "prose",
+      "text": "A copy may overlap itself. The string aaaaaaaab becomes just (0, 0, a) and (1, 7, b): go back 1 and copy 7 characters, one at a time, each copy being available for the next. A long run costs almost nothing."
+    },
+    {
+      "type": "prose",
+      "text": "DEFLATE, described on Huffman Coding (#/math/information-theory/huffman), is a descendant: it looks back at most 32 kilobytes, writes literals or (length, distance) pairs rather than triples, and Huffman codes them."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "LZ78: build a dictionary of phrases"
+    },
+    {
+      "type": "prose",
+      "text": "The 1978 method keeps an explicit list. Cut the text into phrases, each being the shortest string not yet in the list. Each new phrase is an old one plus a single character, so it is written as (number of the old phrase, new character). Number 0 means the empty string."
+    },
+    {
+      "type": "prose",
+      "text": "Parse ABBABBABBBAABABAA:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "number",
+        "new phrase",
+        "written as"
+      ],
+      "rows": [
+        [
+          "1",
+          "A",
+          "(0, A)"
+        ],
+        [
+          "2",
+          "B",
+          "(0, B)"
+        ],
+        [
+          "3",
+          "BA",
+          "(2, A)"
+        ],
+        [
+          "4",
+          "BB",
+          "(2, B)"
+        ],
+        [
+          "5",
+          "AB",
+          "(1, B)"
+        ],
+        [
+          "6",
+          "BBA",
+          "(4, A)"
+        ],
+        [
+          "7",
+          "ABA",
+          "(5, A)"
+        ],
+        [
+          "8",
+          "BAA",
+          "(3, A)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The decoder builds the same list from the pairs, so the list is never sent. To write it in bits for this two-letter alphabet, the pointer of phrase $j$ can be any of $j$ numbers (0 to $j - 1$) and needs $\\lceil \\log_2 j \\rceil$ bits, plus one bit for the letter. The total here is $1 + 2 + 3 + 3 + 4 + 4 + 4 + 4 = 25$ bits for 17 letters. The short string has grown."
+    },
+    {
+      "type": "prose",
+      "text": "The gain comes later, when phrases are long and each still costs about the logarithm of the dictionary size. Applying this exact scheme to pseudo-random strings from the 0.9 and 0.1 coin (one run at each length) gives:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "length n",
+        "1000",
+        "10 000",
+        "100 000",
+        "1 000 000"
+      ],
+      "rows": [
+        [
+          "bits per symbol",
+          "0.688",
+          "0.645",
+          "0.586",
+          "0.558"
+        ]
+      ],
+      "caption": "LZ78 on a source of entropy 0.469 bits. The last phrase, if incomplete, is sent as a pointer alone."
+    },
+    {
+      "type": "prose",
+      "text": "The figure is heading for 0.469, very slowly: after a million symbols it is still about 19 per cent above."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "LZW"
+    },
+    {
+      "type": "prose",
+      "text": "Welch's variant of 1984 starts the dictionary with all single characters and sends only numbers. It reads the longest string already listed, sends its number, and adds that string extended by the following character. For abababab over the letters a = 0, b = 1 the output is 0, 1, 2, 4, 1, with the new entries 2 = ab, 3 = ba, 4 = aba, 5 = abab. The number 4 is sent immediately after entry 4 is created, before the decoder has been able to complete it; the decoder can still work it out, because such an entry must be the previous string followed by its own first character. LZW is used in GIF images."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What universality means"
+    },
+    {
+      "type": "prose",
+      "text": "A method is universal for a class of sources if, without knowing which source it faces, it ends up as good as a method that did know. Stated with its conditions:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "LZ78, with a dictionary that grows without limit: for a stationary ergodic source with a finite alphabet, the compressed length divided by $n$ has an upper limit no greater than the entropy rate, with probability 1.",
+        "Sliding-window LZ77, in the form analysed by Wyner and Ziv: for a stationary ergodic source the expected cost per symbol approaches the entropy rate as the window grows without limit. With a fixed window, such as 32 kilobytes, it need not reach it."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "These are limits. They promise nothing about a short file, nothing about the speed of approach, and nothing about sources whose statistics keep changing. Real programs also restart or freeze their dictionaries to save memory, which leaves the theorem behind."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What no compressor can do"
+    },
+    {
+      "type": "prose",
+      "text": "No lossless method shortens every file. There are $2^n$ files of exactly $n$ bits, but the number of files shorter than $n$ bits is only"
+    },
+    {
+      "type": "math",
+      "tex": "1 + 2 + 4 + \\cdots + 2^{n-1} = 2^n - 1"
+    },
+    {
+      "type": "prose",
+      "text": "Different files must have different compressed forms, so at least one cannot become shorter. More strongly, the outputs of length below $n - k$ number fewer than $2^{n - k}$, so the fraction of $n$-bit files that can be shortened by more than $k$ bits is less than $2^{-k}$. Fewer than 1 file in 256 can lose more than 8 bits, whatever its size. Compression works on real data only because real data is a tiny and highly structured part of all possible files. A compressor that gains on some files must lose on others, and running a good compressor twice seldom helps, since its output already looks nearly random."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Try it: the same source, coded in blocks"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "info-huffman",
+        "title": "What blocks achieve for the AABAC source",
+        "params": [
+          {
+            "key": "source",
+            "label": "Source",
+            "control": "select",
+            "options": [
+              "four symbols, halving",
+              "five symbols",
+              "three symbols, uneven",
+              "biased coin",
+              "very biased coin",
+              "fair die"
+            ],
+            "default": "three symbols, uneven"
+          },
+          {
+            "key": "block",
+            "label": "Symbols per block",
+            "control": "range",
+            "min": 1,
+            "max": 4,
+            "step": 1,
+            "default": 1
+          },
+          {
+            "key": "merges",
+            "label": "Merges shown",
+            "control": "range",
+            "min": 0,
+            "max": 31,
+            "step": 1,
+            "default": 31
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "This is the source of the worked example. At Symbols per block 1 the list shows the codewords A = 0, B = 10, C = 11 and the average is 1.3 bits per symbol, against an entropy of 1.1568. Move Symbols per block to 4: 81 codewords and 1.1639 bits. Arithmetic coding of 1000 symbols averages below 1.1588 bits per symbol with no table at all."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Problems"
+    },
+    {
+      "type": "problem",
+      "title": "Encode a short message",
+      "text": "With the same probabilities, find the interval of BA and a bit string that identifies it using the guaranteed length.",
+      "solution": [
+        "B gives $[0.7, 0.9)$. Then A gives start $0.7$, width $0.2 \\times 0.7 = 0.14$: $[0.7, 0.84)$.",
+        "$-\\log_2 0.14 = 2.84$, so $\\ell = 3 + 1 = 4$.",
+        "The first multiple of $1/16$ at or above 0.7 is $12/16 = 0.75$. Its interval $[0.75, 0.8125)$ lies inside. In binary $0.75 = 0.1100$."
+      ],
+      "answer": "[0.7, 0.84); 1100"
+    },
+    {
+      "type": "problem",
+      "title": "Decode",
+      "text": "With the same probabilities, a two-symbol message is sent as the number 0.65. Which is it?",
+      "solution": [
+        "0.65 lies in $[0, 0.7)$: the first symbol is A.",
+        "Rescale: $0.65/0.7 = 0.9286$, which lies in $[0.9, 1)$: C."
+      ],
+      "answer": "AC"
+    },
+    {
+      "type": "problem",
+      "title": "Undo LZ77",
+      "text": "Decode (0, 0, x), (0, 0, y), (2, 5, x).",
+      "solution": [
+        "The first two triples give xy.",
+        "Go back 2 and copy 5 characters one at a time: x, y, x, y, x, giving xyxyxyx.",
+        "Then append x: xyxyxyxx."
+      ],
+      "answer": "xyxyxyxx"
+    },
+    {
+      "type": "problem",
+      "title": "Parse with LZ78",
+      "text": "Parse AAAAAAAAAA (ten letters) into LZ78 phrases.",
+      "solution": [
+        "Each new phrase is the shortest not yet listed: A, AA, AAA, AAAA.",
+        "These use $1 + 2 + 3 + 4 = 10$ letters, so nothing is left over.",
+        "The pairs are (0, A), (1, A), (2, A), (3, A). In general $c$ phrases cover about $c^2/2$ letters, so the number of phrases grows only like $\\sqrt{2n}$."
+      ],
+      "answer": "four phrases"
+    },
+    {
+      "type": "problem",
+      "title": "The counting bound",
+      "text": "At most what fraction of all files of one million bits can any lossless compressor shrink by more than 20 bits?",
+      "solution": [
+        "By the counting argument the fraction is less than $2^{-20}$.",
+        "$2^{20} = 1\\,048\\,576$, so fewer than about one file in a million."
+      ],
+      "answer": "less than 1 in 1 048 576"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sources and further reading"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Jorma Rissanen, Generalized Kraft inequality and arithmetic coding, IBM Journal of Research and Development 20 (1976), 198–203.",
+        "Ian H. Witten, Radford M. Neal and John G. Cleary, Arithmetic coding for data compression, Communications of the ACM 30 (1987), 520–540.",
+        "Jacob Ziv and Abraham Lempel, A universal algorithm for sequential data compression, IEEE Transactions on Information Theory 23 (1977), 337–343.",
+        "Jacob Ziv and Abraham Lempel, Compression of individual sequences via variable-rate coding, IEEE Transactions on Information Theory 24 (1978), 530–536.",
+        "Terry A. Welch, A technique for high-performance data compression, Computer 17, no. 6 (1984), 8–19.",
+        "Aaron D. Wyner and Jacob Ziv, The sliding-window Lempel-Ziv algorithm is asymptotically optimal, Proceedings of the IEEE 82 (1994), 872–877.",
+        "L. Peter Deutsch, DEFLATE Compressed Data Format Specification version 1.3, RFC 1951 (1996), https://www.rfc-editor.org/rfc/rfc1951",
+        "Thomas M. Cover and Joy A. Thomas, Elements of Information Theory, 2nd edition (Wiley-Interscience, 2006). The chapters on data compression and universal source coding.",
+        "David J. C. MacKay, Information Theory, Inference, and Learning Algorithms (Cambridge University Press, 2003). The chapter on stream codes."
+      ]
     }
   ]
 }

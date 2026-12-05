@@ -86,7 +86,7 @@ function draw(uid) {
     const { g, S } = drawSurface(p, {
       height: (a, b) => channelStats(c, a, b).I, az: Number(st.azimuth), el: Number(st.elevation), focus: step === 6, aLabel: "p", bLabel: "noise e",
     });
-    p.add(g, "path", { d: poly(grid(80).map((q) => S(c.best(q), q, Math.max(0, c.capacity(q))))), class: "ct-target ct-curve--1" });
+    p.add(g, "path", { d: poly(grid(80).map((q) => S(c.best(q), q, Math.max(0, c.capacity(q))))), class: "ic-ridge" });
     p.add(g, "path", { d: poly(md.alongP.map((q) => S(q[0], e, q[1]))), class: "ct-ring" });
     const dot = S(md.p, e, s.I);
     p.add(g, "circle", { cx: dot[0].toFixed(1), cy: dot[1].toFixed(1), r: 5, class: "zs-probe" });
