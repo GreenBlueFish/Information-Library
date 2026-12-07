@@ -168,9 +168,9 @@ function drawShape(p, md, x, y, w, h, focus) {
   const g = p.panel(x, y, w, h, focus);
   const { sp, th } = md;
   p.text(g, x + w / 2, y + 16, "shape operator on unit directions");
-  const cx = x + w / 2, cy = y + 28 + (h - 70) / 2;
+  const cx = x + w / 2, cy = y + 26 + (h - 80) / 2;
   const m = Math.max(1, Math.abs(sp.k1), Math.abs(sp.k2));
-  const r = (Math.min(w - 40, h - 70) / 2) / m;
+  const r = (Math.min(w - 40, h - 80) / 2) / m;
   const T = (v) => [cx + r * v[0], cy - r * v[1]];
   const ring = [], img = [];
   for (let i = 0; i <= 96; i++) {
@@ -189,8 +189,9 @@ function drawShape(p, md, x, y, w, h, focus) {
   const sw = [sp.S[0][0] * wv[0] + sp.S[0][1] * wv[1], sp.S[1][0] * wv[0] + sp.S[1][1] * wv[1]];
   arrow(p, g, T([0, 0]), T(wv), "dg-vec dg-vec--w");
   arrow(p, g, T([0, 0]), T(sw), "dg-vec dg-vec--sw");
-  p.text(g, x + w / 2, y + h - 22, "dashed: unit circle · solid: its image", "sim-label zs-hint");
-  p.text(g, x + w / 2, y + h - 8, "red: w · violet: S w · lines: eigenvectors", "sim-label zs-hint");
+  p.text(g, x + w / 2, y + h - 34, "dashed: unit circle · solid: its image", "sim-label zs-hint");
+  p.text(g, x + w / 2, y + h - 20, "red: w · violet: S w", "sim-label zs-hint");
+  p.text(g, x + w / 2, y + h - 6, "dashed lines: eigenvectors", "sim-label zs-hint");
 }
 
 function draw(uid) {
