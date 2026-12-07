@@ -111,7 +111,7 @@ export function walkSteps(md) {
   return [
     { title: "The surface and its chart", text: `The ${S.name}, ${S.formula}. Each point has two coordinates, ${S.uName} and ${S.vName}; the bottom left panel is that chart. The point is at ${coordText(S, uv)}, which is ${vec(sp.x)} in space.` },
     { title: "Measuring on the surface", text: `A small step (du, dv) in the chart has length ds with ds² = E du² + 2F du dv + G dv². Here E = ${f(sp.E)}, F = ${f(sp.F)}, G = ${f(sp.G)}: the first fundamental form, which gives lengths, angles and areas without leaving the surface.` },
-    { title: "Bending in one direction", text: `Head off in direction θ = ${sfmt(Number(th / RAD), 1)}° (red arrow, measured from the direction in which ${S.uName} increases). The surface bends towards the normal n (dark arrow) at the rate κₙ = ${f(kn)}, the normal curvature: the curvature of the slice through n and that direction.` },
+    { title: "Bending in one direction", text: `Head off in direction θ = ${sfmt(Number(th / RAD), 1)}° (red arrow, measured from the direction in which ${S.uName} increases). The surface bends towards the normal n (violet arrow) at the rate κₙ = ${f(kn)}, the normal curvature: the curvature of the slice through n and that direction.` },
     { title: "Turning the direction", text: `As θ turns, κₙ traces the middle panel. ${principal}` },
     { title: "The shape operator", text: `The right panel shows the shape operator, here the symmetric matrix (${f(sp.S[0][0])}, ${f(sp.S[0][1])}; ${f(sp.S[1][0])}, ${f(sp.S[1][1])}) in the frame of the u direction and the one at right angles to it. It takes a unit direction to the rate at which the normal tips. Its eigenvalues are κ₁ and κ₂ and its eigenvectors are the principal directions (blue and amber lines).` },
     { title: "Gaussian and mean curvature", text: `K = κ₁κ₂ = ${f(sp.K)} and H = (κ₁ + κ₂)/2 = ${f(sp.H)}. This is ${pointKind(sp)}. The colours show K everywhere: blue negative, teal zero, amber positive.` },
@@ -190,7 +190,7 @@ function drawShape(p, md, x, y, w, h, focus) {
   arrow(p, g, T([0, 0]), T(wv), "dg-vec dg-vec--w");
   arrow(p, g, T([0, 0]), T(sw), "dg-vec dg-vec--sw");
   p.text(g, x + w / 2, y + h - 22, "dashed: unit circle · solid: its image", "sim-label zs-hint");
-  p.text(g, x + w / 2, y + h - 8, "red: w · dark: S w · lines: eigenvectors", "sim-label zs-hint");
+  p.text(g, x + w / 2, y + h - 8, "red: w · violet: S w · lines: eigenvectors", "sim-label zs-hint");
 }
 
 function draw(uid) {
@@ -235,7 +235,7 @@ function draw(uid) {
     if (step === -1 || step >= 2) arrow(p, og, P0, Sx(add(x0, mul(w, a * 1.2))), "dg-vec dg-vec--w");
     p.add(og, "circle", { cx: P0[0].toFixed(1), cy: P0[1].toFixed(1), r: 5, class: "zs-probe" });
     p.text(g, 12, 20, `${S.name}: ${S.formula}`, "sim-label", "start");
-    p.text(g, 12, 38, "colour: Gaussian curvature K (blue < 0, teal 0, amber > 0) · red: direction and geodesic · dark: normal", "sim-label zs-hint", "start");
+    p.text(g, 12, 38, "colour: Gaussian curvature K (blue < 0, teal 0, amber > 0) · red: direction and geodesic · violet: normal", "sim-label zs-hint", "start");
     p.text(g, W - 12, H3 - 10, "drag to turn", "sim-label zs-hint", "end");
 
     const y = H3 + 10, w1 = 250, w2 = 250, w3 = W - w1 - w2 - 20;
