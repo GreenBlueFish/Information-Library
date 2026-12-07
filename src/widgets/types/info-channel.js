@@ -37,6 +37,8 @@ export function model(st) {
 }
 
 const f = (v) => sfmt(v, 3);
+/** A value with its unit: "1 bit", "0.5 bits". */
+const bits = (v) => `${f(v)} ${f(v) === "1" ? "bit" : "bits"}`;
 const title = (c) => (c.name.endsWith("channel") ? c.name : `${c.name} channel`);
 /** With no capacity every input is as good as any other, so no best p is quoted. */
 const bestText = (md) => (md.C < 1e-9 ? "every input gives 0" : `reached at p = ${f(md.best)}`);
@@ -46,11 +48,11 @@ export function walkSteps(md) {
   const { c, p, e, s, C } = md;
   return [
     { title: "The channel", text: `The bottom left panel shows the ${title(c)}: input 0 or 1 on the left, what arrives on the right. The noise e = ${f(e)} is the ${c.noise}.` },
-    { title: "The input", text: `We send 1 with probability p = ${f(p)}. The input then carries H(X) = ${f(s.HX)} bits per symbol.` },
-    { title: "The output", text: `Weighting the arrows by the input gives the output probabilities ${c.outputs.map((y, i) => `P(Y = ${y}) = ${f(s.py[i])}`).join(", ")}, with H(Y) = ${f(s.HY)} bits.` },
-    { title: "Noise adds uncertainty", text: `Even when the input is known the output varies: H(Y | X) = ${f(s.HYgX)} bits. That part of H(Y) is noise.` },
-    { title: "What gets through", text: `I(X; Y) = H(Y) − H(Y | X) = ${f(s.I)} bits per symbol. Seen from the other side it is H(X) − H(X | Y), with ${f(s.HXgY)} bits still unknown about the input after receiving.` },
-    { title: "Choose the input", text: `The middle panel varies p with the noise fixed. The top of that curve is the capacity C = ${f(C)} bits per symbol, ${bestText(md)}.` },
+    { title: "The input", text: `We send 1 with probability p = ${f(p)}. The input then carries H(X) = ${bits(s.HX)} per symbol.` },
+    { title: "The output", text: `Weighting the arrows by the input gives the output probabilities ${c.outputs.map((y, i) => `P(Y = ${y}) = ${f(s.py[i])}`).join(", ")}, with H(Y) = ${bits(s.HY)}.` },
+    { title: "Noise adds uncertainty", text: `Even when the input is known the output varies: H(Y | X) = ${bits(s.HYgX)}. That part of H(Y) is noise.` },
+    { title: "What gets through", text: `I(X; Y) = H(Y) − H(Y | X) = ${bits(s.I)} per symbol. Seen from the other side it is H(X) − H(X | Y), with ${bits(s.HXgY)} still unknown about the input after receiving.` },
+    { title: "Choose the input", text: `The middle panel varies p with the noise fixed. The top of that curve is the capacity C = ${bits(C)} per symbol, ${bestText(md)}.` },
     { title: "Every noise level", text: `The right panel is the capacity for each e. On the surface, the dashed ridge follows the best input as the noise changes and the red curve is the slice at the chosen e.` },
     { title: "What to notice", text: c.note },
   ];
@@ -58,7 +60,7 @@ export function walkSteps(md) {
 
 export function readoutText(md) {
   const { c, p, e, s, C } = md;
-  return `${title(c)}, p = ${f(p)}, e = ${f(e)}. H(X) = ${f(s.HX)}, H(Y) = ${f(s.HY)}, H(Y | X) = ${f(s.HYgX)}, H(X | Y) = ${f(s.HXgY)}, I(X; Y) = ${f(s.I)} bits. Capacity C = ${f(C)} bits, ${bestText(md)}.`;
+  return `${title(c)}, p = ${f(p)}, e = ${f(e)}. H(X) = ${f(s.HX)}, H(Y) = ${f(s.HY)}, H(Y | X) = ${f(s.HYgX)}, H(X | Y) = ${f(s.HXgY)}, I(X; Y) = ${bits(s.I)}. Capacity C = ${bits(C)}, ${bestText(md)}.`;
 }
 
 function drawChannel(p, md, x, y, w, h, focus) {

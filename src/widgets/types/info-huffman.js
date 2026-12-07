@@ -78,6 +78,27 @@ export function readoutText(md) {
   ].filter(Boolean).join(" ");
 }
 
+export const FULL_LABELS = 9; // trees with more leaves are drawn without probability labels
+
+/**
+ * Positions for the drawing. Leaves sit on the base line in tree order; a merged
+ * node is drawn at the height of its subtree, over the gap between the leaves of
+ * its two children (as near the midpoint of the children as that allows). Each
+ * edge then runs above everything in the subtree it passes over, so no two edges cross.
+ */
+export function treeLayout(tree, K, gap, base, dy) {
+  const x = [], y = [], lo = [], hi = [];
+  tree.order.forEach((id, i) => { x[id] = 20 + gap * (i + 0.5); y[id] = base; lo[id] = hi[id] = x[id]; });
+  for (let id = K; id < tree.nodes.length; id++) {
+    const n = tree.nodes[id], [a, b] = n.kids;
+    const left = hi[a] < lo[b] ? a : b, right = left === a ? b : a;
+    const mid = (x[a] + x[b]) / 2, l = hi[left] + 0.3 * gap, r = lo[right] - 0.3 * gap;
+    x[id] = Math.min(r, Math.max(l, mid)); y[id] = base - dy * n.height;
+    lo[id] = Math.min(lo[a], lo[b]); hi[id] = Math.max(hi[a], hi[b]);
+  }
+  return { x, y };
+}
+
 function drawTree(p, md, step) {
   const g = p.panel(0, 0, W, H1, [2, 3, 4, 5].includes(step));
   const { tree, items, drawn, shown } = md;
@@ -91,12 +112,8 @@ function drawTree(p, md, step) {
   const built = K + shown; // nodes that exist so far
   const top = tree.nodes[tree.nodes.length - 1].height;
   const dy = (base - 52) / Math.max(1, top);
-  const x = [], y = [];
-  tree.order.forEach((id, i) => { x[id] = 20 + gap * (i + 0.5); y[id] = base; });
-  for (let id = K; id < tree.nodes.length; id++) {
-    const n = tree.nodes[id];
-    x[id] = (x[n.kids[0]] + x[n.kids[1]]) / 2; y[id] = base - dy * n.height;
-  }
+  const { x, y } = treeLayout(tree, K, gap, base, dy);
+  const full = K <= FULL_LABELS; // above this, probabilities would collide: they are in the list
   for (let id = K; id < built; id++) {
     const kids = tree.nodes[id].kids;
     kids.forEach((k, bit) => {
@@ -104,16 +121,15 @@ function drawTree(p, md, step) {
       if (K <= 16) p.text(g, (x[id] + x[k]) / 2 + (bit ? 7 : -7), (y[id] + y[k]) / 2, String(bit), "sim-label zs-hint");
     });
     p.add(g, "circle", { cx: x[id].toFixed(1), cy: y[id].toFixed(1), r: 3.5, class: "zs-probe" });
-    if (K <= 16) p.text(g, x[id], y[id] - 8, prob(tree.nodes[id].p), "sim-label zs-hint");
+    if (full) p.text(g, x[id], y[id] - 8, prob(tree.nodes[id].p), "sim-label zs-hint");
   }
   tree.order.forEach((id) => {
     p.add(g, "circle", { cx: x[id].toFixed(1), cy: base, r: 3.5, class: "zs-probe" });
-    if (K <= 16) {
-      p.text(g, x[id], base + 17, items[id].s, "sim-label");
-      p.text(g, x[id], base + 33, prob(items[id].p), "sim-label zs-hint");
-    }
+    if (K <= 16) p.text(g, x[id], base + 17, items[id].s, "sim-label");
+    if (full) p.text(g, x[id], base + 33, prob(items[id].p), "sim-label zs-hint");
   });
   if (K > 16) p.text(g, W / 2, base + 24, "too many leaves to label: see the list below", "sim-label zs-hint");
+  else if (!full) p.text(g, W / 2, base + 35, "probabilities are in the list below", "sim-label zs-hint");
 }
 
 function draw(uid) {

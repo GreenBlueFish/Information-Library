@@ -5,7 +5,7 @@ import { ensureDom } from "../../dom.js";
 import { mountWidget } from "../../../src/widgets/registry.js";
 import * as K from "../../../src/widgets/sims/information.js";
 import { model as cModel, walkSteps as cSteps, readoutText as cRead, DEFAULT_PARAMS as CP } from "../../../src/widgets/types/info-channel.js";
-import { model as hModel, walkSteps as hSteps, readoutText as hRead, DEFAULT_PARAMS as HP } from "../../../src/widgets/types/info-huffman.js";
+import { model as hModel, walkSteps as hSteps, readoutText as hRead, DEFAULT_PARAMS as HP, treeLayout as hLayout } from "../../../src/widgets/types/info-huffman.js";
 
 const close = (a, b, tol = 1e-6) => { if (!(Math.abs(a - b) <= tol)) throw new Error(`${a} is not within ${tol} of ${b}`); };
 const dom = await ensureDom();
@@ -40,6 +40,13 @@ describe("information theory — channels", () => {
       expect(cSteps(md).length).toBe(8);
     }
   });
+  it("says 1 bit, not 1 bits", () => {
+    const md = cModel({ channel: "binary symmetric", p: 0.5, e: 0 });
+    const text = cRead(md) + cSteps(md).map((s) => s.text).join(" ");
+    expect(/\b1 bits/.test(text)).toBe(false);
+    expect(cRead(md).includes("Capacity C = 1 bit, reached at p = 0.5.")).toBe(true);
+    expect(cRead(cModel({ channel: "binary symmetric", p: 0.5, e: 0.11 })).includes("I(X; Y) = 0.5 bits. Capacity C = 0.5 bits,")).toBe(true);
+  });
 });
 
 describe("information theory — Huffman coding", () => {
@@ -59,6 +66,21 @@ describe("information theory — Huffman coding", () => {
     close(K.blockRate(K.source("five symbols"), 1).huffman, 2.2, 1e-12);
     close(K.blockRate(K.source("four symbols, halving"), 1).huffman, 1.75, 1e-12);
     close(K.blockRate(K.source("biased coin"), 2).huffman, 0.645, 1e-12);
+  });
+  it("the drawn tree has no crossing edges", () => {
+    const cross = (p, q, r, s) => {
+      const o = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+      return o(p, q, r) * o(p, q, s) < 0 && o(r, s, p) * o(r, s, q) < 0;
+    };
+    for (const s of K.SOURCES) for (const block of [1, 2, 3, 4]) {
+      const md = hModel({ source: s.name, block, merges: 31 });
+      if (!md.drawn) continue;
+      const K0 = md.items.length, gap = 720 / K0, top = md.tree.nodes[md.tree.nodes.length - 1].height;
+      const { x, y } = hLayout(md.tree, K0, gap, 294, 242 / Math.max(1, top));
+      const edges = [];
+      for (let id = K0; id < md.tree.nodes.length; id++) for (const k of md.tree.nodes[id].kids) edges.push([[x[id], y[id]], [x[k], y[k]]]);
+      for (let i = 0; i < edges.length; i++) for (let j = i + 1; j < edges.length; j++) expect(cross(...edges[i], ...edges[j])).toBe(false);
+    }
   });
   it("the text is finite for every source and block length", () => {
     for (const s of K.SOURCES) for (const block of [1, 2, 3, 4]) {

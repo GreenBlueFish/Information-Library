@@ -21,7 +21,7 @@ export const CHANNELS = [
   { name: "Z-channel", noise: "probability that a 1 arrives as 0", outputs: ["0", "1"], matrix: (e) => [[1, 0], [e, 1 - e]],
     capacity: (e) => (e >= 1 ? 0 : log2(1 + (1 - e) * e ** (e / (1 - e)))),
     best: (e) => (e >= 1 ? 1 / Math.E : 1 / ((1 - e) * (1 + 2 ** (h2(e) / (1 - e))))),
-    note: "Only 1s are ever damaged, so the best input sends 1 less than half the time." },
+    note: "Only 1s are ever damaged, so once there is any noise the best input sends 1 less than half the time." },
 ];
 export const CHANNEL_OPTIONS = CHANNELS.map((c) => c.name);
 export const channel = (name) => CHANNELS.find((c) => c.name === name) ?? CHANNELS[0];
