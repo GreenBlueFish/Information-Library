@@ -136,6 +136,8 @@ import "./widgets/types/green-string.js";
 import "./widgets/types/green-field.js";
 import "./widgets/types/wavelet-cwt.js";
 import "./widgets/types/wavelet-dwt.js";
+import "./widgets/types/info-channel.js";
+import "./widgets/types/info-huffman.js";
 
 /**
  * @typedef {import("./router.js").TopicNode} TopicNode

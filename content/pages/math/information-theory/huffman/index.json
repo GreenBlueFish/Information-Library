@@ -1,0 +1,543 @@
+{
+  "title": "Huffman Coding",
+  "intro": "Which prefix code has the smallest average length for a given set of probabilities? David Huffman published the answer in 1952, and it is short enough to carry out by hand: keep joining the two least likely things. This page runs the method on an example, proves that nothing does better, and looks at ties, blocks of symbols, the canonical form that file formats use, and the limits of the method.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The idea: build from the bottom"
+    },
+    {
+      "type": "prose",
+      "text": "On Source Coding and Prefix Codes (#/math/information-theory/prefix-codes) we saw that a prefix code is a set of leaves in a binary tree, and that the average length lies between $H$ and $H + 1$ for the best one. To find the best one it is natural to start at the top: split the symbols into two groups of nearly equal probability, then split each group again. This top-down method, associated with Shannon and Fano, is good but not always best."
+    },
+    {
+      "type": "prose",
+      "text": "Huffman started at the bottom instead. The two rarest symbols deserve the longest codewords. Make them two leaves that differ only in their last bit. Their common parent then behaves like a single symbol whose probability is the sum of the two. We now have the same problem with one symbol fewer."
+    },
+    {
+      "type": "list",
+      "items": [
+        "Write down all symbols with their probabilities.",
+        "Take the two entries of smallest probability. Join them under a new node whose probability is their sum.",
+        "Repeat until a single node is left.",
+        "From the top, write 0 on one branch of each node and 1 on the other. A symbol's codeword is the string of bits on the path to its leaf."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "With $K$ symbols there are $K - 1$ joins."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Five symbols by hand"
+    },
+    {
+      "type": "prose",
+      "text": "Take A, B, C, D, E with probabilities 0.4, 0.2, 0.2, 0.1, 0.1. Where there is a tie we follow the rule of the viewer: the entry that was made earliest counts as smaller, the original symbols coming first in alphabetical order. The likelier of the two children, or the later one when they are equal, gets the bit 0."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "join",
+        "entries before",
+        "the two smallest",
+        "new node"
+      ],
+      "rows": [
+        [
+          "1",
+          "A .4, B .2, C .2, D .1, E .1",
+          "D and E",
+          "DE .2"
+        ],
+        [
+          "2",
+          "A .4, B .2, C .2, DE .2",
+          "B and C",
+          "BC .4"
+        ],
+        [
+          "3",
+          "A .4, DE .2, BC .4",
+          "DE and A",
+          "ADE .6"
+        ],
+        [
+          "4",
+          "BC .4, ADE .6",
+          "BC and ADE",
+          "everything 1.0"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Now read the tree from the top. At join 4, ADE (the likelier) gets 0 and BC gets 1. At join 3, A gets 0 and DE gets 1. At join 2, C gets 0 and B gets 1. At join 1, E gets 0 and D gets 1."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "symbol",
+        "probability",
+        "codeword",
+        "length"
+      ],
+      "rows": [
+        [
+          "A",
+          "0.4",
+          "00",
+          "2"
+        ],
+        [
+          "B",
+          "0.2",
+          "11",
+          "2"
+        ],
+        [
+          "C",
+          "0.2",
+          "10",
+          "2"
+        ],
+        [
+          "D",
+          "0.1",
+          "011",
+          "3"
+        ],
+        [
+          "E",
+          "0.1",
+          "010",
+          "3"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The average length is"
+    },
+    {
+      "type": "math",
+      "tex": "L = 0.4 \\times 2 + 0.2 \\times 2 + 0.2 \\times 2 + 0.1 \\times 3 + 0.1 \\times 3 = 2.2 \\text{ bits}"
+    },
+    {
+      "type": "prose",
+      "text": "There is a shortcut. Each join adds one bit to every symbol underneath the new node, so it adds the node's probability to the average. Therefore $L$ is the sum of the probabilities of the new nodes: $0.2 + 0.4 + 0.6 + 1.0 = 2.2$. The entropy is 2.1219 bits, so the code is within 0.0781 bits of the limit, an efficiency of 96.45 per cent. The Shannon code for the same source needed 2.8."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "info-huffman",
+        "title": "Building the five-symbol tree join by join",
+        "params": [
+          {
+            "key": "source",
+            "label": "Source",
+            "control": "select",
+            "options": [
+              "four symbols, halving",
+              "five symbols",
+              "three symbols, uneven",
+              "biased coin",
+              "very biased coin",
+              "fair die"
+            ],
+            "default": "five symbols"
+          },
+          {
+            "key": "block",
+            "label": "Symbols per block",
+            "control": "range",
+            "min": 1,
+            "max": 4,
+            "step": 1,
+            "default": 1
+          },
+          {
+            "key": "merges",
+            "label": "Merges shown",
+            "control": "range",
+            "min": 0,
+            "max": 31,
+            "step": 1,
+            "default": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "Merges shown starts at 0: five separate leaves and no codewords yet. Move it to 1 and D and E join into a node of 0.2. At 2, B and C join (0.4). At 3, A joins the DE node (0.6). At 4 the tree is complete and the list shows the codewords 00, 11, 10, 011 and 010."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why no prefix code does better"
+    },
+    {
+      "type": "prose",
+      "text": "A code is called optimal for given probabilities if no prefix code has a smaller average. Assume all probabilities are positive and there are at least two symbols. The proof needs three facts about optimal codes."
+    },
+    {
+      "type": "prose",
+      "text": "Fact 1: a likelier symbol never has a longer word. Suppose $p_i > p_j$ but $l_i > l_j$. Swapping the two words changes the average by $(p_i - p_j)(l_j - l_i)$, which is negative. So the code was not optimal."
+    },
+    {
+      "type": "prose",
+      "text": "Fact 2: a longest codeword has a sibling that is also a codeword. A sibling is the word that differs only in the last bit. If the sibling branch of a longest word held no codeword, we could delete that last bit. The result would still be a prefix code, and shorter on average."
+    },
+    {
+      "type": "prose",
+      "text": "Fact 3: there is an optimal code in which the two least likely symbols are siblings of maximal length. By Fact 2 there are two sibling words of maximal length. By Fact 1 the two least likely symbols may be taken to have maximal length too. Exchanging words among symbols whose words have the same length does not change the average, so we may hand the sibling pair to the two least likely symbols."
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "text": "The induction"
+    },
+    {
+      "type": "prose",
+      "text": "Now argue on the number of symbols. With two symbols the Huffman code uses the words 0 and 1, which cannot be beaten."
+    },
+    {
+      "type": "prose",
+      "text": "Assume Huffman's method is optimal for $K - 1$ symbols, and take $K$ symbols. Call the two that it joins first $u$ and $v$, and let $s = p_u + p_v$. Form the reduced source in which $u$ and $v$ are replaced by one symbol of probability $s$. Any prefix code for the full source in which $u$ and $v$ are siblings turns into a code for the reduced source when the pair is replaced by its parent, and the other way round. The averages differ by exactly $s$:"
+    },
+    {
+      "type": "math",
+      "tex": "L_{\\text{full}} = L_{\\text{reduced}} + s"
+    },
+    {
+      "type": "prose",
+      "text": "Let $C$ be an optimal code of the kind in Fact 3, with average $L^{*}$, and $C'$ its reduced form, with average $L^{*} - s$. The Huffman code of the full source is the Huffman code of the reduced source with the last bit added back. By the induction assumption its reduced average is no more than that of $C'$. Adding $s$ to both:"
+    },
+    {
+      "type": "math",
+      "tex": "L_{\\text{Huffman}} = L'_{\\text{Huffman}} + s \\le (L^{*} - s) + s = L^{*}"
+    },
+    {
+      "type": "prose",
+      "text": "So the Huffman code is optimal. By McMillan's theorem no uniquely decodable symbol code does better either. Notice the exact meaning: best among codes that give each symbol of this alphabet its own string, for these probabilities. Codes of another kind can beat it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Top down is not enough"
+    },
+    {
+      "type": "prose",
+      "text": "Take probabilities 0.35, 0.17, 0.17, 0.16, 0.15. Splitting from the top as evenly as possible gives $\\{0.35, 0.17\\}$ against $\\{0.17, 0.16, 0.15\\}$, then splits the second group into 0.17 and $\\{0.16, 0.15\\}$. The lengths are 2, 2, 2, 3, 3 and the average 2.31. Huffman joins 0.16 with 0.15, then the two 0.17s, then 0.31 with 0.34, and last of all 0.35. The lengths are 1, 3, 3, 3, 3 and the average 2.30."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Ties: different codes, same average"
+    },
+    {
+      "type": "prose",
+      "text": "In the five-symbol example there were ties, and another choice gives a tree of a different shape. After joining D and E, join DE with C (0.4), then that node with B (0.6), and last with A. The lengths are now 1, 2, 3, 4, 4:"
+    },
+    {
+      "type": "math",
+      "tex": "L = 0.4 \\times 1 + 0.2 \\times 2 + 0.2 \\times 3 + 0.1 \\times 4 + 0.1 \\times 4 = 2.2 \\text{ bits}"
+    },
+    {
+      "type": "prose",
+      "text": "The same average, as it must be, since both are optimal. But the spread of the lengths differs. For the first code the variance of the length is $5.0 - 2.2^2 = 0.16$, for the second $6.2 - 2.2^2 = 1.36$. If bits leave at a steady rate through a buffer, the steadier code is preferable. Preferring older entries in a tie, so that freshly joined nodes are used as late as possible, keeps the longest word and the variance small."
+    },
+    {
+      "type": "prose",
+      "text": "Optimal codes need not even look like Shannon's lengths. For probabilities $\\tfrac13, \\tfrac13, \\tfrac14, \\tfrac1{12}$ both the lengths 2, 2, 2, 2 and the lengths 1, 2, 3, 3 average 2 bits. In the second, the symbol of probability $\\tfrac14$ gets 3 bits although $\\lceil -\\log_2 \\tfrac14 \\rceil = 2$. Optimality is a property of the average, not of each word."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Blocks of symbols"
+    },
+    {
+      "type": "prose",
+      "text": "A symbol code spends at least one whole bit on every symbol. For a coin that shows H with probability 0.9, that is more than twice the entropy of 0.469. The cure is to code pairs. The four pairs have probabilities 0.81, 0.09, 0.09, 0.01. Huffman joins 0.01 with 0.09 (giving 0.10), then 0.10 with the other 0.09 (0.19), then 0.19 with 0.81 (1.00). By the shortcut,"
+    },
+    {
+      "type": "math",
+      "tex": "L_2 = 0.10 + 0.19 + 1.00 = 1.29 \\text{ bits per pair} = 0.645 \\text{ bits per toss}"
+    },
+    {
+      "type": "prose",
+      "text": "Applying the bound of Source Coding and Prefix Codes (#/math/information-theory/prefix-codes) to blocks of $n$ independent symbols, whose entropy is $nH$:"
+    },
+    {
+      "type": "math",
+      "tex": "H \\le \\frac{L_n}{n} < H + \\frac{1}{n}"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "source",
+        "H",
+        "n = 1",
+        "n = 2",
+        "n = 3",
+        "n = 4"
+      ],
+      "rows": [
+        [
+          "biased coin (0.9, 0.1)",
+          "0.4690",
+          "1",
+          "0.645",
+          "0.5327",
+          "0.4926"
+        ],
+        [
+          "three symbols (0.7, 0.2, 0.1)",
+          "1.1568",
+          "1.3",
+          "1.165",
+          "1.1753",
+          "1.1639"
+        ],
+        [
+          "five symbols",
+          "2.1219",
+          "2.2",
+          "2.16",
+          "2.1253",
+          "2.1404"
+        ],
+        [
+          "fair die",
+          "2.5850",
+          "2.6667",
+          "2.6111",
+          "2.6049",
+          "2.6049"
+        ]
+      ],
+      "caption": "Huffman average in bits per source symbol, block length n."
+    },
+    {
+      "type": "prose",
+      "text": "Read the rows carefully. The averages do not always fall as the block grows: three symbols do better in pairs than in triples, and five symbols better in triples than in fours. The bound only promises a ceiling that falls. What is guaranteed is that doubling a block never hurts: writing two pair codewords one after the other is a code for blocks of four, so the best code for fours is at least as good. Hence 1.1639 is no more than 1.165, and 2.1404 no more than 2.16."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "info-huffman",
+        "title": "Blocks that do not improve steadily",
+        "params": [
+          {
+            "key": "source",
+            "label": "Source",
+            "control": "select",
+            "options": [
+              "four symbols, halving",
+              "five symbols",
+              "three symbols, uneven",
+              "biased coin",
+              "very biased coin",
+              "fair die"
+            ],
+            "default": "three symbols, uneven"
+          },
+          {
+            "key": "block",
+            "label": "Symbols per block",
+            "control": "range",
+            "min": 1,
+            "max": 4,
+            "step": 1,
+            "default": 1
+          },
+          {
+            "key": "merges",
+            "label": "Merges shown",
+            "control": "range",
+            "min": 0,
+            "max": 31,
+            "step": 1,
+            "default": 31
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "The source has probabilities 0.7, 0.2, 0.1. Move Symbols per block from 1 to 2, 3 and 4 and read the Huffman average: 1.3, 1.165, 1.1753, 1.1639 bits per symbol. The solid curve has a small bump at 3, while it always stays between the red entropy line, 1.1568, and 1/n above it."
+    },
+    {
+      "type": "prose",
+      "text": "The price of blocks is the table. With 256 byte values, blocks of four would need over four billion codewords. Arithmetic and Dictionary Coding (#/math/information-theory/stream-codes) describes a way to get the benefit of very long blocks without any table."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Canonical codes: send only the lengths"
+    },
+    {
+      "type": "prose",
+      "text": "The receiver must know the code. Sending a whole tree is wasteful, and unnecessary: the average depends only on the lengths. So both sides agree on one standard code for each list of lengths. In the canonical code, shorter words come first in numerical order and words of equal length follow the order of the symbols. To build it, take the symbols sorted by length. The first word is all zeros. Each next word is the previous one plus 1 in binary, then extended with zeros on the right up to the new length."
+    },
+    {
+      "type": "prose",
+      "text": "For the five-symbol lengths A 2, B 2, C 2, D 3, E 3:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "symbol",
+        "length",
+        "how it is obtained",
+        "canonical word"
+      ],
+      "rows": [
+        [
+          "A",
+          "2",
+          "start with zeros",
+          "00"
+        ],
+        [
+          "B",
+          "2",
+          "00 + 1",
+          "01"
+        ],
+        [
+          "C",
+          "2",
+          "01 + 1",
+          "10"
+        ],
+        [
+          "D",
+          "3",
+          "10 + 1 = 11, then append 0",
+          "110"
+        ],
+        [
+          "E",
+          "3",
+          "110 + 1",
+          "111"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The words differ from the ones read off the tree above; the lengths, and hence the average, do not."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where it is used"
+    },
+    {
+      "type": "prose",
+      "text": "The DEFLATE format of ZIP, gzip and PNG, specified in RFC 1951, first replaces repeated strings by references back into the last 32 kilobytes (a method of the family on Arithmetic and Dictionary Coding (#/math/information-theory/stream-codes)) and then Huffman codes the result. The literal bytes, an end marker and the match lengths share one alphabet with symbols 0 to 285; distances have a second one. The codes are canonical. A block may use fixed codes laid down in the standard, or its own codes; in the second case only the code lengths, at most 15 bits, are transmitted, and those lengths are themselves Huffman coded. The standard's own example has the alphabet A to H with lengths 3, 3, 3, 3, 3, 2, 4, 4, which gives F = 00, then A to E = 010, 011, 100, 101, 110, then G = 1110 and H = 1111."
+    },
+    {
+      "type": "prose",
+      "text": "Baseline JPEG, specified in ITU-T Recommendation T.81, transforms blocks of the picture, rounds the results, and Huffman codes symbols that describe runs of zeros and sizes of numbers. Its code tables are also described by how many words there are of each length, up to 16 bits."
+    },
+    {
+      "type": "prose",
+      "text": "Both limit the longest word so that decoders can use small tables. Plain Huffman has no such limit; there are other algorithms (package-merge is one) that find the best code under a maximum length."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What Huffman coding cannot do"
+    },
+    {
+      "type": "list",
+      "items": [
+        "It needs the probabilities in advance, or a first pass over the data to count them. Adaptive Huffman methods update the tree as they go, at some cost in work.",
+        "It spends at least one bit per coded symbol. For very skewed sources this is far above the entropy unless blocks are long.",
+        "On its own it sees only the probabilities of single symbols (or blocks). Structure reaching across block boundaries is ignored.",
+        "The words are not protected against errors: one flipped bit can make the decoder misread several symbols."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Problems"
+    },
+    {
+      "type": "problem",
+      "title": "A six-symbol code",
+      "text": "Build a Huffman code for probabilities 0.3, 0.25, 0.2, 0.1, 0.1, 0.05 and find its efficiency.",
+      "solution": [
+        "Join 0.05 and 0.1 (the first of the two) to 0.15. Then 0.1 and 0.15 to 0.25. Then 0.2 and 0.25 (either 0.25 will do) to 0.45. Then 0.25 and 0.3 to 0.55. Then 0.45 and 0.55 to 1.",
+        "Add the new nodes: $L = 0.15 + 0.25 + 0.45 + 0.55 + 1 = 2.40$ bits.",
+        "The entropy is $H = -\\sum p \\log_2 p = 2.3660$ bits.",
+        "Efficiency $H/L = 2.3660/2.40 = 98.6$ per cent."
+      ],
+      "answer": "L = 2.40 bits, efficiency 98.6 per cent"
+    },
+    {
+      "type": "problem",
+      "title": "Powers of one half",
+      "text": "What is the Huffman code for $\\tfrac12, \\tfrac14, \\tfrac18, \\tfrac18$, and what is its efficiency?",
+      "solution": [
+        "Join the two eighths to a quarter, join the two quarters to a half, join the two halves.",
+        "The lengths are 1, 2, 3, 3, equal to $-\\log_2 p_i$.",
+        "$L = 0.5 + 0.5 + 0.375 + 0.375 = 1.75 = H$. Efficiency 100 per cent: no blocks are needed."
+      ],
+      "answer": "lengths 1, 2, 3, 3; 100 per cent"
+    },
+    {
+      "type": "problem",
+      "title": "A fair die",
+      "text": "Find the lengths and average of a Huffman code for six equally likely faces, and compare with fixed-length coding.",
+      "solution": [
+        "Joins: two pairs of faces give two nodes of $\\tfrac13$; the last two faces give a third. Then two of the thirds join to $\\tfrac23$, and that joins the remaining third.",
+        "Four faces end at depth 3 and two at depth 2: $L = (4 \\times 3 + 2 \\times 2)/6 = 8/3 = 2.667$ bits.",
+        "A fixed-length code needs 3 bits. The entropy is $\\log_2 6 = 2.585$."
+      ],
+      "answer": "8/3 bits, against 3"
+    },
+    {
+      "type": "problem",
+      "title": "Canonical words",
+      "text": "Give the canonical code for lengths A 3, B 1, C 3, D 2.",
+      "solution": [
+        "Order by length, then by letter: B (1), D (2), A (3), C (3).",
+        "B = 0. Next: $0 + 1 = 1$, extended to two bits: D = 10. Next: $10 + 1 = 11$, extended: A = 110. Next: C = 111.",
+        "The Kraft sum is 1, so the tree is full."
+      ],
+      "answer": "A 110, B 0, C 111, D 10"
+    },
+    {
+      "type": "problem",
+      "title": "The biggest probability",
+      "text": "Show that in a Huffman code for three symbols the likeliest one always gets a one-bit word.",
+      "solution": [
+        "The first join takes the two smallest, leaving the likeliest and one node.",
+        "The second join puts these two under the root, so the likeliest sits at depth 1.",
+        "With four or more symbols this can fail: for four equal probabilities every word has two bits."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sources and further reading"
+    },
+    {
+      "type": "list",
+      "items": [
+        "David A. Huffman, A method for the construction of minimum-redundancy codes, Proceedings of the IRE 40 (1952), 1098–1101.",
+        "Claude E. Shannon, A mathematical theory of communication, Bell System Technical Journal 27 (1948), 379–423 and 623–656.",
+        "L. Peter Deutsch, DEFLATE Compressed Data Format Specification version 1.3, RFC 1951 (1996), https://www.rfc-editor.org/rfc/rfc1951",
+        "ITU-T Recommendation T.81 (1992), also published as ISO/IEC 10918-1 (1994): Digital compression and coding of continuous-tone still images, requirements and guidelines (the JPEG standard).",
+        "Thomas M. Cover and Joy A. Thomas, Elements of Information Theory, 2nd edition (Wiley-Interscience, 2006). The chapter on data compression.",
+        "David J. C. MacKay, Information Theory, Inference, and Learning Algorithms (Cambridge University Press, 2003)."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,562 @@
+{
+  "title": "Channels and Capacity",
+  "intro": "A noisy telephone line, a scratched disc and a weak radio link have something in common: what comes out is not always what went in. This page turns each of them into a table of probabilities, asks how many bits of information can get through one use of that table, and works the answer out in full for the basic examples.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A channel is a table"
+    },
+    {
+      "type": "prose",
+      "text": "Before we can say how good a noisy link is, we need a description of it that leaves out the physics and keeps what matters to a message. What matters is this: when the sender puts in a symbol $x$, what comes out, and how often? A discrete memoryless channel answers with a finite input alphabet, a finite output alphabet and a table of conditional probabilities $p(y \\mid x)$. The table is usually written as a matrix with one row for each input and one column for each output. Every row is a probability distribution, so its entries are non-negative and add to 1. The columns need not add to anything in particular."
+    },
+    {
+      "type": "prose",
+      "text": "The simplest example flips each bit with probability $e$ and otherwise leaves it alone. It is called the binary symmetric channel, and its matrix has rows for $x = 0$ and $x = 1$ and columns for $y = 0$ and $y = 1$:"
+    },
+    {
+      "type": "math",
+      "tex": "W = \\begin{pmatrix} 1 - e & e \\\\ e & 1 - e \\end{pmatrix}"
+    },
+    {
+      "type": "prose",
+      "text": "The word memoryless is a hypothesis, and a strong one. It says that each use of the channel is a fresh draw from the table: the noise on one symbol is independent of the noise on the others. When a block $x_1, \\ldots, x_n$ is sent without any feedback from the receiver, the probability of receiving $y_1, \\ldots, y_n$ is the product"
+    },
+    {
+      "type": "math",
+      "tex": "p(y_1, \\ldots, y_n \\mid x_1, \\ldots, x_n) = \\prod_{i=1}^{n} p(y_i \\mid x_i)"
+    },
+    {
+      "type": "prose",
+      "text": "Real links often make errors in bursts, which this model does not describe. Engineers commonly shuffle the order of the symbols before sending (interleaving) so that a burst is spread out and looks more nearly memoryless to the decoder."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Information through a channel"
+    },
+    {
+      "type": "prose",
+      "text": "The table alone does not say how much gets through, because that depends on what we feed in. Choose probabilities $p(x)$ for the input. Then the pair $(X, Y)$ has the joint distribution $p(x)\\,p(y \\mid x)$, and the natural measure of what $Y$ tells us about $X$ is the mutual information. The definitions are on Entropy and Information (#/probability/toolkit/entropy); the two forms we use are"
+    },
+    {
+      "type": "math",
+      "tex": "I(X;Y) = H(Y) - H(Y \\mid X)"
+    },
+    {
+      "type": "math",
+      "tex": "I(X;Y) = H(X) - H(X \\mid Y)"
+    },
+    {
+      "type": "prose",
+      "text": "Read the first as: the total uncertainty about the output, minus the part that is pure noise. Read the second as: what we did not know about the input before receiving, minus what we still do not know afterwards. The first is almost always easier to calculate, because $H(Y \\mid X)$ comes straight from the rows of the table: it is the average of the row entropies, weighted by $p(x)$."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One calculation in full"
+    },
+    {
+      "type": "prose",
+      "text": "Take the binary symmetric channel with $e = 0.1$ and send a 1 with probability $p = 0.3$. Step 1, the joint probabilities: multiply each row of the table by the probability of its input."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "",
+        "Y = 0",
+        "Y = 1",
+        "total"
+      ],
+      "rows": [
+        [
+          "X = 0",
+          "0.7 × 0.9 = 0.63",
+          "0.7 × 0.1 = 0.07",
+          "0.7"
+        ],
+        [
+          "X = 1",
+          "0.3 × 0.1 = 0.03",
+          "0.3 × 0.9 = 0.27",
+          "0.3"
+        ],
+        [
+          "total",
+          "0.66",
+          "0.34",
+          "1"
+        ]
+      ],
+      "caption": "Joint probabilities of input and output. The bottom row is the output distribution."
+    },
+    {
+      "type": "prose",
+      "text": "Step 2, the output entropy. The column totals give $P(Y = 1) = 0.34$, and writing $h(q) = -q \\log q - (1 - q)\\log(1 - q)$ for the entropy of a coin with bias $q$, we get $H(Y) = h(0.34) = 0.9248$ bits."
+    },
+    {
+      "type": "prose",
+      "text": "Step 3, the noise. Whichever bit is sent, the output is wrong with probability 0.1, so each row has entropy $h(0.1) = 0.4690$, and so does their average: $H(Y \\mid X) = 0.4690$ bits."
+    },
+    {
+      "type": "prose",
+      "text": "Step 4, subtract: $I(X;Y) = 0.9248 - 0.4690 = 0.4558$ bits for every symbol sent."
+    },
+    {
+      "type": "prose",
+      "text": "Check it the other way round. The input entropy is $H(X) = h(0.3) = 0.8813$. If a 0 is received, the chance that a 1 was sent is $0.03 / 0.66 = 0.0455$ (this is Bayes' Theorem (#/probability/foundations/bayes-theorem)); if a 1 is received it is $0.27 / 0.34 = 0.7941$. So $H(X \\mid Y) = 0.66 \\times h(0.0455) + 0.34 \\times h(0.7941) = 0.4255$, and $0.8813 - 0.4255 = 0.4558$. The two routes agree."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Capacity"
+    },
+    {
+      "type": "prose",
+      "text": "The number just found belongs to the channel and to our habit of sending 1 three times in ten. The sender is free to change that habit, usually by the way messages are encoded, while the table is fixed. So to describe the channel itself we take the best habit:"
+    },
+    {
+      "type": "math",
+      "tex": "C = \\max_{p(x)} I(X;Y)",
+      "caption": "capacity in bits per channel use; the maximum is over all input distributions"
+    },
+    {
+      "type": "prose",
+      "text": "The maximum exists because $I$ is a continuous function of the input probabilities, and those probabilities form a closed and bounded set. At this stage $C$ is only the answer to a maximisation. That it is also the highest rate at which messages can be sent with vanishing probability of error is a theorem, and a surprising one: see The Noisy Channel Coding Theorem (#/math/information-theory/channel-coding)."
+    },
+    {
+      "type": "prose",
+      "text": "Two bounds follow at once. Mutual information is never negative, so $C \\ge 0$. And $I(X;Y) \\le H(X)$ and $I(X;Y) \\le H(Y)$, so $C$ is at most $\\log$ of the number of inputs and at most $\\log$ of the number of outputs. A channel with two inputs can never carry more than 1 bit per use."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The binary symmetric channel"
+    },
+    {
+      "type": "prose",
+      "text": "The maximisation can be done by inspection. Both rows have entropy $h(e)$, so $H(Y \\mid X) = h(e)$ whatever the input. Only $H(Y)$ depends on $p$. A binary output has entropy at most 1, reached when the two outputs are equally likely. Here $P(Y = 1) = p(1 - e) + (1 - p)e$, and at $p = \\tfrac12$ this equals $\\tfrac12$. So the upper bound is attained, and"
+    },
+    {
+      "type": "math",
+      "tex": "C_{\\mathrm{BSC}} = 1 - h(e) \\quad \\text{at} \\quad p = \\tfrac12"
+    },
+    {
+      "type": "prose",
+      "text": "With $e = 0.11$: $h(0.11) = 0.4999$, so $C = 0.5001$ bits. About one bit in nine is wrong, yet half of the carrying power has gone. The reason is that the receiver does not know which bits are the wrong ones. If those same positions were merely marked as lost, we would keep 0.89 bits per use, as the erasure channel below shows. Not being told where the damage is costs far more than the damage itself."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "info-channel",
+        "title": "The binary symmetric channel at crossover 0.11",
+        "params": [
+          {
+            "key": "channel",
+            "label": "Channel",
+            "control": "select",
+            "options": [
+              "binary symmetric",
+              "binary erasure",
+              "Z-channel"
+            ],
+            "default": "binary symmetric"
+          },
+          {
+            "key": "p",
+            "label": "Input probability p = P(X = 1)",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.01,
+            "default": 0.5
+          },
+          {
+            "key": "e",
+            "label": "Noise e",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.01,
+            "default": 0.11
+          },
+          {
+            "key": "azimuth",
+            "label": "Turn (degrees)",
+            "control": "range",
+            "min": -180,
+            "max": 180,
+            "step": 5,
+            "default": -30
+          },
+          {
+            "key": "elevation",
+            "label": "Tilt (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 85,
+            "step": 5,
+            "default": 35
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "As it opens, Noise e = 0.11 and p = 0.5, and the readout gives I(X; Y) = 0.5 bits, equal to the capacity. Move Input probability p to 0.2: H(Y) drops to 0.836 while H(Y | X) stays at 0.5, so I falls to 0.336. The dot in the middle panel slides down from the top of the curve. Now put p back to 0.5 and set Noise e to 0.5: the capacity is 0, because the output is a fair coin whatever was sent. Set Noise e to 1 and the capacity is 1 bit again: a line that inverts every bit loses nothing, since the receiver can invert it back."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The binary erasure channel"
+    },
+    {
+      "type": "prose",
+      "text": "Here a bit either arrives intact or is replaced by a mark, ?, that says it was lost. A lost packet on a network behaves like this. With erasure probability $e$ the outputs are 0, ? and 1, and the rows are $(1 - e,\\ e,\\ 0)$ and $(0,\\ e,\\ 1 - e)$."
+    },
+    {
+      "type": "prose",
+      "text": "Step 1: each row holds the probabilities $e$ and $1 - e$, so $H(Y \\mid X) = h(e)$. Step 2: the output distribution is $P(0) = (1 - p)(1 - e)$, $P(?) = e$, $P(1) = p(1 - e)$. Its entropy can be found in two stages: first say whether the symbol was erased, which costs $h(e)$; then, in the fraction $1 - e$ of cases where it was not, say which bit it is, which costs $h(p)$:"
+    },
+    {
+      "type": "math",
+      "tex": "H(Y) = h(e) + (1 - e)\\, h(p)"
+    },
+    {
+      "type": "prose",
+      "text": "Step 3: subtract."
+    },
+    {
+      "type": "math",
+      "tex": "I(X;Y) = (1 - e)\\, h(p), \\qquad C_{\\mathrm{BEC}} = 1 - e \\quad \\text{at} \\quad p = \\tfrac12"
+    },
+    {
+      "type": "prose",
+      "text": "With $e = 0.25$ the capacity is 0.75 bits. Notice what this says. Three quarters of the symbols arrive, and the capacity is exactly three quarters, even though the sender does not know in advance which ones will be lost. At $p = 0.2$ the information is only $0.75 \\times h(0.2) = 0.75 \\times 0.7219 = 0.5414$ bits."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "info-channel",
+        "title": "The binary erasure channel at erasure probability 0.25",
+        "params": [
+          {
+            "key": "channel",
+            "label": "Channel",
+            "control": "select",
+            "options": [
+              "binary symmetric",
+              "binary erasure",
+              "Z-channel"
+            ],
+            "default": "binary erasure"
+          },
+          {
+            "key": "p",
+            "label": "Input probability p = P(X = 1)",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.01,
+            "default": 0.5
+          },
+          {
+            "key": "e",
+            "label": "Noise e",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.01,
+            "default": 0.25
+          },
+          {
+            "key": "azimuth",
+            "label": "Turn (degrees)",
+            "control": "range",
+            "min": -180,
+            "max": 180,
+            "step": 5,
+            "default": -30
+          },
+          {
+            "key": "elevation",
+            "label": "Tilt (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 85,
+            "step": 5,
+            "default": 35
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "The readout gives H(Y) = 1.561, H(Y | X) = 0.811 and I(X; Y) = 0.75. The output has three letters, so H(Y) may exceed 1 bit. Move Input probability p to 0.2 and I drops to 0.541. In the right-hand panel the capacity against noise is a straight line from 1 down to 0."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The Z-channel: the best input is lopsided"
+    },
+    {
+      "type": "prose",
+      "text": "Now let the damage go one way only: a 0 always arrives as 0, while a 1 arrives as 0 with probability $e$. The rows are $(1, 0)$ and $(e,\\ 1 - e)$. Optical links where a pulse may fail to be detected, but darkness never produces a pulse, are roughly like this."
+    },
+    {
+      "type": "prose",
+      "text": "Step 1: a 0 produces no uncertainty and a 1 produces $h(e)$, so $H(Y \\mid X) = p\\, h(e)$. Step 2: a 1 comes out only if a 1 goes in and survives, so $q = P(Y = 1) = p(1 - e)$ and $H(Y) = h(q)$. Step 3:"
+    },
+    {
+      "type": "math",
+      "tex": "I(p) = h(p(1 - e)) - p\\, h(e)"
+    },
+    {
+      "type": "prose",
+      "text": "This time symmetry gives no help, so differentiate. Since $h'(q) = \\log\\frac{1 - q}{q}$, the chain rule gives"
+    },
+    {
+      "type": "math",
+      "tex": "\\frac{dI}{dp} = (1 - e)\\log\\frac{1 - q}{q} - h(e)"
+    },
+    {
+      "type": "prose",
+      "text": "Set this to zero and write $s = h(e)/(1 - e)$. Then $\\log\\frac{1 - q}{q} = s$, so $\\frac{1 - q}{q} = 2^{s}$, so $q = 1/(1 + 2^{s})$. Dividing by $1 - e$ gives the best input:"
+    },
+    {
+      "type": "math",
+      "tex": "p^{*} = \\frac{1}{(1 - e)\\left(1 + 2^{h(e)/(1 - e)}\\right)}"
+    },
+    {
+      "type": "prose",
+      "text": "For the capacity, substitute back. We have $\\log q = -\\log(1 + 2^{s})$ and $\\log(1 - q) = s - \\log(1 + 2^{s})$, so $h(q) = \\log(1 + 2^{s}) - (1 - q)s$. The second term of $I$ is $p^{*} h(e) = q s$. Subtracting, the two pieces in $s$ combine to $-s$:"
+    },
+    {
+      "type": "math",
+      "tex": "C = \\log(1 + 2^{s}) - s = \\log\\left(1 + 2^{-s}\\right)"
+    },
+    {
+      "type": "prose",
+      "text": "Writing out $2^{-s} = 2^{-h(e)/(1 - e)} = (1 - e)\\, e^{\\,e/(1 - e)}$, where $e$ is still the noise and not the number 2.718, gives the closed form"
+    },
+    {
+      "type": "math",
+      "tex": "C_{\\mathrm{Z}} = \\log_2\\left(1 + (1 - e)\\, e^{\\,e/(1 - e)}\\right) \\qquad (0 \\le e < 1)"
+    },
+    {
+      "type": "prose",
+      "text": "Worked numbers at $e = 0.5$: $h(0.5) = 1$ and $s = 2$, so $q = 1/(1 + 4) = 0.2$ and $p^{*} = 0.2/0.5 = 0.4$. The capacity is $\\log(1 + \\tfrac14) = \\log 1.25 = 0.3219$ bits. Directly: $h(0.2) - 0.4 \\times 1 = 0.7219 - 0.4 = 0.3219$. With equal inputs we would get $h(0.25) - 0.5 = 0.3113$."
+    },
+    {
+      "type": "prose",
+      "text": "The best input uses the fragile symbol less often, but does not abandon it. As $e$ approaches 1 the best $p$ tends to $1/\\mathrm{e}$, where $\\mathrm{e} = 2.718\\ldots$ is the base of natural logarithms, about 0.368; at $e = 0.99$ it is already 0.3684, though the capacity there is nearly nothing."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "info-channel",
+        "title": "The Z-channel when half of the ones are lost",
+        "params": [
+          {
+            "key": "channel",
+            "label": "Channel",
+            "control": "select",
+            "options": [
+              "binary symmetric",
+              "binary erasure",
+              "Z-channel"
+            ],
+            "default": "Z-channel"
+          },
+          {
+            "key": "p",
+            "label": "Input probability p = P(X = 1)",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.01,
+            "default": 0.5
+          },
+          {
+            "key": "e",
+            "label": "Noise e",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.01,
+            "default": 0.5
+          },
+          {
+            "key": "azimuth",
+            "label": "Turn (degrees)",
+            "control": "range",
+            "min": -180,
+            "max": 180,
+            "step": 5,
+            "default": -30
+          },
+          {
+            "key": "elevation",
+            "label": "Tilt (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 85,
+            "step": 5,
+            "default": 35
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "text": "At p = 0.5 the readout gives I(X; Y) = 0.311 against a capacity of 0.322 reached at p = 0.4. Move Input probability p to 0.4 and the dot reaches the top of the curve in the middle panel. Set Noise e to 0.15: the best p becomes 0.445 and the capacity 0.685. Set Noise e to 0.99 and p to 0.37: the best p is 0.368 and only 0.005 bits get through. The vertical line in the middle panel marks the best p each time; on the surface a thin dashed ridge follows it away from one half as the noise grows."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Symmetric channels"
+    },
+    {
+      "type": "prose",
+      "text": "The argument used for the binary symmetric channel works for a whole family. Call a channel symmetric when every row of its table is a rearrangement of every other row, and every column is a rearrangement of every other column. (It is enough that the columns all have the same sum.) Then:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "All rows have the same entropy, $H(\\mathbf{r})$, so $H(Y \\mid X) = H(\\mathbf{r})$ for every input distribution.",
+        "Hence $I(X;Y) = H(Y) - H(\\mathbf{r}) \\le \\log|\\mathcal{Y}| - H(\\mathbf{r})$, where $|\\mathcal{Y}|$ is the number of outputs.",
+        "With equally likely inputs, $p(y)$ is the column sum divided by the number of inputs, the same for every $y$. The output is uniform and the bound is attained."
+      ]
+    },
+    {
+      "type": "math",
+      "tex": "C = \\log|\\mathcal{Y}| - H(\\mathbf{r})",
+      "caption": "symmetric channel with row r; the uniform input achieves it"
+    },
+    {
+      "type": "prose",
+      "text": "Example: three symbols, where each row is a cyclic shift of $(0.7,\\ 0.2,\\ 0.1)$. The row entropy is 1.1568 bits and $\\log 3 = 1.5850$, so $C = 0.4282$ bits. The erasure channel is not symmetric in this sense (for a general $e$ its middle column has a different sum from the outer ones), which is why we computed it separately."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The noisy typewriter"
+    },
+    {
+      "type": "prose",
+      "text": "A keyboard with 26 keys prints either the letter pressed or the next letter in the alphabet, each with probability $\\tfrac12$, with Z followed by A. It is symmetric, each row has entropy 1 bit, and so $C = \\log 26 - 1 = 4.7004 - 1 = 3.7004 = \\log 13$ bits."
+    },
+    {
+      "type": "prose",
+      "text": "Here the capacity can be reached with no errors at all, using one key stroke at a time. Type only A, C, E and so on, every second letter: 13 inputs whose possible outputs never overlap. Each received letter identifies the key. This is the picture to keep in mind for the general coding theorem: with long blocks, almost any channel starts to look like a noisy typewriter, in which a well-chosen set of inputs produces nearly non-overlapping sets of outputs."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Properties of capacity"
+    },
+    {
+      "type": "prose",
+      "text": "For a fixed table, $I(X;Y)$ is a concave function of the input distribution: the information at a mixture of two input distributions is at least the same mixture of the two informations. The proof takes two lines. The output distribution $p(y) = \\sum_x p(x)\\, p(y \\mid x)$ depends linearly on $p(x)$, and entropy is concave in the distribution, so $H(Y)$ is concave in $p(x)$. The other term, $H(Y \\mid X) = \\sum_x p(x)\\, H(Y \\mid X = x)$, is linear in $p(x)$. Concave minus linear is concave."
+    },
+    {
+      "type": "prose",
+      "text": "This matters in practice. A concave function on a convex set has no false summits: any local maximum is the global one, so numerical search cannot be trapped. The Blahut–Arimoto algorithm (1972) exploits this to compute the capacity of any finite channel by alternately updating the input distribution and the posterior probabilities."
+    },
+    {
+      "type": "prose",
+      "text": "There is also a test for having arrived. Measure how distinctive each input is by the divergence between its row and the output distribution. An input distribution is optimal exactly when"
+    },
+    {
+      "type": "math",
+      "tex": "D\\left(p(y \\mid x)\\,\\Vert\\,p(y)\\right) = C \\quad \\text{if } p(x) > 0, \\qquad D\\left(p(y \\mid x)\\,\\Vert\\,p(y)\\right) \\le C \\quad \\text{if } p(x) = 0"
+    },
+    {
+      "type": "prose",
+      "text": "Since $I(X;Y)$ is the average of these divergences weighted by $p(x)$, the condition says that no input is worth using more, or less, than it is used. Test it on the Z-channel at $e = 0.5$. At $p = 0.4$ the output is $(0.8,\\ 0.2)$. Row 0 gives $\\log(1/0.8) = 0.3219$. Row 1 gives $0.5\\log(0.5/0.8) + 0.5\\log(0.5/0.2) = 0.3219$. Equal, as promised. At $p = 0.5$ the output is $(0.75,\\ 0.25)$ and the two values are 0.4150 and 0.2075: input 0 is the more distinctive one, so it should be used more."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Feedback does not raise the capacity"
+    },
+    {
+      "type": "prose",
+      "text": "Suppose the sender can see, without error and before choosing the next symbol, everything the receiver has received so far. Surely knowing which symbols were damaged must help? For the erasure channel it helps a great deal with simplicity: just repeat each erased bit until it gets through. Each bit then takes on average $1/(1 - e)$ uses, a long-run rate of $1 - e$, with no errors and no clever code. But that rate is the capacity we already had."
+    },
+    {
+      "type": "prose",
+      "text": "This is general. For a discrete memoryless channel, noiseless feedback of past outputs does not increase the capacity. The heart of the proof: let $W$ be the message, so that symbol $X_i$ may depend on $W$ and on the earlier outputs. Expand the information the whole received block carries about the message one symbol at a time,"
+    },
+    {
+      "type": "math",
+      "tex": "I(W; Y_1 \\ldots Y_n) = \\sum_{i=1}^{n} \\left[ H(Y_i \\mid Y_1 \\ldots Y_{i-1}) - H(Y_i \\mid W, Y_1 \\ldots Y_{i-1}) \\right]"
+    },
+    {
+      "type": "prose",
+      "text": "In the second term, $W$ and the past outputs fix $X_i$, and once $X_i$ is known a memoryless channel's output depends on nothing else, so that term equals $H(Y_i \\mid X_i)$. The first term is at most $H(Y_i)$, since conditioning cannot raise entropy on average. Each bracket is therefore at most $I(X_i; Y_i) \\le C$, and the total is at most $nC$: the same ceiling as without feedback. From here Fano's inequality finishes the argument exactly as in the converse on The Noisy Channel Coding Theorem (#/math/information-theory/channel-coding), so no rate above $C$ can have vanishing error probability."
+    },
+    {
+      "type": "prose",
+      "text": "The statement is narrower than it sounds. Feedback can simplify the code, shorten the delay and make the error probability fall much faster with block length. It can increase the capacity of channels with memory and of networks with several senders, and it can increase the zero-error capacity of some memoryless channels."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Check yourself"
+    },
+    {
+      "type": "problem",
+      "title": "Two noisy links in a row",
+      "text": "A bit crosses two independent binary symmetric channels, each with crossover 0.1, one after the other, with no processing in between. Find the capacity of the combination and compare it with that of one link.",
+      "solution": [
+        "The bit ends up wrong when exactly one of the two links flips it: $2 \\times 0.1 \\times 0.9 = 0.18$. (Two flips restore it.)",
+        "So the combination is a binary symmetric channel with $e = 0.18$, and $C = 1 - h(0.18) = 1 - 0.6801 = 0.3199$ bits.",
+        "One link gives $1 - h(0.1) = 0.5310$ bits. Processing after the first link cannot recover anything: this is the data-processing inequality at work. A relay that decodes a long block and encodes it afresh could keep the rate near 0.531."
+      ],
+      "answer": "about 0.320 bits against 0.531"
+    },
+    {
+      "type": "problem",
+      "title": "Errors and erasures together",
+      "text": "A channel delivers a bit correctly with probability 0.85, reports it erased with probability 0.1, and delivers the opposite bit with probability 0.05. Find its capacity.",
+      "solution": [
+        "The columns for 0 and 1 are rearrangements of each other, and the erasure column is the same from both inputs, so by symmetry and concavity the best input is uniform.",
+        "The output distribution is then $(0.45,\\ 0.1,\\ 0.45)$, with $H(Y) = 1.3690$ bits.",
+        "Each row is a rearrangement of $(0.85,\\ 0.1,\\ 0.05)$, so $H(Y \\mid X) = 0.7476$ bits.",
+        "$C = 1.3690 - 0.7476 = 0.6214$ bits. Another way to see it: with probability 0.9 the bit is not erased, and it then crosses a binary symmetric channel with crossover $0.05/0.9 = 0.0556$, so $C = 0.9\\,(1 - h(0.0556)) = 0.9 \\times (1 - 0.3095) = 0.6214$."
+      ],
+      "answer": "about 0.621 bits per use"
+    },
+    {
+      "type": "problem",
+      "title": "A small typewriter",
+      "text": "A typewriter has five keys, 0 to 4. Pressing key k prints k or k + 1 (counting round from 4 to 0), each with probability 1/2. Find the capacity. How many messages can be sent with certainty using one key stroke?",
+      "solution": [
+        "The channel is symmetric with row entropy 1, so $C = \\log 5 - 1 = 2.3219 - 1 = 1.3219$ bits.",
+        "With one stroke, two keys can be told apart for certain only if their output pairs do not overlap. At most two keys qualify, for example 0 and 2: that is 1 bit.",
+        "Longer blocks do better with zero error: there are five pairs of strokes that can never be confused, which is $\\tfrac12\\log 5 = 1.1610$ bits per stroke. Lovász proved in 1979 that no zero-error scheme beats this. The ordinary capacity, 1.3219, needs a vanishing but non-zero error probability."
+      ],
+      "answer": "1.322 bits; 2 messages"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sources and further reading"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Claude E. Shannon, A mathematical theory of communication, Bell System Technical Journal 27 (1948), 379–423 and 623–656.",
+        "Thomas M. Cover and Joy A. Thomas, Elements of Information Theory, 2nd edition (Wiley-Interscience, 2006). Chapter 7.",
+        "David J. C. MacKay, Information Theory, Inference, and Learning Algorithms (Cambridge University Press, 2003). Chapter 9.",
+        "Robert G. Gallager, Information Theory and Reliable Communication (Wiley, 1968).",
+        "Claude E. Shannon, The zero error capacity of a noisy channel, IRE Transactions on Information Theory 2 (1956), 8–19.",
+        "Richard E. Blahut, Computation of channel capacity and rate-distortion functions, IEEE Transactions on Information Theory 18 (1972), 460–473.",
+        "Suguru Arimoto, An algorithm for computing the capacity of arbitrary discrete memoryless channels, IEEE Transactions on Information Theory 18 (1972), 14–20.",
+        "László Lovász, On the Shannon capacity of a graph, IEEE Transactions on Information Theory 25 (1979), 1–7."
+      ]
+    }
+  ]
+}
