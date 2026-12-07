@@ -50,7 +50,7 @@ export const SOURCES = [
   { name: "very biased coin", symbols: ["H", "T"], p: [0.99, 0.01],
     note: "The entropy is tiny, yet blocks of four still need more than a quarter of a bit per toss. Arithmetic coding handles such sources far better." },
   { name: "fair die", symbols: ["1", "2", "3", "4", "5", "6"], p: [1 / 6, 1 / 6, 1 / 6, 1 / 6, 1 / 6, 1 / 6],
-    note: "Six equally likely faces fall between 4 and 8, so some get 2 bits and others 3." },
+    note: "Six lies between 4 and 8, so coded one at a time some faces get 2 bits and others 3. A block of n faces has 6ⁿ equally likely values, never a power of 2, so a small gap above the entropy always remains." },
 ];
 export const SOURCE_OPTIONS = SOURCES.map((s) => s.name);
 export const source = (name) => SOURCES.find((s) => s.name === name) ?? SOURCES[0];

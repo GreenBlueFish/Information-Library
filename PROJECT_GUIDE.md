@@ -850,6 +850,22 @@ or `DATA`; a new filter is one entry in `FILTERS`, and the tests check its
 orthonormality and vanishing moments. Both share the shell in
 `green-common.js` and have the Next step ▶ walk-through.
 
+### 7.12 The information theory widgets
+
+`info-channel` (`src/widgets/types/info-channel.js`, maths in
+`src/widgets/sims/information.js`, example page `math/information-theory`) draws
+the mutual information I(X; Y) of a binary-input channel as a 3D surface over
+the input probability and the noise, with the channel's transition
+probabilities, I against p and the capacity against the noise. Keys, in order:
+`channel` (a name in `CHANNEL_OPTIONS`), `p`, `e`, `azimuth`, `elevation`.
+`info-huffman` builds a Huffman code for a memoryless source, one symbol or a
+block of up to 4 at a time: the tree merge by merge (drawn up to 32 leaves), the
+codewords and bits per symbol against block length. Keys: `source`
+(`SOURCE_OPTIONS`), `block`, `merges`. A new channel or source is one entry in
+`CHANNELS` or `SOURCES`; the tests check capacity against a brute-force maximum
+and the codes for prefix-freeness and Kraft sum 1. Both use the shell in
+`green-common.js` and have the Next step ▶ walk-through.
+
 ---
 
 ## 8. Optional: serving over a static server (the `file://` tip)

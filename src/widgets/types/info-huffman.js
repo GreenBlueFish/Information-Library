@@ -49,6 +49,7 @@ export function model(st) {
 }
 
 const f = (v) => sfmt(v, 4);
+const bits = (v) => `${f(v)} bit${f(v) === "1" ? "" : "s"}`;
 const word = (md) => (md.n === 1 ? "symbol" : `block of ${md.n}`);
 const prob = (v) => (v < 0.001 ? v.toExponential(1) : sfmt(v, 3));
 
@@ -59,12 +60,12 @@ export function walkSteps(md) {
   const name = (id) => (id < items.length ? items[id].s : "a merged group");
   return [
     { title: "The source", text: `${src.symbols.map((s, i) => `${s} with probability ${prob(src.p[i])}`).join(", ")}, each drawn independently.` },
-    { title: "Entropy", text: `H = ${f(H)} bits per symbol. No code that can be decoded can average fewer bits than this.` },
+    { title: "Entropy", text: `H = ${bits(H)} per symbol. No code that can be decoded can average fewer bits than this.` },
     { title: "Blocks", text: n === 1 ? `Each symbol gets its own codeword: ${items.length} codewords.` : `Symbols are taken ${n} at a time: ${items.length} blocks, each with the product of its symbols' probabilities.` },
     { title: "First merge", text: `Join the two least likely entries, ${name(first.kids[0])} (${prob(tree.nodes[first.kids[0]].p)}) and ${name(first.kids[1])} (${prob(tree.nodes[first.kids[1]].p)}), into one node of probability ${prob(first.p)}.` },
     { title: "Repeat", text: `Keep joining the two least likely nodes until one is left: ${tree.merges} merge${tree.merges === 1 ? "" : "s"} in all.${md.drawn ? " Move Merges shown to watch the tree grow." : ` With more than ${MAXLEAVES} blocks the tree is not drawn.`}` },
-    { title: "Read the codewords", text: `Walk from the top of the tree to a leaf, writing 0 for one branch and 1 for the other. Codewords here run from ${shortest} to ${longest} bits, and none is the start of another.` },
-    { title: "The average", text: `The average is ${f(L)} bits per symbol, ${f(L - H)} above the entropy. Shannon's simpler lengths, −log₂ p rounded up, would give ${f(shannon)}.` },
+    { title: "Read the codewords", text: `Walk from the top of the tree to a leaf, writing 0 for one branch and 1 for the other. ${shortest === longest ? `Every codeword here has ${longest} bit${longest === 1 ? "" : "s"}` : `Codewords here run from ${shortest} to ${longest} bits`}, and none is the start of another.` },
+    { title: "The average", text: `The average is ${bits(L)} per symbol, ${f(L - H)} above the entropy. Shannon's simpler lengths, −log₂ p rounded up, would give ${f(shannon)}.` },
     { title: "What to notice", text: src.note },
   ];
 }
@@ -72,7 +73,7 @@ export function walkSteps(md) {
 export function readoutText(md) {
   return [
     `${md.src.name}; ${md.n} symbol${md.n === 1 ? "" : "s"} per block; ${md.items.length} codewords.`,
-    `Entropy ${f(md.H)} bits per symbol. Huffman average ${f(md.L)} bits per symbol (efficiency ${sfmt((100 * md.H) / md.L, 2)} percent).`,
+    `Entropy ${bits(md.H)} per symbol. Huffman average ${bits(md.L)} per symbol (efficiency ${sfmt((100 * md.H) / md.L, 2)} percent).`,
     `Shannon code ${f(md.shannon)}. Kraft sum ${f(md.kraft)}.`,
     md.drawn ? `Merges shown: ${md.shown} of ${md.tree.merges}.` : "",
   ].filter(Boolean).join(" ");

@@ -88,6 +88,15 @@ describe("information theory — Huffman coding", () => {
       const text = hRead(md) + hSteps(md).map((x) => x.text).join(" ");
       expect(/NaN|undefined|Infinity/.test(text)).toBe(false);
       expect(hSteps(md).length).toBe(8);
+      expect(/from (\d+) to \1 bits/.test(text)).toBe(false);
+      expect(/\b1 bits/.test(text)).toBe(false);
+    }
+  });
+  it("the fair die note does not claim 2 and 3 bit words for blocks", () => {
+    for (const block of [2, 3, 4]) {
+      const md = hModel({ source: "fair die", block, merges: 31 });
+      expect(md.shortest > 3).toBe(true);
+      expect(hSteps(md)[7].text.includes("one at a time")).toBe(true);
     }
   });
 });
