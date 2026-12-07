@@ -76,7 +76,14 @@ export function model(st) {
   }
   const speedT = [];
   for (let i = 0; i <= 200; i++) { const ti = c.t[0] + (i / 200) * (c.t[1] - c.t[0]); speedT.push([ti, norm(c.d1(ti))]); }
-  return { c, t, s, L: tab.length, pos, fr, pts, alongS, speedT };
+  // The osculating circle is drawn only when its radius is under four times the
+  // radius of the curve's bounding sphere (the same R as view3 uses).
+  const lo = [0, 1, 2].map((i) => Math.min(...pts.map((p) => p[i])));
+  const hi = [0, 1, 2].map((i) => Math.max(...pts.map((p) => p[i])));
+  const ctr = lo.map((v, i) => (v + hi[i]) / 2);
+  const R = Math.max(1e-9, ...pts.map((p) => norm(sub(p, ctr))));
+  const oscFits = !!fr.N && 1 / fr.kappa < 4 * R;
+  return { c, t, s, L: tab.length, pos, fr, pts, alongS, speedT, oscFits };
 }
 
 /** The eight walk-through steps. */
@@ -88,7 +95,7 @@ export function walkSteps(md) {
     { title: "Speed and arc length", text: `Here the curve moves at speed |r′(t)| = ${f(fr.speed)} per unit of t (right panel). Arc length adds up the speed: s = ∫|r′(t)| dt. Measuring by s instead of t gives every curve speed 1.` },
     { title: "The tangent", text: `The blue arrow is the unit tangent T = r′/|r′| = ${vec(fr.T)}, the direction of travel.` },
     { title: "Curvature", text: straight ? "Here the tangent is not turning: the curvature is 0 and the normal is not defined." : `The curvature κ = |dT/ds| = |r′ × r″| / |r′|³ = ${f(fr.kappa)} is how fast T turns per unit length. The red arrow N = ${vec(fr.N)} points the way T is turning.` },
-    { title: "The osculating circle", text: straight ? "With no curvature there is no osculating circle: the best-fitting circle has grown into a straight line." : `The amber circle has radius 1/κ = ${f(1 / fr.kappa)} and centre r + N/κ. It is the circle that hugs the curve best at this point: same tangent, same curvature.` },
+    { title: "The osculating circle", text: straight ? "With no curvature there is no osculating circle: the best-fitting circle has grown into a straight line." : `${md.oscFits ? "The amber circle" : "The osculating circle (too large to draw here)"} has radius 1/κ = ${f(1 / fr.kappa)} and centre r + N/κ. It is the circle that hugs the curve best at this point: same tangent, same curvature.` },
     { title: "The binormal", text: straight ? "The binormal B = T × N needs N, so it is not defined here either." : `The green arrow B = T × N = ${vec(fr.B)} is perpendicular to the plane of T and N, the osculating plane, in which the circle lies.` },
     { title: "Torsion", text: straight ? "Torsion needs a binormal, so it is not defined where κ = 0." : `The torsion τ = (r′ × r″)·r‴ / |r′ × r″|² = ${f(fr.tau)} is how fast the osculating plane twists about T as the point moves (middle panel). A curve with τ = 0 everywhere stays in one plane.` },
     { title: "What to notice", text: c.note },
@@ -125,7 +132,7 @@ function draw(uid) {
     const r = fr.r, a = 0.32 * R;
     if (fr.N && step !== 0 && step !== 1) {
       const ctr = add(r, mul(fr.N, 1 / fr.kappa));
-      if (1 / fr.kappa < 4 * R && step >= 4) {
+      if (md.oscFits && (step === -1 || step >= 4)) {
         const circ = [];
         for (let i = 0; i <= 96; i++) {
           const ph = (2 * Math.PI * i) / 96;

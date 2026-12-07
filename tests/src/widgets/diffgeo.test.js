@@ -73,6 +73,28 @@ describe("differential geometry — curves", () => {
   });
 });
 
+describe("differential geometry — curve-frame osculating circle", () => {
+  it("is drawn before the walk starts and from step 5, and the text says when it is too large to draw", async () => {
+    await import(`../../../src/widgets/types/curve-frame.js?fresh=${Math.random()}`);
+    await withRealDocument(async () => {
+      const container = dom.document.createElement("div");
+      const inst = mountWidget({ type: "curve-frame", title: "t", params: CP }, container);
+      const osc = () => container.querySelectorAll(".dg-osc").length;
+      expect(osc()).toBe(1);
+      const next = [...container.querySelectorAll("button")].find((x) => x.textContent.includes("Next"));
+      for (let i = 0; i < 4; i++) next.click();
+      expect(osc()).toBe(0);
+      next.click();
+      expect(osc()).toBe(1);
+      inst.destroy();
+    });
+    const far = cModel({ curve: "twisted cubic", pos: 0 }), mid = cModel({ curve: "twisted cubic", pos: 0.5 });
+    expect(far.oscFits).toBe(false); expect(mid.oscFits).toBe(true);
+    expect(cSteps(far)[4].text.includes("too large to draw")).toBe(true);
+    expect(cSteps(mid)[4].text.startsWith("The amber circle")).toBe(true);
+  });
+});
+
 describe("differential geometry — surfaces", () => {
   it("gradients and Hessians are those of F, and the charts lie on F = 0", () => {
     const h = 1e-5;
