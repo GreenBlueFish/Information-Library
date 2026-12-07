@@ -138,6 +138,8 @@ import "./widgets/types/wavelet-cwt.js";
 import "./widgets/types/wavelet-dwt.js";
 import "./widgets/types/info-channel.js";
 import "./widgets/types/info-huffman.js";
+import "./widgets/types/curve-frame.js";
+import "./widgets/types/surface-curvature.js";
 
 /**
  * @typedef {import("./router.js").TopicNode} TopicNode
