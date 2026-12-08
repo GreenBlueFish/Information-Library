@@ -866,6 +866,27 @@ codewords and bits per symbol against block length. Keys: `source`
 and the codes for prefix-freeness and Kraft sum 1. Both use the shell in
 `green-common.js` and have the Next step ▶ walk-through.
 
+### 7.13 The differential geometry widgets
+
+`curve-frame` (`src/widgets/types/curve-frame.js`, maths in
+`src/widgets/sims/diffgeo.js`, example page `math/differential-geometry`) moves
+a point along a space curve and draws its Frenet frame T, N, B and osculating
+circle in a turnable 3D view, with curvature and torsion against arc length and
+the speed against the parameter. Keys, in order: `curve` (a name in
+`CURVE_OPTIONS`), `pos` (fraction of the arc length), `azimuth`, `elevation`.
+A new curve is one entry in `CURVES` with r(t) and its first three derivatives
+written out exactly (the tests check them by differences).
+`surface-curvature` draws a surface coloured by Gaussian curvature with a point,
+its normal, a direction, the principal directions and the geodesic in that
+direction; below are the chart, the normal curvature against direction and the
+shape operator acting on unit vectors. Keys: `surface` (`SURFACE_OPTIONS`), `a`,
+`b` (the point as fractions of the chart), `theta` (degrees), `length`
+(geodesic), `azimuth`, `elevation`. Each surface is a level set F = 0 with exact
+gradient and Hessian plus a chart; the normal is −∇F/|∇F| (inward on the
+sphere), and geodesics are traced in space (RK4, projected back onto F = 0), so
+they cross chart singularities such as the poles. Both use the shell in
+`green-common.js`; `view3` and `arrow` in curve-frame.js are shared.
+
 ---
 
 ## 8. Optional: serving over a static server (the `file://` tip)
