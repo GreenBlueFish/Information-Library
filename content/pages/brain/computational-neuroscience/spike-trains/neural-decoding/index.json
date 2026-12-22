@@ -1,0 +1,154 @@
+{
+  "title": "Decoding and Population Codes",
+  "intro": "Decoding turns the question round: given the spikes, what was the stimulus? It sets the limit on what any downstream area, or any readout from your model column, could know.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Bayes on a population"
+    },
+    {
+      "type": "prose",
+      "text": "With independent Poisson cells of tuning $f_i(s)$ observed for time $T$, the log posterior is"
+    },
+    {
+      "type": "math",
+      "tex": "\\ln P(s \\mid \\mathbf{n}) = \\sum_i n_i \\ln f_i(s) - T \\sum_i f_i(s) + \\ln P(s) + \\text{const}"
+    },
+    {
+      "type": "prose",
+      "text": "The first term is linear in the spike counts: each spike votes with weight $\\ln f_i(s)$. If tuning curves tile the stimulus evenly the second term is constant and drops out. So a layer of neurons summing spikes with fixed weights can compute a log likelihood, and adding the activity of two populations multiplies their likelihoods, which is optimal cue combination (Ma et al. 2006)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One trial decoded from a population",
+        "params": [
+          {
+            "key": "cells",
+            "label": "Number of cells",
+            "control": "range",
+            "min": 6,
+            "max": 96,
+            "step": 6,
+            "default": 24
+          },
+          {
+            "key": "gain",
+            "label": "Peak spike count per cell",
+            "control": "range",
+            "min": 0.5,
+            "max": 40,
+            "step": 0.5,
+            "default": 10
+          },
+          {
+            "key": "stimulus",
+            "label": "True stimulus (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 170,
+            "step": 5,
+            "default": 80
+          },
+          {
+            "key": "seed",
+            "label": "Trial",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 3
+          }
+        ],
+        "config": {
+          "sim": "bayes-decode",
+          "xLabel": "stimulus (degrees)",
+          "yLabel": "value",
+          "yMin": 0.0,
+          "yMax": 1.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Step through trials: the peak jitters around the truth. More cells or more spikes narrow it. The width of the curve is the uncertainty, and the population carries it without any extra machinery."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Simple decoders"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Winner takes all: the preferred stimulus of the most active cell. Fast, noisy.",
+        "Population vector: sum preferred directions weighted by rate. Georgopoulos, Schwartz and Kettner (1986) read reach direction from motor cortex this way. It is optimal only for broad cosine tuning.",
+        "Linear regression or a linear classifier: the standard \"is the information there in an easily read form?\" test. Cross-validate and regularise.",
+        "Maximum likelihood and MAP: optimal for the assumed noise model."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A linear classifier that succeeds shows that information is linearly available, not that the brain uses it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fisher information"
+    },
+    {
+      "type": "prose",
+      "text": "The variance of any unbiased estimate is bounded by $1/I_F$. For independent Poisson cells"
+    },
+    {
+      "type": "math",
+      "tex": "I_F(s) = T \\sum_i \\frac{f_i'(s)^2}{f_i(s)}"
+    },
+    {
+      "type": "prose",
+      "text": "Cells contribute most on the flanks of their tuning curves, not at the peak. For fine discrimination, the most informative neurons are those tuned away from the stimulus."
+    },
+    {
+      "type": "prose",
+      "text": "Should tuning be narrow or broad? Sharpening raises $(f')^2$ but fewer cells respond. For a one-dimensional variable information rises as $1/\\sigma$; for two dimensions it does not depend on width; above two, broader tuning wins (Zhang & Sejnowski 1999). These results assume independent noise."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Noise correlations"
+    },
+    {
+      "type": "prose",
+      "text": "With covariance $\\Sigma$, linear Fisher information becomes"
+    },
+    {
+      "type": "math",
+      "tex": "I_F = {\\mathbf{f}'}^{\\top} \\Sigma^{-1} \\mathbf{f}'"
+    },
+    {
+      "type": "prose",
+      "text": "Only one pattern of correlation truly limits information: noise along $\\mathbf{f}'$, the direction the population moves when the stimulus changes. Such noise looks exactly like a stimulus change, so averaging more neurons cannot remove it, and information saturates (Moreno-Bote et al. 2014). Other correlations can be harmless or even help. Measuring an average pairwise correlation therefore says little about coding quality."
+    },
+    {
+      "type": "callout",
+      "text": "For a model column: add more neurons and see whether decoding accuracy saturates. In a network of independent noisy units it will not, which is itself a sign that the model lacks shared input noise."
+    },
+    {
+      "type": "problem",
+      "title": "Where should you listen?",
+      "text": "A cell has Gaussian tuning with peak 30 spikes/s and width σ = 20°. You must tell 0° from 1°. Is a cell preferring 0° or one preferring 28° more useful? Compute f'²/f for each at s = 0.",
+      "solution": [
+        "f'²/f = f (s − s₀)²/σ⁴. At the preferred stimulus this is zero.",
+        "For s₀ = 28°: f = 30·exp(−28²/800) = 30 × 0.375 = 11.3; times 784/160000 = 0.0049 gives 0.055 per second per degree². The best offset is √2 σ = 28.3°."
+      ],
+      "hint": "For Gaussian tuning with no baseline, f'(s) = −f(s)(s − s₀)/σ².",
+      "answer": "The 28° cell: 0.055 s⁻¹ deg⁻² against exactly zero."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Georgopoulos, A. P., Schwartz, A. B. & Kettner, R. E. (1986), Science 233:1416; Seung, H. S. & Sompolinsky, H. (1993), Simple models for reading neuronal population codes, PNAS 90:10749; Ma, W. J., Beck, J. M., Latham, P. E. & Pouget, A. (2006), Bayesian inference with probabilistic population codes, Nat. Neurosci. 9:1432; Zhang, K. & Sejnowski, T. J. (1999), Neuronal tuning: to sharpen or broaden?, Neural Comput. 11:75; Averbeck, B. B., Latham, P. E. & Pouget, A. (2006), Nat. Rev. Neurosci. 7:358; Moreno-Bote, R. et al. (2014), Information-limiting correlations, Nat. Neurosci. 17:1410; Dayan & Abbott (2001), chapter 3."
+    }
+  ]
+}

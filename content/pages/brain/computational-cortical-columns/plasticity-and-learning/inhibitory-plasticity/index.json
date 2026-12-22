@@ -1,0 +1,135 @@
+{
+  "title": "Inhibitory Plasticity",
+  "intro": "Hand-tuning excitation against inhibition in a large column is hopeless, and unnecessary. Let inhibitory synapses learn, with one local rule, and the network balances itself.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The rule"
+    },
+    {
+      "type": "prose",
+      "text": "Vogels et al. (2011): change an inhibitory synapse at every pre- and postsynaptic spike, using traces with a 20 ms time constant:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{pre spike: } w \\to w + \\eta (x_{post} - \\alpha), \\qquad \\text{post spike: } w \\to w + \\eta\\, x_{pre}"
+    },
+    {
+      "type": "prose",
+      "text": "with $\\alpha = 2 \\rho_0 \\tau$. Averaged over time,"
+    },
+    {
+      "type": "math",
+      "tex": "\\langle \\dot{w} \\rangle \\propto \\nu_{pre} (\\nu_{post} - \\rho_0)"
+    },
+    {
+      "type": "prose",
+      "text": "If the cell fires faster than the target $\\rho_0$, active inhibitory synapses strengthen; slower, they weaken."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Excitation doubles half way; inhibition follows",
+        "params": [
+          {
+            "key": "target",
+            "label": "Target rate ρ₀ (Hz)",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "eta",
+            "label": "Learning rate",
+            "control": "range",
+            "min": 0.1,
+            "max": 5,
+            "step": 0.1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "inhibitory-plasticity",
+          "xLabel": "time (s)",
+          "yLabel": "Hz",
+          "yMin": 0.0,
+          "yMax": 65.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The rate returns to the target because inhibition grows to match. Raise the learning rate and it recovers quickly; above some value real networks overshoot and oscillate."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Detailed balance"
+    },
+    {
+      "type": "prose",
+      "text": "With several input channels each carrying its own excitation and inhibition, the rule matches inhibition to excitation channel by channel: co-tuned balance, as measured in auditory cortex. After that the cell responds only to sudden changes, before inhibition catches up, or to channels where balance is broken on purpose."
+    },
+    {
+      "type": "prose",
+      "text": "This offers a form of memory: strengthen excitation within an assembly and inhibition grows to hide it. Activity at rest looks normal, yet the assembly can be revived by partial stimulation. Vogels et al. (2011) stored patterns this way in a spiking network that stayed asynchronous and irregular."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rules differ by cell type"
+    },
+    {
+      "type": "prose",
+      "text": "There is no single inhibitory rule in biology. Windows seen include symmetric Hebbian, anti-Hebbian and others, and PV and SST synapses follow different rules (Udakis et al. 2020). In models, one division of labour works well: PV synapses with a rule that stabilises rates, SST synapses with one that sharpens selectivity or competition. Lagzi and colleagues (2021) found that symmetric PV and asymmetric SST windows together form assemblies."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Learning to cancel predictions"
+    },
+    {
+      "type": "prose",
+      "text": "If the inhibitory cells carry a prediction, the same rule trains them to cancel predictable excitation. What is left is prediction error. Hertäg and Sprekeler (2020) showed that networks with PV, SST and VIP cells develop negative prediction error neurons this way when exposed to matched sensory and motor input. This links inhibitory plasticity to predictive coding (#/brain/computational-cortical-columns/other-column-models/predictive-coding)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Practical settings"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Switch it on first, before excitatory plasticity, until rates settle.",
+        "Make it faster than excitatory Hebbian learning. Networks with slow homeostasis blow up before it can act (#/brain/computational-cortical-columns/plasticity-and-learning/homeostasis).",
+        "Use a target rate from data by population (for instance 1 Hz in L2/3), or a distribution of targets. One value for all makes rates unrealistically equal.",
+        "Clip weights at zero and set a maximum.",
+        "Beware: it removes any effect you wanted steady excitation to have. If your readout is mean rate, the rule will cancel it within its time constant."
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "# per time step dt (ms); w_ie[post, pre], traces tau = 20 ms\nx_pre  += -dt * x_pre / tau + s_inh\nx_post += -dt * x_post / tau + s_exc\nalpha = 2 * rho0 * tau / 1000.0            # rho0 in Hz, tau in ms\nw_ie += eta * (np.outer(x_post - alpha, s_inh) + np.outer(s_exc, x_pre))\nnp.clip(w_ie, 0, w_max, out=w_ie)"
+    },
+    {
+      "type": "problem",
+      "title": "Does it destroy tuning?",
+      "text": "A cell receives excitation tuned to orientation and inhibition from a uniformly tuned pool, with ρ₀ = 5 Hz. What tuning does the cell have after long exposure to all orientations? What if inhibitory cells are themselves tuned?",
+      "solution": [
+        "Uniform inhibition can only subtract a constant: mean rate becomes 5 Hz and tuning remains, sharpened by the higher threshold.",
+        "Tuned inhibitory cells let the rule match excitation at each orientation: the steady response becomes flat at about 5 Hz and tuning survives only in onset transients."
+      ],
+      "hint": "The rule can only use the inhibition it is given.",
+      "answer": "Tuning is kept with untuned inhibition and cancelled at steady state with tuned inhibition."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Vogels, T. P. et al. (2011), Inhibitory plasticity balances excitation and inhibition in sensory pathways and memory networks, Science 334:1569; Hennequin, G., Agnes, E. J. & Vogels, T. P. (2017), Inhibitory plasticity: balance, control, and codependence, Annu. Rev. Neurosci. 40:557; Froemke, R. C. (2015), Annu. Rev. Neurosci. 38:195; Udakis, M. et al. (2020), Interneuron-specific plasticity at parvalbumin and somatostatin inhibitory synapses onto CA1 pyramidal neurons shapes hippocampal output, Nat. Commun. 11:4395; Lagzi, F., Bustos, M. C., Oswald, A.-M. & Doiron, B. (2021), bioRxiv; Hertäg, L. & Sprekeler, H. (2020), Learning prediction error neurons in a canonical interneuron circuit, eLife 9:e57541; Wu, Y. K., Miehl, C. & Gjorgjieva, J. (2022), Regulation of circuit organization and function through inhibitory synaptic plasticity, Trends Neurosci. 45:884."
+    }
+  ]
+}

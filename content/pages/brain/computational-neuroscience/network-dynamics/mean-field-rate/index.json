@@ -1,0 +1,202 @@
+{
+  "title": "The Mean-Field Rate of a Spiking Neuron",
+  "intro": "Thousands of small synaptic inputs look like a mean current plus noise. Replace them by those two numbers and you can compute a neuron's firing rate with one integral. That step is the bridge from spiking networks to equations you can solve.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "From spikes to mean and variance"
+    },
+    {
+      "type": "prose",
+      "text": "A neuron receives $K$ inputs of size $J$ (mV) at rate $\\nu$ each, with membrane time constant $\\tau_m$. Over one time constant the summed effect has"
+    },
+    {
+      "type": "math",
+      "tex": "\\mu = \\tau_m \\sum_k J_k \\nu_k, \\qquad \\sigma^2 = \\tau_m \\sum_k J_k^2 \\nu_k"
+    },
+    {
+      "type": "prose",
+      "text": "measured from rest. Excitation and inhibition subtract in the mean but add in the variance. The diffusion approximation then replaces the spike train by Gaussian white noise:"
+    },
+    {
+      "type": "math",
+      "tex": "\\tau_m \\frac{dV}{dt} = -V + \\mu + \\sigma \\sqrt{\\tau_m}\\, \\xi(t)"
+    },
+    {
+      "type": "prose",
+      "text": "It holds when each PSP is small against the distance to threshold and there are many per time constant."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The Fokker-Planck equation"
+    },
+    {
+      "type": "prose",
+      "text": "Follow the density $P(V, t)$ of a population of such neurons. It drifts toward $\\mu$ and diffuses:"
+    },
+    {
+      "type": "math",
+      "tex": "\\tau_m \\frac{\\partial P}{\\partial t} = \\frac{\\sigma^2}{2} \\frac{\\partial^2 P}{\\partial V^2} + \\frac{\\partial}{\\partial V} \\left[ (V - \\mu) P \\right]"
+    },
+    {
+      "type": "prose",
+      "text": "Threshold is an absorbing boundary, $P(\\theta) = 0$, and whatever crosses it is reinjected at reset. The rate is the flux through threshold:"
+    },
+    {
+      "type": "math",
+      "tex": "\\nu(t) = -\\frac{\\sigma^2}{2 \\tau_m} \\left. \\frac{\\partial P}{\\partial V} \\right|_{\\theta}"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The Siegert formula"
+    },
+    {
+      "type": "prose",
+      "text": "Solving for the steady state gives"
+    },
+    {
+      "type": "math",
+      "tex": "\\nu = \\left[ \\tau_{ref} + \\tau_m \\sqrt{\\pi} \\int_{(V_r - \\mu)/\\sigma}^{(\\theta - \\mu)/\\sigma} e^{u^2} \\left(1 + \\text{erf}(u)\\right) du \\right]^{-1}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Firing rate against mean input (threshold 15 mV above rest)",
+        "params": [
+          {
+            "key": "sigma",
+            "label": "Noise σ (mV)",
+            "control": "range",
+            "min": 0.5,
+            "max": 10,
+            "step": 0.5,
+            "default": 4
+          },
+          {
+            "key": "tau",
+            "label": "Membrane time constant (ms)",
+            "control": "range",
+            "min": 2,
+            "max": 40,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "refractory",
+            "label": "Refractory period (ms)",
+            "control": "range",
+            "min": 0,
+            "max": 5,
+            "step": 0.5,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "siegert",
+          "xLabel": "mean input μ (mV)",
+          "yLabel": "rate (Hz)",
+          "yMin": 0.0,
+          "yMax": 150.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Without noise the neuron is silent below threshold and jumps up with infinite slope. Noise rounds the corner, so the neuron fires even when its mean input stays below threshold. That is the fluctuation-driven regime, where cortex mostly lives: rates are low, firing is irregular, and output is sensitive to input variance as well as mean."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two regimes"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Property",
+        "Mean-driven (μ above θ)",
+        "Fluctuation-driven (μ below θ)"
+      ],
+      "rows": [
+        [
+          "Firing",
+          "Regular, CV well below 1",
+          "Irregular, CV near 1"
+        ],
+        [
+          "Rate depends on",
+          "μ only, mostly",
+          "μ and σ"
+        ],
+        [
+          "Gain",
+          "Steady, 1/(τ_m(θ − $V_{r}$)) at high drive",
+          "Low at first, supralinear in μ"
+        ],
+        [
+          "Where in cortex",
+          "Strongly driven fast-spiking cells",
+          "Most pyramidal cells"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In the fluctuation-driven regime the transfer function is close to a power law, $\\nu \\propto [\\mu]_+^n$ with $n$ between about 2 and 5, over the measured range (Priebe & Ferster 2008). The stabilised supralinear network starts from this fact."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Self-consistency"
+    },
+    {
+      "type": "prose",
+      "text": "In a network, input rates are themselves outputs. For a homogeneous network solve"
+    },
+    {
+      "type": "math",
+      "tex": "\\nu = \\Phi\\left(\\mu(\\nu), \\sigma(\\nu)\\right)"
+    },
+    {
+      "type": "prose",
+      "text": "by relaxing $\\tau \\dot{\\nu} = -\\nu + \\Phi$. For several populations this is a set of coupled equations; for the eight of the Potjans-Diesmann column it predicts layer rates well. Slope matters too: perturb the fixed point and its linear response gives stability, oscillation frequency and correlations."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nfrom scipy.special import erfcx\nfrom scipy.integrate import quad\ndef siegert(mu, sigma, tau_m=10.0, tau_ref=2.0, theta=15.0, v_r=0.0):\n    \"\"\"Stationary LIF rate in Hz; mu, sigma, theta, v_r in mV from rest, times in ms.\"\"\"\n    lo, hi = (v_r - mu) / sigma, (theta - mu) / sigma\n    if hi > 25:\n        return 0.0\n    I, _ = quad(lambda u: erfcx(-u), lo, hi)   # exp(u^2) (1 + erf(u)), stable\n    return 1e3 / (tau_ref + tau_m * np.sqrt(np.pi) * I)"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Corrections to know about"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Synaptic filtering: with synaptic time constant $\\tau_s$, shift both limits of the integral by $\\alpha \\sqrt{\\tau_s/\\tau_m}/2$ with $\\alpha \\approx 2.07$ (Fourcaud & Brunel 2002). For the Potjans-Diesmann column ($\\tau_s/\\tau_m$ = 0.05) this matters.",
+        "Finite size: a population of $N$ neurons has rate fluctuations of order $\\sqrt{\\nu/N}$. Mesoscopic equations add them back and follow an eight-population column at a fraction of the cost (Schwalger, Deger & Gerstner 2017).",
+        "Conductance synapses change the effective time constant as well as the mean."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "A population in the noise",
+      "text": "A neuron ($\\tau_{m}$ = 10 ms, θ = 15 mV above rest) gets 1,000 excitatory inputs at 5 Hz with J = 0.2 mV and 250 inhibitory at 5 Hz with J = −0.8 mV. Find μ and σ and name the regime. What if inhibition stops?",
+      "solution": [
+        "Excitation: 0.01 × 1000 × 5 × 0.2 = 10 mV. Inhibition: 0.01 × 250 × 5 × (−0.8) = −10 mV. So μ = 0.",
+        "σ² = 0.01 × (1000 × 5 × 0.04 + 250 × 5 × 0.64) = 0.01 × (200 + 800) = 10 mV², σ = 3.2 mV. Threshold is 4.7σ away, so the cell is almost silent: it needs external drive as well.",
+        "Without inhibition μ = 10 mV and σ = √2 = 1.4 mV: still below threshold, still fluctuation-driven, now 3.5σ away."
+      ],
+      "hint": "$\\tau_{m}$ must be in seconds if rates are in Hz.",
+      "answer": "μ = 0, σ = 3.2 mV, fluctuation-driven in both cases."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Siegert, A. J. F. (1951), Phys. Rev. 81:617; Ricciardi, L. M. (1977), Diffusion Processes and Related Topics in Biology, Springer; Amit, D. J. & Brunel, N. (1997), Model of global spontaneous activity and local structured activity, Cereb. Cortex 7:237; Fourcaud, N. & Brunel, N. (2002), Dynamics of the firing probability of noisy integrate-and-fire neurons, Neural Comput. 14:2057; Priebe, N. J. & Ferster, D. (2008), Inhibition, spike threshold, and stimulus selectivity in primary visual cortex, Neuron 57:482; Schwalger, T., Deger, M. & Gerstner, W. (2017), PLoS Comput. Biol. 13:e1005507; Gerstner et al. (2014), chapter 13."
+    }
+  ]
+}

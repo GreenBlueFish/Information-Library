@@ -1,0 +1,99 @@
+{
+  "title": "Efficient and Sparse Coding",
+  "intro": "Why do V1 cells respond to oriented edges? One answer needs no reference to vision at all: edges are the features that let you describe natural images with the fewest active neurons.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Efficient coding"
+    },
+    {
+      "type": "prose",
+      "text": "Barlow (1961) proposed that sensory systems remove redundancy from their input. A first prediction is that a cell should use all its response levels equally, so its contrast response should match the cumulative distribution of contrasts it meets. Laughlin (1981) confirmed this in fly interneurons."
+    },
+    {
+      "type": "prose",
+      "text": "A second prediction concerns space. Natural images have power falling as $1/f^2$: neighbouring pixels are similar. The best linear code flattens (whitens) that spectrum where signal exceeds noise and blurs where it does not. The filter that results has a centre and an opposing surround, and it loses the surround in dim light, as retinal ganglion cells do (Atick & Redlich 1992)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sparse coding"
+    },
+    {
+      "type": "prose",
+      "text": "Whitening removes only pairwise correlations. Images also have higher-order structure: edges. Olshausen and Field (1996) modelled an image patch as a sum of basis functions with sparse coefficients and minimised"
+    },
+    {
+      "type": "math",
+      "tex": "E = \\frac{1}{2} \\left\\| \\mathbf{x} - \\Phi \\mathbf{a} \\right\\|^2 + \\lambda \\sum_i |a_i|"
+    },
+    {
+      "type": "prose",
+      "text": "Alternate two steps: find the coefficients $\\mathbf{a}$ for each image, then nudge $\\Phi$ along $(\\mathbf{x} - \\Phi\\mathbf{a})\\mathbf{a}^{\\top}$. Trained on natural images the basis functions become localised, oriented and bandpass, like simple-cell receptive fields. Independent component analysis reaches a similar answer from the goal of independence (Bell & Sejnowski 1997)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Inference as a circuit"
+    },
+    {
+      "type": "prose",
+      "text": "Finding $\\mathbf{a}$ is itself a network. The locally competitive algorithm (Rozell et al. 2008) gives each neuron a membrane potential:"
+    },
+    {
+      "type": "math",
+      "tex": "\\tau \\dot{u}_i = -u_i + \\Phi_i^{\\top} \\mathbf{x} - \\sum_{j \\ne i} (\\Phi_i^{\\top} \\Phi_j)\\, a_j, \\qquad a_i = \\max(u_i - \\lambda, 0)"
+    },
+    {
+      "type": "prose",
+      "text": "Read it as circuitry: feedforward drive, leak, threshold, and lateral inhibition proportional to how similar two cells' features are. Spiking versions exist and run on neuromorphic chips, where this is one of the few algorithms with a clear energy advantage (Davies et al. 2021)."
+    },
+    {
+      "type": "prose",
+      "text": "Inhibition here explains away: once one cell accounts for an edge, others that could have explained it are suppressed. That gives end-stopping and cross-orientation suppression without extra parts."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\ndef lca(x, Phi, lam=0.1, tau=10.0, steps=200):\n    \"\"\"Sparse code a for patch x with unit-norm dictionary Phi (pixels x units).\"\"\"\n    G = Phi.T @ Phi - np.eye(Phi.shape[1])   # lateral inhibition\n    b = Phi.T @ x                            # feedforward drive\n    u = np.zeros_like(b)\n    for _ in range(steps):\n        a = np.maximum(u - lam, 0)\n        u += (b - u - G @ a) / tau\n    return np.maximum(u - lam, 0)"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How sparse is cortex?"
+    },
+    {
+      "type": "prose",
+      "text": "Two meanings are often mixed up. Lifetime sparseness: one cell responds to few stimuli. Population sparseness: few cells respond to one stimulus. The Treves-Rolls measure $\\langle r \\rangle^2 / \\langle r^2 \\rangle$ is 1 for a dense code and near 0 for a sparse one. Recordings suggest superficial layers are especially sparse, with most L2/3 pyramidal cells firing well under 1 Hz (Barth & Poulet 2012). Electrodes miss silent cells, so the true figure is probably lower still."
+    },
+    {
+      "type": "prose",
+      "text": "Why not maximally sparse? One cell per concept has no generalisation and little capacity. With $n$ cells and $k$ active, capacity grows as the binomial coefficient, while overlaps give similarity. The best $k/n$ for storage in associative memories is a few percent, the same range that HTM picks (#/brain/computational-cortical-columns/plasticity-and-learning/sparse-distributed-representations)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Links to other pages"
+    },
+    {
+      "type": "prose",
+      "text": "Predictive coding (#/brain/computational-cortical-columns/other-column-models/predictive-coding) minimises the same reconstruction error with different circuitry: error units replace lateral inhibition. The two are mathematically close, and telling them apart in data is an open problem."
+    },
+    {
+      "type": "problem",
+      "title": "Turning the sparsity knob",
+      "text": "In the L1 problem with a single unit-norm feature φ and input x = 0.8φ, find the best coefficient for λ = 0.1 and λ = 1. What does this say about weak features?",
+      "solution": [
+        "−(0.8 − a) + λ = 0 gives a = 0.8 − λ, or 0 if that is negative.",
+        "λ = 0.1: a = 0.7. λ = 1: a = 0. The threshold removes weak evidence completely and shrinks strong evidence by λ (soft thresholding)."
+      ],
+      "hint": "Set the derivative of ½(0.8 − a)² + λ|a| to zero for a > 0.",
+      "answer": "0.7 and 0: weak features are dropped, strong ones shrunk by λ."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Barlow, H. B. (1961), Possible principles underlying the transformations of sensory messages, in Sensory Communication; Laughlin, S. (1981), Z. Naturforsch. C 36:910; Atick, J. J. & Redlich, A. N. (1992), What does the retina know about natural scenes?, Neural Comput. 4:196; Olshausen, B. A. & Field, D. J. (1996), Nature 381:607; Bell, A. J. & Sejnowski, T. J. (1997), Vision Res. 37:3327; Rozell, C. J. et al. (2008), Sparse coding via thresholding and local competition in neural circuits, Neural Comput. 20:2526; Barth, A. L. & Poulet, J. F. A. (2012), Trends Neurosci. 35:345; Davies, M. et al. (2021), Advancing neuromorphic computing with Loihi, Proc. IEEE 109:911; Rolls, E. T. & Treves, A. (1998), Neural Networks and Brain Function, Oxford University Press."
+    }
+  ]
+}

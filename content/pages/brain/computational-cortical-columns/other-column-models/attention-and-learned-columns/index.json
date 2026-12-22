@@ -1,0 +1,150 @@
+{
+  "title": "Attention and Learned Columns",
+  "intro": "Deep learning has produced its own candidates for what a repeated module might compute, and neuroscience has begun to borrow them. Some map onto cortex surprisingly well. None has yet been shown to be how cortex works.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Is a transformer block a column?"
+    },
+    {
+      "type": "prose",
+      "text": "One attention head computes"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{out}_t = \\sum_{s \\le t} f(\\mathbf{q}_t \\cdot \\mathbf{k}_s)\\, \\mathbf{v}_s"
+    },
+    {
+      "type": "prose",
+      "text": "Taken literally it stores every past token. Without the softmax it becomes recurrent, which a circuit can do:"
+    },
+    {
+      "type": "math",
+      "tex": "M_t = \\gamma M_{t-1} + \\mathbf{v}_t \\mathbf{k}_t^{\\top}, \\qquad \\text{out}_t = M_t \\mathbf{q}_t"
+    },
+    {
+      "type": "prose",
+      "text": "A fast Hebbian matrix written by key-value pairs and read by queries: linear attention is fast weights."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/computational-cortical-columns/cortico-thalamic-attention.svg",
+      "alt": "One column with layer 2/3 pyramids labelled keys and values, layer 5 pyramids labelled query and value read-out, and layer 4 and 6 cells for gain control, connected to a matrix thalamic nucleus projecting broadly to layer 1 and a core nucleus projecting focally to layer 4.",
+      "caption": "A proposed mapping of attention onto cortex and thalamus."
+    },
+    {
+      "type": "prose",
+      "text": "Granier and Senn (preprint, 2025, revised since) propose that L2/3 pyramidal cells hold a recurrent key-value memory and L5 cells read it with a query, with keys, values and queries delivered through core and matrix thalamic projections. One area corresponds to one head. It accounts for why thalamus has two projection systems and L5 has two dendritic zones. It is a constructive argument, not evidence: no experiment has tested its unique predictions so far as we know."
+    },
+    {
+      "type": "prose",
+      "text": "The multiplication needs a mechanism. Candidates: apical-basal coincidence in L5, gain modulation by shunting or disinhibition, or NMDA nonlinearity."
+    },
+    {
+      "type": "prose",
+      "text": "Other mappings place the memory in hippocampus (TEM as a transformer), in astrocytes, or use travelling waves in cortex as the store of the recent past (Muller, Churchland & Sejnowski 2024)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Predictive networks trained by gradient"
+    },
+    {
+      "type": "list",
+      "items": [
+        "PredNet (Lotter, Kreiman & Cox 2017): a stack of convolutional LSTM units, each predicting its input and passing only rectified positive and negative errors upward. Trained on video, it shows end-stopping, surround suppression and sequence-learning effects seen in cortex (Lotter, Kreiman & Cox 2020).",
+        "Active predictive coding (Rao, Gklezakos & Sathish 2024): each level has a state network and an action network, and the higher level sets the parameters of the lower one through hypernetworks. It learns part-whole hierarchies in reference frames and hierarchical plans. Rao (2024) argues that every cortical area is sensory and motor at once: L5 output is action. That is the same anatomical point the Thousand Brains theory starts from.",
+        "Joint-embedding prediction: predict the representation of the next input, not its pixels. As a goal for a column it avoids wasting effort on unpredictable detail."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Continuous thought machines"
+    },
+    {
+      "type": "prose",
+      "text": "Darlow et al. (2025) give each unit a small private network over its own recent history, let the system run for many internal steps per input, and use synchrony between pairs of units, not activity, as the representation. The model takes longer over harder inputs and shows waves of activity. Biologically it is a metaphor: trained by backpropagation, no spikes, no excitatory-inhibitory distinction. For a column builder two ideas are worth testing: neurons with learned temporal kernels, and readout from pairwise correlation."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Digital twins"
+    },
+    {
+      "type": "prose",
+      "text": "Rather than design a column, fit one. Wang et al. (2025) trained a deep network on recordings from the visual cortex of eight mice watching natural movies. With its core frozen, it predicted responses in new mice after little extra data, extended to stimuli unlike any in training, and its fitted parameters predicted cell type, dendritic features and connectivity in MICrONS."
+    },
+    {
+      "type": "prose",
+      "text": "It is an instrument: search in the twin for the stimulus that drives a neuron most, then test in the animal. It is not an explanation. A good use for you: match your column's responses to the twin's on a large stimulus set without running an experiment."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What transfers"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Idea from machine learning",
+        "Column translation",
+        "Cheap test"
+      ],
+      "rows": [
+        [
+          "Attention",
+          "Fast Hebbian L2/3 memory read by L5",
+          "In-context recall of a pair after one exposure"
+        ],
+        [
+          "Residual stream",
+          "L5 or L2/3 bypass",
+          "Ablate the skip connection"
+        ],
+        [
+          "Layer normalisation",
+          "PV inhibition",
+          "Swap fixed for divisive"
+        ],
+        [
+          "Gating (LSTM, GRU)",
+          "SST, VIP control of dendrites",
+          "Delayed copy task"
+        ],
+        [
+          "State-space models",
+          "Neurons with a spread of time constants",
+          "Long-range sequence tasks"
+        ],
+        [
+          "Mixture of experts",
+          "Columns selected by thalamus",
+          "Multi-task interference"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "# linear attention as a fast-Hebbian column (one head)\nimport numpy as np\nrng = np.random.default_rng(0); d = 64; gamma = 0.98\nnorm = lambda x: x / np.linalg.norm(x)\nkeys = [norm(rng.normal(size=d)) for _ in range(10)]\nvals = [norm(rng.normal(size=d)) for _ in range(10)]\nM = np.zeros((d, d))\nfor k, v in zip(keys, vals):\n    M = gamma * M + np.outer(v, k)          # L2/3: write\nout = M @ keys[2]                           # L5: read with a query\nprint(\"best match:\", int(np.argmax([out @ v for v in vals])), \"(expected 2)\")"
+    },
+    {
+      "type": "problem",
+      "title": "How many pairs?",
+      "text": "A fast-weight memory of dimension d = 64 holds random unit-norm key-value pairs with no decay. Estimate the signal-to-noise ratio at recall for n = 10 and n = 64 pairs when picking the right value among those stored.",
+      "solution": [
+        "Projected on the right value, the signal is 1. Projected on another stored value v′, the main term is k·k′, with s.d. 1/√d = 0.125, plus smaller cross terms with total variance about n/d².",
+        "Noise s.d. ≈ √(1/64 + 10/4096) = 0.134 for n = 10 (ratio 7.5) and √(1/64 + 64/4096) = 0.177 for n = 64 (ratio 5.7).",
+        "So identifying the item stays easy, while the recalled vector itself gets noisy: its error norm is about √(n/d), 0.4 and 1.0."
+      ],
+      "hint": "The recalled vector is v plus a sum of other values weighted by k·k′, each of variance 1/d.",
+      "answer": "About 7 and 6; identification is robust but the raw vector degrades as √(n/d)."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Vaswani, A. et al. (2017), Attention is all you need, NeurIPS; Schlag, I., Irie, K. & Schmidhuber, J. (2021), Linear transformers are secretly fast weight programmers, ICML; Granier, A. & Senn, W. (2025), Multihead self-attention in cortico-thalamic circuits, arXiv:2504.06354; Muller, L., Churchland, P. S. & Sejnowski, T. J. (2024), Transformers and cortical waves, Trends Neurosci. 47:788; Lotter, W., Kreiman, G. & Cox, D. (2017), ICLR; Lotter, W., Kreiman, G. & Cox, D. (2020), Nat. Mach. Intell. 2:210; Rao, R. P. N., Gklezakos, D. C. & Sathish, V. (2024), Active predictive coding, Neural Comput. 36:1; Rao, R. P. N. (2024), A sensory-motor theory of the neocortex, Nat. Neurosci. 27:1221; Darlow, L. et al. (2025), Continuous thought machines, NeurIPS, arXiv:2505.05522; Wang, E. Y. et al. (2025), Foundation model of neural activity predicts response to new stimulus types, Nature 640:470 (code: github.com/cajal/fnn)."
+    }
+  ]
+}

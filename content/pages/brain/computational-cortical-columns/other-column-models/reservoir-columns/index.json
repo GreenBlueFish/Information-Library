@@ -1,0 +1,184 @@
+{
+  "title": "Reservoir and Self-Organising Columns",
+  "intro": "Maybe a column does not compute one particular thing. Maybe it is a rich dynamical medium that turns recent input into a high-dimensional state from which many readouts can take what they need. This view makes few demands on wiring, and gives a baseline every cleverer column must beat.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The liquid state machine"
+    },
+    {
+      "type": "prose",
+      "text": "Maass, Natschläger and Markram (2002): feed spikes into a fixed recurrent network, and train only linear readouts on its state $\\mathbf{x}(t)$:"
+    },
+    {
+      "type": "math",
+      "tex": "\\hat{y}(t) = \\mathbf{w}^{\\top} \\mathbf{x}(t)"
+    },
+    {
+      "type": "prose",
+      "text": "Two properties suffice for universal computation with fading memory:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Separation: different input histories lead to different states.",
+        "Approximation: readouts can map states to targets."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Projection neurons in L2/3 and L5 would be the readouts, each trained for its own purpose from the same circuit. The rate-based twin is the echo state network. See also Reservoir computing in the QRC section of this library."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Memory of a small reservoir",
+        "params": [
+          {
+            "key": "radius",
+            "label": "Spectral radius",
+            "control": "range",
+            "min": 0.1,
+            "max": 1.4,
+            "step": 0.05,
+            "default": 0.9
+          },
+          {
+            "key": "N",
+            "label": "Units",
+            "control": "range",
+            "min": 10,
+            "max": 60,
+            "step": 5,
+            "default": 30
+          },
+          {
+            "key": "inScale",
+            "label": "Input strength",
+            "control": "range",
+            "min": 0.05,
+            "max": 2,
+            "step": 0.05,
+            "default": 0.5
+          }
+        ],
+        "config": {
+          "sim": "esn-memory",
+          "xLabel": "delay (steps)",
+          "yLabel": "squared correlation with past input"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Memory of past inputs fades with delay, and total linear memory cannot exceed the number of units. Near the edge of stability it is longest."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Does lamination help?"
+    },
+    {
+      "type": "prose",
+      "text": "Haeusler and Maass (2007) compared a data-based column of a few hundred Hodgkin-Huxley neurons, using connection data from Thomson et al. (2002) and short-term plasticity from Gupta et al. (2000), with control circuits having the same components and overall statistics but no laminar structure. The laminar version did better on tasks needing memory and fusion of two input streams. A 2022 replication in NEST confirmed the main finding: the data-based structure outperforms the controls (Schulte to Brinke, Duarte & Morrison 2022). It also found the advantage survives with simpler integrate-and-fire neurons."
+    },
+    {
+      "type": "prose",
+      "text": "Later analysis linked the advantage to the distribution of degrees, a small number of highly connected cells, more than to layers as such. So the right control network is as important as the model."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "SORN: a reservoir that organises itself"
+    },
+    {
+      "type": "prose",
+      "text": "Lazar, Pipa and Triesch (2009) add plasticity to a recurrent network of binary units:"
+    },
+    {
+      "type": "math",
+      "tex": "x_i(t+1) = \\Theta\\left( \\sum_j W_{ij}^{EE} x_j - \\sum_k W_{ik}^{EI} y_k + u_i - T_i^E \\right)"
+    },
+    {
+      "type": "list",
+      "items": [
+        "STDP on E to E: $\\Delta W_{ij} = \\eta (x_i(t) x_j(t-1) - x_i(t-1) x_j(t))$.",
+        "Synaptic normalisation: incoming weights to each cell sum to 1.",
+        "Intrinsic plasticity: each threshold moves to hold a target rate, $\\Delta T_i = \\eta_{IP}(x_i - H)$."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Three local rules, no teacher. After exposure to structured sequences it predicts them much better than a random reservoir with the same readout. Weights become lognormal with fluctuating strengths, like spines (Zheng, Dimitrakakis & Triesch 2013), and spontaneous activity comes to resemble evoked patterns."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "As a baseline"
+    },
+    {
+      "type": "prose",
+      "text": "Reservoirs set a standard question: does my column's structure beat a random recurrent network of the same size, sparsity and time constants, with the same readout? Many proposed columns were never tested this way."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Check",
+        "How"
+      ],
+      "rows": [
+        [
+          "Kernel quality",
+          "Rank of the state matrix for many different inputs"
+        ],
+        [
+          "Generalisation",
+          "Rank for many noisy versions of one input; should be low"
+        ],
+        [
+          "Memory capacity",
+          "Sum over delays of squared correlation with past input"
+        ],
+        [
+          "Task",
+          "Two-stream XOR with delay; a nonlinear autoregressive task"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Limits"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Learning only at readouts wastes the plasticity that recurrent synapses obviously have.",
+        "Memory is short: a few membrane or synaptic time constants. Slow adaptation or facilitation extends it.",
+        "Good performance needs many units per task dimension."
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nrng = np.random.default_rng(0)\nN, T, rho = 200, 4000, 0.9\nW = rng.normal(size=(N, N)); W *= rho / np.abs(np.linalg.eigvals(W)).max()\nwin = rng.uniform(-0.1, 0.1, N); u = rng.uniform(-1, 1, T)\nX = np.zeros((T, N)); x = np.zeros(N)\nfor t in range(T):\n    x = np.tanh(W @ x + win * u[t]); X[t] = x\nmc = 0\nfor k in range(1, 60):                      # linear memory capacity\n    A, y = X[500:], np.roll(u, k)[500:]\n    w = np.linalg.lstsq(A[:2500], y[:2500], rcond=None)[0]\n    mc += np.corrcoef(A[2500:] @ w, y[2500:])[0, 1] ** 2\nprint(\"memory capacity %.1f of at most %d\" % (mc, N))"
+    },
+    {
+      "type": "problem",
+      "title": "A fair control",
+      "text": "You claim your layered column beats a reservoir. List what must be equal between the two, and name the one thing that may differ.",
+      "solution": [
+        "Equal: number of neurons, total synapses, weight distribution, in- and out-degree distributions, neuron and synapse time constants, short-term plasticity by class, input projection, mean rate, readout and its training set.",
+        "Different: which layer connects to which. Do it by shuffling targets within class while keeping degrees."
+      ],
+      "hint": "Think of anything that alone changes memory or dimensionality.",
+      "answer": "Everything but the laminar assignment of connections."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Maass, W., Natschläger, T. & Markram, H. (2002), Real-time computing without stable states, Neural Comput. 14:2531; Jaeger, H. (2001), The echo state approach, GMD Report 148; Haeusler, S. & Maass, W. (2007), A statistical analysis of information-processing properties of lamina-specific cortical microcircuit models, Cereb. Cortex 17:149; Schulte to Brinke, T., Duarte, R. & Morrison, A. (2022), Characteristic columnar connectivity caters to cortical computation: replication, simulation, and evaluation of a microcircuit model, Front. Integr. Neurosci. 16:923468; Lazar, A., Pipa, G. & Triesch, J. (2009), SORN: a self-organizing recurrent neural network, Front. Comput. Neurosci. 3:23; Zheng, P., Dimitrakakis, C. & Triesch, J. (2013), PLoS Comput. Biol. 9:e1002848; Lukoševičius, M. & Jaeger, H. (2009), Comput. Sci. Rev. 3:127."
+    }
+  ]
+}

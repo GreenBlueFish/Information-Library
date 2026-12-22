@@ -1,0 +1,152 @@
+{
+  "title": "Numerical Integration",
+  "intro": "A spiking network is a stiff, discontinuous system: fast channels, slow adaptation, and thresholds that reset. The method and the time step decide whether you are studying the model or the solver.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Methods"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Step for dx/dt = f(x)",
+        "Order",
+        "Use for"
+      ],
+      "rows": [
+        [
+          "Forward Euler",
+          "x + h f(x)",
+          "1",
+          "Prototypes; unstable if h > 2τ"
+        ],
+        [
+          "Exact (propagator)",
+          "x∞ + (x − x∞) e^(−h/τ)",
+          "exact",
+          "LIF with any linear synapse"
+        ],
+        [
+          "Exponential Euler",
+          "As above, with x∞ and τ frozen over the step",
+          "1",
+          "Hodgkin-Huxley gates, conductance synapses"
+        ],
+        [
+          "Heun / RK2, RK4",
+          "Weighted average of slopes",
+          "2, 4",
+          "Smooth models: Izhikevich subthreshold, rate networks"
+        ],
+        [
+          "Backward Euler, Crank-Nicolson",
+          "Solve for x at the new time",
+          "1, 2",
+          "Compartmental cells; stable at large h"
+        ],
+        [
+          "Adaptive RK (e.g. RKF45)",
+          "Step chosen from an error estimate",
+          "4 to 5",
+          "AdEx near the spike"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Exact integration of a LIF neuron"
+    },
+    {
+      "type": "prose",
+      "text": "A LIF neuron with an exponential synaptic current is a linear system between spikes, so one step is a matrix product (Rotter & Diesmann 1999):"
+    },
+    {
+      "type": "math",
+      "tex": "I(t+h) = e^{-h/\\tau_s} I(t), \\qquad V(t+h) = e^{-h/\\tau_m} V(t) + \\frac{\\tau_m \\tau_s}{C(\\tau_m - \\tau_s)} \\left( e^{-h/\\tau_m} - e^{-h/\\tau_s} \\right) I(t)"
+    },
+    {
+      "type": "prose",
+      "text": "There is no integration error at all, whatever $h$. What remains is that spikes are placed on the grid. (If $\\tau_m = \\tau_s$ use the limit $h e^{-h/\\tau_m}/C$.) This is what our full-scale column run uses."
+    },
+    {
+      "type": "prose",
+      "text": "For hardware: with $h/\\tau$ a power of two, the leak $V - (V \\gg k)$ approximates the exponential using a shift and a subtraction, with an effective $\\tau = -h/\\ln(1 - 2^{-k})$. Compute that effective τ and quote it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How small a step?"
+    },
+    {
+      "type": "list",
+      "items": [
+        "LIF networks with exact updates: 0.1 ms is standard. The step must not exceed the smallest delay.",
+        "Hodgkin-Huxley: 0.01 to 0.05 ms. The sodium gate has a time constant near 0.05 ms at the peak.",
+        "Izhikevich model: the published code uses two half-steps of 0.5 ms for $v$. Results at 1 ms differ from those at 0.1 ms, so compare like with like.",
+        "Rate models: a twentieth of the smallest time constant."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Halve the step and rerun. In a chaotic network individual spikes will differ; statistics must not."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Spikes between grid points"
+    },
+    {
+      "type": "prose",
+      "text": "Rounding spike times to the grid makes neurons artificially synchronous at the scale of $h$. In some networks this creates oscillations that are not there. Remedies: interpolate the crossing linearly and correct the reset (Hansel et al. 1998), or handle spikes as events with exact times (Morrison et al. 2007)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Noise"
+    },
+    {
+      "type": "prose",
+      "text": "For $\\tau dV = (\\mu - V) dt + \\sigma\\sqrt{2\\tau}\\,dW$ use the Euler-Maruyama step with $\\sqrt{h}$, not $h$, in front of the random number:"
+    },
+    {
+      "type": "math",
+      "tex": "V \\leftarrow V + \\frac{h}{\\tau}(\\mu - V) + \\sigma \\sqrt{\\frac{2h}{\\tau}}\\, \\eta, \\qquad \\eta \\sim \\mathcal{N}(0, 1)"
+    },
+    {
+      "type": "prose",
+      "text": "Scaling noise by $h$ is the most common bug in student code: results then change when the step does. The exact update has standard deviation $\\sigma \\sqrt{1 - e^{-2h/\\tau}}$. Note that some papers define σ without the $\\sqrt{2}$, as on The Mean-Field Rate page."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Order within a step"
+    },
+    {
+      "type": "prose",
+      "text": "A safe order: integrate, add arriving spikes, test threshold, reset, send spikes with their delays. Different simulators choose differently, which shifts spikes by one step. When comparing two simulators, compare distributions."
+    },
+    {
+      "type": "code",
+      "lang": "c",
+      "source": "/* one step of a current-based LIF population, exact integration */\nfor (int i = 0; i < N; i++) {\n    if (ref[i]) ref[i]--;                       /* clamp during refractoriness */\n    else V[i] = Pmm * V[i] + Pms * I[i];\n    I[i] = Pss * I[i] + ring[slot][i];          /* spikes due this step */\n    ring[slot][i] = 0.f;\n    if (V[i] >= theta) { V[i] = 0.f; ref[i] = REF_STEPS; emit(i); }\n}"
+    },
+    {
+      "type": "problem",
+      "title": "Shift-register leak",
+      "text": "You want $\\tau_{m}$ = 20 ms with h = 1 ms using V −= V ≫ k. Which k is best and what τ do you really get?",
+      "solution": [
+        "k = 4: −1/ln(0.9375) = 15.5 ms. k = 5: −1/ln(0.96875) = 31.5 ms.",
+        "Neither is 20. k = 4 is closer; or use h = 0.625 ms with k = 5 (τ = 19.7 ms); or two shifts, V −= (V ≫ 5) + (V ≫ 6), a factor 0.953, τ = 20.8 ms."
+      ],
+      "hint": "τ = −h/ln(1 − 2^(−k)).",
+      "answer": "k = 4 gives 15.5 ms; a two-shift leak gives 20.8 ms."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Rotter, S. & Diesmann, M. (1999), Exact digital simulation of time-invariant linear systems, Biol. Cybern. 81:381; Hansel, D. et al. (1998), Neural Comput. 10:467; Morrison, A. et al. (2007), Exact subthreshold integration with continuous spike times, Neural Comput. 19:47; Brette, R. et al. (2007), Simulation of networks of spiking neurons: a review of tools and strategies, J. Comput. Neurosci. 23:349; Pauli, R. et al. (2018), Reproducing polychronization, Front. Neuroinform. 12:46; Press, W. H. et al., Numerical Recipes."
+    }
+  ]
+}

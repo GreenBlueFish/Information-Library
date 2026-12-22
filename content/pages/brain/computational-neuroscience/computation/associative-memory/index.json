@@ -1,0 +1,162 @@
+{
+  "title": "Associative Memory",
+  "intro": "Give a network part of a memory and let it complete the rest. Hopfield showed in 1982 how Hebbian synapses and recurrent dynamics do this, and the theory of its capacity remains the benchmark for memory in cortex.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The model"
+    },
+    {
+      "type": "prose",
+      "text": "$N$ units $s_i = \\pm 1$ store $P$ random patterns $\\xi^\\mu$ by a Hebbian sum:"
+    },
+    {
+      "type": "math",
+      "tex": "w_{ij} = \\frac{1}{N} \\sum_{\\mu=1}^{P} \\xi_i^{\\mu} \\xi_j^{\\mu}, \\qquad w_{ii} = 0"
+    },
+    {
+      "type": "prose",
+      "text": "Update units one at a time, $s_i \\leftarrow \\text{sgn}(\\sum_j w_{ij} s_j)$. With symmetric weights an energy never increases,"
+    },
+    {
+      "type": "math",
+      "tex": "E = -\\frac{1}{2} \\sum_{i,j} w_{ij} s_i s_j"
+    },
+    {
+      "type": "prose",
+      "text": "so the state rolls down to a local minimum. Stored patterns are minima; recall is descent."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Capacity"
+    },
+    {
+      "type": "prose",
+      "text": "Start at pattern 1. The input to unit $i$ is the signal $\\xi_i^1$ plus crosstalk from other patterns, Gaussian with variance about $P/N$. The chance of an unstable unit is"
+    },
+    {
+      "type": "math",
+      "tex": "P_{error} = \\frac{1}{2} \\left[ 1 - \\text{erf}\\left(\\sqrt{N/2P}\\right) \\right]"
+    },
+    {
+      "type": "prose",
+      "text": "Crosstalk is small for small load $\\alpha = P/N$, but errors cause more errors. The full theory finds a sudden collapse at $\\alpha_c \\approx 0.138$ (Amit, Gutfreund & Sompolinsky 1985)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Recall quality against load",
+        "params": [
+          {
+            "key": "N",
+            "label": "Units N",
+            "control": "range",
+            "min": 50,
+            "max": 400,
+            "step": 50,
+            "default": 200
+          },
+          {
+            "key": "noise",
+            "label": "Cue corruption (% flipped)",
+            "control": "range",
+            "min": 0,
+            "max": 40,
+            "step": 2,
+            "default": 10
+          },
+          {
+            "key": "seed",
+            "label": "Sample",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "hopfield",
+          "xLabel": "patterns stored / N",
+          "yLabel": "overlap with stored pattern",
+          "yMin": 0.0,
+          "yMax": 1.05
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With only 200 units the collapse is smeared; raise N to 400 and it sharpens. Corrupt the cue and small loads still recover it: that is pattern completion."
+    },
+    {
+      "type": "prose",
+      "text": "Overloading a Hopfield network destroys all memories at once, old and new. Bounded synapses avoid that and forget the oldest first, at a price in capacity (#/brain/computational-cortical-columns/plasticity-and-learning/consolidation)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sparse patterns store more"
+    },
+    {
+      "type": "prose",
+      "text": "If only a fraction $f$ of units is active in each pattern and the learning rule subtracts the mean, capacity rises as"
+    },
+    {
+      "type": "math",
+      "tex": "P_{max} \\approx \\frac{k\\,C}{f \\ln(1/f)}"
+    },
+    {
+      "type": "prose",
+      "text": "with $C$ connections per cell and $k$ of about 0.2 to 0.3 (Treves & Rolls 1991). For $C$ = 10,000 and $f$ = 0.02 that is roughly 30,000 patterns, each holding less information. This is a quantitative reason for the sparse codes of hippocampus and L2/3."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Is a cortical column an attractor memory?"
+    },
+    {
+      "type": "prose",
+      "text": "For: L2/3 has dense recurrent excitation, evoked activity resembles spontaneous patterns, and assemblies can be imprinted by stimulation and later completed from a few cells (Carrillo-Reid et al. 2016; Marshel et al. 2019). Against: connections in real cortex are not symmetric, and human L2/3 wiring is mostly feedforward (Peng et al. 2024). Attractors do not need symmetry, but the simple energy picture does."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Modern Hopfield networks"
+    },
+    {
+      "type": "prose",
+      "text": "Replace the quadratic energy by a sharper function and capacity becomes polynomial or exponential in $N$ (Krotov & Hopfield 2016; Demircigil et al. 2017). For continuous states and stored patterns as rows of $X$,"
+    },
+    {
+      "type": "math",
+      "tex": "\\boldsymbol{\\xi}^{new} = X^{\\top} \\text{softmax}(\\beta X \\boldsymbol{\\xi})"
+    },
+    {
+      "type": "prose",
+      "text": "is one step of recall. It is also one head of transformer attention, with queries as cues, and keys and values from the stored patterns (Ramsauer et al. 2021). The catch for biology is an extra layer of memory units, one per pattern, which Krotov and Hopfield (2021) treat as hidden neurons. Neuron-astrocyte circuits have been proposed as another substrate (Kozachkov, Kastanenka & Krotov 2023)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nrng = np.random.default_rng(0)\nN, P = 200, 15\nxi = rng.choice([-1, 1], (P, N))\nW = xi.T @ xi / N\nnp.fill_diagonal(W, 0)\ns = xi[0] * np.where(rng.random(N) < 0.2, -1, 1)   # flip 20%\nfor _ in range(10):\n    for i in rng.permutation(N):\n        s[i] = 1 if W[i] @ s >= 0 else -1\nprint(\"overlap\", (s @ xi[0]) / N)"
+    },
+    {
+      "type": "problem",
+      "title": "How many errors?",
+      "text": "N = 1,000 and P = 100. Estimate the fraction of units that would flip if the network starts exactly on a stored pattern. Is this load safe?",
+      "solution": [
+        "σ = √0.1 = 0.316, so a flip needs a 3.16σ event: probability about 0.0008. That is roughly one unit in 1,000.",
+        "α = 0.1 is below 0.138, so the errors do not avalanche and recall is good, with overlap a little below 1."
+      ],
+      "hint": "The crosstalk has standard deviation √(P/N); the signal is 1.",
+      "answer": "About 0.08%, a safe load."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Hopfield, J. J. (1982), PNAS 79:2554; Amit, D. J., Gutfreund, H. & Sompolinsky, H. (1985), Phys. Rev. Lett. 55:1530; Hertz, J., Krogh, A. & Palmer, R. G. (1991), Introduction to the Theory of Neural Computation; Treves, A. & Rolls, E. T. (1991), What determines the capacity of autoassociative memories in the brain?, Network 2:371; Krotov, D. & Hopfield, J. J. (2016), NeurIPS; Demircigil, M. et al. (2017), J. Stat. Phys. 168:288; Ramsauer, H. et al. (2021), Hopfield networks is all you need, ICLR; Krotov & Hopfield (2021), ICLR; Carrillo-Reid, L. et al. (2016), Imprinting and recalling cortical ensembles, Science 353:691; Marshel, J. H. et al. (2019), Science 365:eaaw5202; Peng, Y. et al. (2024), Science 384:338; Kozachkov, L., Kastanenka, K. V. & Krotov, D. (2023), PNAS 120:e2219150120."
+    }
+  ]
+}

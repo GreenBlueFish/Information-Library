@@ -1,0 +1,185 @@
+{
+  "title": "Local Alternatives to Backpropagation",
+  "intro": "You can train a network without sending error derivatives backward. Several methods do it with local information only. They differ in what they ask of the hardware, so the choice shapes the column you can build.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Equilibrium propagation"
+    },
+    {
+      "type": "prose",
+      "text": "For a network with an energy $E$ and symmetric coupling (Scellier & Bengio 2017):"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Free phase: clamp the input, let the state settle to $s^0$.",
+        "Nudged phase: pull the output slightly toward the target with strength β, let it settle to $s^\\beta$.",
+        "Update each weight by the difference in local correlation:"
+      ]
+    },
+    {
+      "type": "math",
+      "tex": "\\Delta W_{ij} \\propto \\frac{1}{\\beta} \\left( s_i^{\\beta} s_j^{\\beta} - s_i^0 s_j^0 \\right)"
+    },
+    {
+      "type": "prose",
+      "text": "As β goes to 0 this equals the gradient of the loss. Using $+\\beta$ and $-\\beta$ removes the first-order bias and scales to larger images. It is attractive for analogue hardware: physics does the settling, and mismatch is learned around. Its costs are two phases, symmetric weights, and the need to remember the first phase."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Predictive coding networks"
+    },
+    {
+      "type": "prose",
+      "text": "Value units $x^l$ and error units $\\varepsilon^l = x^l - f(W^{l-1} x^{l-1})$ minimise $F = \\frac{1}{2}\\sum_l |\\varepsilon^l|^2$. Clamp both input and target, relax activity, then"
+    },
+    {
+      "type": "math",
+      "tex": "\\dot{x}^l = -\\varepsilon^l + f'(\\cdot) \\circ (W^l)^{\\top} \\varepsilon^{l+1}, \\qquad \\Delta W^l \\propto \\varepsilon^{l+1} (x^l)^{\\top}"
+    },
+    {
+      "type": "prose",
+      "text": "Under certain conditions the result matches backpropagation (Whittington & Bogacz 2017; Millidge, Tschantz & Buckley 2022). Two warnings. Exact equality requires a fixed-prediction assumption that removes the biological appeal. And relaxing takes tens of iterations per sample. Where it departs from backpropagation it may be better at online and continual learning, the prospective configuration argument."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Forward-Forward"
+    },
+    {
+      "type": "prose",
+      "text": "Hinton (2022): two forward passes, no backward one. Each layer raises its \"goodness\" $g = \\sum_j h_j^2$ for real data and lowers it for negative data:"
+    },
+    {
+      "type": "math",
+      "tex": "P(\\text{positive}) = \\sigma(g - \\theta)"
+    },
+    {
+      "type": "prose",
+      "text": "Activity is normalised between layers so that later ones cannot just read off goodness. Results on small image sets are near backpropagation, below it at scale. Where good negative data come from is the open question; sleep was one suggestion."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Target propagation"
+    },
+    {
+      "type": "prose",
+      "text": "Instead of gradients, send targets: what would the layer below have to do for me to be right? Learn approximate inverses with autoencoders between layers. Difference target propagation corrects for imperfect inverses. In feedforward form it approximates Gauss-Newton optimisation. It has been hard to scale."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Local self-supervised learning"
+    },
+    {
+      "type": "prose",
+      "text": "Give each layer or column its own goal and no global error. Predicting the near future of its own input from its present state needs no labels."
+    },
+    {
+      "type": "list",
+      "items": [
+        "Greedy InfoNCE (Löwe, O'Connor & Veeling 2019): each block contrasts true future with false, gradients stopped between blocks.",
+        "CLAPP (Illing et al. 2021): a version with Hebbian updates gated by a broadcast signal.",
+        "LPL (Halvagal & Zenke 2023): predictive term plus variance and decorrelation terms, extending BCM; object-like features emerge in deep networks, and a spiking version works."
+      ]
+    },
+    {
+      "type": "callout",
+      "text": "For a cortical column this family is the natural default: each column predicts its own next input, learns all the time, and needs nothing from far away. HTM temporal memory is a member with binary cells."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Comparison"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Phases",
+        "Symmetric weights",
+        "Error signal",
+        "Best scale reported",
+        "Hardware fit"
+      ],
+      "rows": [
+        [
+          "Equilibrium propagation",
+          "2 or 3",
+          "Yes",
+          "Output nudge",
+          "Small ImageNet variants",
+          "Analogue"
+        ],
+        [
+          "Predictive coding",
+          "Relaxation",
+          "Yes (or learned)",
+          "Local error units",
+          "CIFAR-class",
+          "Digital, analogue"
+        ],
+        [
+          "Forward-Forward",
+          "2 passes",
+          "No",
+          "None (goodness)",
+          "CIFAR-class",
+          "Any, including black-box layers"
+        ],
+        [
+          "Target propagation",
+          "Forward, targets",
+          "No",
+          "Targets",
+          "CIFAR to small ImageNet",
+          "Digital"
+        ],
+        [
+          "Local self-supervised",
+          "1",
+          "No",
+          "Local prediction",
+          "STL-10, ImageNet with blocks",
+          "Streaming, neuromorphic"
+        ],
+        [
+          "e-prop",
+          "1, online",
+          "No (random B)",
+          "Broadcast error",
+          "Speech, Atari",
+          "Neuromorphic"
+        ],
+        [
+          "Dendritic, burst",
+          "1",
+          "No (learned)",
+          "Apical signal",
+          "CIFAR, ImageNet in rate form",
+          "Neuromorphic with compartments"
+        ]
+      ],
+      "caption": "\"Best scale\" is a rough guide from published work up to 2025 and will date."
+    },
+    {
+      "type": "problem",
+      "title": "One contrastive update",
+      "text": "Two units settle to (0.6, 0.5) in the free phase and (0.7, 0.55) with β = 0.1. Find the weight update direction and size for η = 0.05. What would β = 1 risk?",
+      "solution": [
+        "0.7 × 0.55 − 0.6 × 0.5 = 0.385 − 0.300 = 0.085; divided by 0.1 is 0.85; times 0.05 gives +0.0425.",
+        "With β = 1 the nudged state may jump to a different attractor and the finite difference no longer approximates the gradient. Too small a β drowns in noise or low precision."
+      ],
+      "hint": "Difference of products divided by β.",
+      "answer": "+0.0425; large β biases the gradient."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Scellier, B. & Bengio, Y. (2017), Equilibrium propagation, Front. Comput. Neurosci. 11:24; Laborieux, A. et al. (2021), Scaling equilibrium propagation to deep ConvNets, Front. Neurosci. 15:633674; Whittington, J. C. R. & Bogacz, R. (2017), Neural Comput. 29:1229; Millidge, B., Tschantz, A. & Buckley, C. L. (2022), Neural Comput. 34:1329; Hinton, G. (2022), The forward-forward algorithm, arXiv:2212.13345; Lee, D.-H. et al. (2015), Difference target propagation, ECML; Meulemans, A. et al. (2020), A theoretical framework for target propagation, NeurIPS; Löwe, S., O'Connor, P. & Veeling, B. S. (2019), Putting an end to end-to-end, NeurIPS; Illing, B. et al. (2021), Local plasticity rules can learn deep representations using self-supervised contrastive predictions, NeurIPS; Halvagal, M. S. & Zenke, F. (2023), The combination of Hebbian and predictive plasticity learns invariant object representations in deep sensory networks, Nat. Neurosci. 26:1906."
+    }
+  ]
+}

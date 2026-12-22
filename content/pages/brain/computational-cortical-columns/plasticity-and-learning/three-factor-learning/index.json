@@ -1,0 +1,160 @@
+{
+  "title": "Three-Factor Rules and e-prop",
+  "intro": "Two factors, pre and post, mark a synapse as a candidate for change. A third, arriving later, says whether to go through with it. This simple scheme spans reward learning in the striatum and a workable substitute for backpropagation through time.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The general form"
+    },
+    {
+      "type": "math",
+      "tex": "\\dot{e}_{ij} = -\\frac{e_{ij}}{\\tau_e} + H(\\text{pre}_j, \\text{post}_i), \\qquad \\dot{w}_{ij} = \\eta\\, M_i(t)\\, e_{ij}(t)"
+    },
+    {
+      "type": "prose",
+      "text": "$H$ is any Hebbian coincidence, $e$ the eligibility trace, $M$ the third factor."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Choice of M",
+        "Rule"
+      ],
+      "rows": [
+        [
+          "Constant",
+          "Ordinary Hebbian or STDP"
+        ],
+        [
+          "Reward minus expected reward",
+          "Reward-modulated STDP, policy gradient"
+        ],
+        [
+          "TD error",
+          "Actor-critic"
+        ],
+        [
+          "Novelty or surprise",
+          "Faster learning after change"
+        ],
+        [
+          "A neuron-specific error",
+          "e-prop, burst and dendritic rules"
+        ],
+        [
+          "Binary gate",
+          "Attention or context gating"
+        ]
+      ],
+      "caption": "M can be one number for all cells, or different for each neuron. That is the most important design choice."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Evidence for traces"
+    },
+    {
+      "type": "prose",
+      "text": "Traces lasting about 1 to 10 s have been seen in cortex and hippocampus: noradrenaline or serotonin given after a pre-post pairing converts the silent tag into potentiation or depression (He et al. 2015); dopamine within about a second enlarges spines in striatum (Yagishita et al. 2014). Reviewed in Gerstner et al. (2018)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why subtract the mean"
+    },
+    {
+      "type": "prose",
+      "text": "With $M = R - \\bar{R}$ the average update is the covariance of reward and eligibility, $\\text{Cov}(R, e_{ij})$. Without the subtraction there is an extra term $\\langle R \\rangle \\langle e_{ij} \\rangle$, unsupervised drift that swamps the learning signal unless the Hebbian part averages to zero (Frémaux, Sprekeler & Gerstner 2010). With several tasks, the expected reward must be tracked for each."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "e-prop"
+    },
+    {
+      "type": "prose",
+      "text": "Bellec et al. (2020) showed that the gradient for a recurrent spiking network factorises exactly:"
+    },
+    {
+      "type": "math",
+      "tex": "\\frac{dE}{dW_{ji}} = \\sum_t L_j^t\\, e_{ji}^t, \\qquad L_j^t = \\frac{dE}{dz_j^t}"
+    },
+    {
+      "type": "prose",
+      "text": "$e$ depends only on what happened at the synapse, computed forward in time. $L$ is the total influence of neuron $j$'s spike on future loss. Approximate it by the part visible now, the error at the outputs sent back through weights $B_{jk}$:"
+    },
+    {
+      "type": "math",
+      "tex": "L_j^t \\approx \\sum_k B_{jk} (y_k^t - y_k^{*,t})"
+    },
+    {
+      "type": "prose",
+      "text": "For a LIF neuron, with filtered presynaptic spikes $\\bar{z}_i$ and surrogate derivative $\\psi_j$,"
+    },
+    {
+      "type": "math",
+      "tex": "e_{ji}^{t+1} = \\psi_j^{t+1}\\, \\bar{z}_i^t"
+    },
+    {
+      "type": "prose",
+      "text": "and adaptive-threshold neurons add a second, slow trace, which bridges seconds:"
+    },
+    {
+      "type": "math",
+      "tex": "\\epsilon_{ji}^{a,t+1} = \\psi_j^t \\bar{z}_i^{t-1} + (\\rho - \\psi_j^t \\beta)\\, \\epsilon_{ji}^{a,t}, \\qquad e_{ji}^t = \\psi_j^t \\left( \\bar{z}_i^{t-1} - \\beta\\, \\epsilon_{ji}^{a,t} \\right)"
+    },
+    {
+      "type": "prose",
+      "text": "What is dropped is influence that travels through other neurons before reaching the output. Performance comes close to backpropagation through time on speech and simple games, with a gap on harder credit assignment. Adding local broadcast by neuropeptides closes some of it (Liu et al. 2021)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cost on hardware"
+    },
+    {
+      "type": "prose",
+      "text": "One trace per synapse for LIF, two for adaptive neurons, plus one learning signal per neuron. For LIF the trace factorises into per-neuron parts, so storage falls from $N^2$ to $N$: keep $\\bar{z}_i$ and $\\psi_j$ and multiply when the learning signal arrives. This is why e-prop fits an accelerator with local memory. SpiNNaker 2, Loihi 2 and FPGA versions exist."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Pseudocode"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "# LIF e-prop, one time step; shapes: z_in (n_in,), v (n,), y_err (n_out,)\nzbar = alpha * zbar + z_in                     # presynaptic trace, one per input\nv    = alpha * v + W @ z_in - z * v_th\nz    = (v > v_th).astype(float)\npsi  = gamma * np.maximum(0, 1 - np.abs((v - v_th) / v_th)) / v_th\nL    = B @ y_err                               # learning signal, one per neuron\nebar = kappa * ebar + np.outer(psi, zbar)      # low-pass filter matched to the readout\ndW  -= eta * L[:, None] * ebar"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Delayed, scalar reward and few parameters: reward-modulated STDP.",
+        "A target signal at the output: e-prop.",
+        "Deep stack of areas: combine traces with dendritic errors."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Bridge the delay",
+      "text": "A cue at t = 0 tags a synapse with e = 1 and $\\tau_{e}$ = 2 s. Reward comes at 3 s and dopamine lasts 0.5 s with M = 1. (a) Find the weight change for η = 0.1 per second. (b) A distractor synapse tagged at 2.8 s gets how much more? What does this imply?",
+      "solution": [
+        "(a) ∫ e^(−t/2) dt from 3 to 3.5 = 2(e^(−1.5) − e^(−1.75)) = 2(0.2231 − 0.1738) = 0.0987; Δw = 0.0099.",
+        "(b) From 0.2 to 0.7 s after its tag: 2(0.9048 − 0.7047) = 0.400; Δw = 0.040, four times as much.",
+        "Traces credit recent events. Over many trials the distractor averages out only if it does not predict reward."
+      ],
+      "hint": "Integrate e over the half second.",
+      "answer": "0.010 against 0.040: recency bias; correct credit needs repeated trials."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Frémaux, N. & Gerstner, W. (2016), Neuromodulated spike-timing-dependent plasticity, and theory of three-factor learning rules, Front. Neural Circuits 9:85; Frémaux, N., Sprekeler, H. & Gerstner, W. (2010), J. Neurosci. 30:13326; Izhikevich, E. M. (2007), Solving the distal reward problem through linkage of STDP and dopamine signaling, Cereb. Cortex 17:2443; Gerstner, W. et al. (2018), Eligibility traces and plasticity on behavioral time scales, Front. Neural Circuits 12:53; He, K. et al. (2015), Neuron 88:528; Yagishita, S. et al. (2014), Science 345:1616; Bellec, G. et al. (2020), A solution to the learning dilemma for recurrent networks of spiking neurons, Nat. Commun. 11:3625; Liu, Y. H. et al. (2021), PNAS 118:e2111821118; Murray, J. M. (2019), Local online learning in recurrent networks with random feedback, eLife 8:e43299."
+    }
+  ]
+}
