@@ -1,0 +1,134 @@
+{
+  "title": "Attractor Columns",
+  "intro": "Suppose each minicolumn stands for one feature value, each hypercolumn holds alternatives of which only one may win, and long-range synapses link values that occur together. The cortex then becomes an associative memory in which each item is a set of active minicolumns.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The architecture"
+    },
+    {
+      "type": "prose",
+      "text": "Developed by Lansner and colleagues over two decades:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "A minicolumn of about 30 L2/3 pyramidal cells (plus L4, L5 in some versions) acts as one unit. Local recurrence makes it switch as a whole.",
+        "A hypercolumn of up to 100 minicolumns shares a pool of basket cells: soft winner-take-all, a normalised probability over alternatives.",
+        "Long-range patchy axons in L2/3 connect minicolumns with correlated activity in distant hypercolumns. Where two minicolumns are anticorrelated, the excitation goes through double bouquet cells, which inhibit the target."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A memory is one active minicolumn in each hypercolumn. A partial cue revives the rest."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The learning rule"
+    },
+    {
+      "type": "prose",
+      "text": "The Bayesian Confidence Propagation Neural Network derives weights from co-activity statistics. If unit $j$ in one hypercolumn is evidence for unit $i$ in another,"
+    },
+    {
+      "type": "math",
+      "tex": "w_{ij} = \\ln \\frac{P(i, j)}{P(i)\\, P(j)}, \\qquad b_i = \\ln P(i)"
+    },
+    {
+      "type": "prose",
+      "text": "and activity within a hypercolumn is a softmax of the summed support:"
+    },
+    {
+      "type": "math",
+      "tex": "h_i = b_i + \\sum_j w_{ij} \\pi_j, \\qquad \\pi_i = \\frac{e^{h_i}}{\\sum_{k \\in H} e^{h_k}}"
+    },
+    {
+      "type": "prose",
+      "text": "That is naive Bayes. In spiking form the probabilities are estimated by three stages of exponential traces: fast ones for spikes, slower ones as eligibility traces, and the slowest for memory, with neuromodulation setting the learning rate. The rule is Hebbian, local and online. Weights can be positive or negative, realised by two pathways."
+    },
+    {
+      "type": "prose",
+      "text": "The trace time constants define memory type. With seconds it gives working memory; with hours, long-term memory. The same network then does both."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Results"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Fast Hebbian working memory: a spiking L2/3 model holds and refreshes several newly learned items in brief reactivation bursts, matching human word-list data (Fiebig & Lansner 2017).",
+        "Oscillations: in the ground state, alpha-beta; during recall, bursts of gamma locked to theta (Lundqvist, Herman & Lansner 2011).",
+        "Sequences: asymmetric time constants of pre and post traces link one attractor to the next.",
+        "Scale: rat-sized cortex models have been run on supercomputers, and a dedicated chip design exists because the rule is regular."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Strengths and doubts"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "For",
+        "Against"
+      ],
+      "rows": [
+        [
+          "Clear probabilistic meaning",
+          "Weights need both signs between two excitatory units"
+        ],
+        [
+          "Capacity grows with size, robust to damage",
+          "Exact winner-take-all among minicolumns is not directly observed"
+        ],
+        [
+          "Uses minicolumns, hypercolumns and patchy axons as found in primates",
+          "Rodents have no hypercolumns or patchy axons"
+        ],
+        [
+          "Spiking and hardware versions exist",
+          "Little to say about L4, L5, L6 or thalamus"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Compared with HTM"
+    },
+    {
+      "type": "prose",
+      "text": "Both use minicolumns. In HTM the cells in a minicolumn differ (each is a context) and the group winning is a sparse set over the layer. In BCPNN cells in a minicolumn are equal, and competition is within each hypercolumn. HTM stores transitions; BCPNN stores co-occurrences. Combining them, with contextual cells inside attractor minicolumns, has been little explored."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A small version"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nrng = np.random.default_rng(0)\nH, M, P = 16, 10, 40                      # hypercolumns, minicolumns each, patterns\npat = rng.integers(0, M, (P, H))\nX = np.zeros((P, H * M)); X[np.arange(P)[:, None], np.arange(H) * M + pat] = 1\nPi = (X.sum(0) + 0.1) / (P + 0.1 * M)     # smoothed probabilities\nPij = (X.T @ X + 0.1 / M) / (P + 0.1 * M)\nW = np.log(Pij / np.outer(Pi, Pi))\nfor h in range(H): W[h*M:(h+1)*M, h*M:(h+1)*M] = 0\ndef recall(x, steps=15):\n    for _ in range(steps):\n        s = (np.log(Pi) + W @ x).reshape(H, M)\n        e = np.exp(s - s.max(1, keepdims=True)); x = (e / e.sum(1, keepdims=True)).ravel()\n    return x.reshape(H, M).argmax(1)\nok = 0\nfor p in range(P):\n    x = X[p].copy().reshape(H, M); x[rng.permutation(H)[:H // 2]] = 1 / M   # erase half\n    ok += (recall(x.ravel()) == pat[p]).all()\nprint(ok, \"of\", P, \"patterns completed from half a cue\")"
+    },
+    {
+      "type": "problem",
+      "title": "What does the weight mean?",
+      "text": "Feature i occurs in 20% of scenes, j in 10%, both in 5%. Find the BCPNN weight. What if both occur in 2%, and in 1%?",
+      "solution": [
+        "Product 0.02. ln(0.05/0.02) = 0.92: j is evidence for i.",
+        "ln(0.02/0.02) = 0: independent, no connection. ln(0.01/0.02) = −0.69: evidence against, routed through inhibition."
+      ],
+      "hint": "Compare the joint with the product.",
+      "answer": "+0.92, 0 and −0.69."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Lansner, A. (2009), Associative memory models: from the cell-assembly theory to biophysically detailed cortex simulations, Trends Neurosci. 32:178; Tully, P. J., Hennig, M. H. & Lansner, A. (2014), Synaptic and nonsynaptic plasticity approximating probabilistic inference, Front. Synaptic Neurosci. 6:8; Lundqvist, M., Herman, P. & Lansner, A. (2011), J. Cogn. Neurosci. 23:3008; Fiebig, F. & Lansner, A. (2017), A spiking working memory model based on Hebbian short-term potentiation, J. Neurosci. 37:83; Chrysanthidis, N., Fiebig, F. & Lansner, A. (2019), Introducing double bouquet cells into a modular cortical associative memory model, J. Comput. Neurosci. 47:223; Stathis, D. et al. (2020), eBrainII, J. Signal Process. Syst. 92:1323."
+    }
+  ]
+}

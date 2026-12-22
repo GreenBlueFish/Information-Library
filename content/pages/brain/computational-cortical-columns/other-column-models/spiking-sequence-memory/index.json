@@ -1,0 +1,163 @@
+{
+  "title": "Spiking Sequence Memory",
+  "intro": "HTM's temporal memory is a discrete algorithm: binary cells, clean time steps, an exact winner rule. Can real spiking neurons do it? Bouhadjar and colleagues showed that they can, and the work of translation says a lot about which parts are biology and which are bookkeeping.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The model"
+    },
+    {
+      "type": "prose",
+      "text": "Bouhadjar et al. (2022), implemented in NEST:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "14 groups of 150 excitatory cells, one group per sequence element, standing for minicolumns with the same receptive field. Each group has one inhibitory cell that gives winner-take-all, and about 20 cells stay active per group after learning.",
+        "External spikes to a group drive all its cells.",
+        "Sparse, plastic excitatory synapses between groups end on dendrites. When enough arrive together the dendrite makes a plateau of about 60 ms, a dendritic action potential (dAP), which depolarises the soma without firing it.",
+        "A cell already in a plateau fires earlier to external input. Its spikes trigger inhibition that silences the rest of the group."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Predicted input: a few cells fire. Unpredicted input: no cell has a head start, the group fires as a whole, a mismatch signal. This is HTM's bursting minicolumn from spike timing alone."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Learning"
+    },
+    {
+      "type": "prose",
+      "text": "Connections change by a structural, Hebbian rule with homeostasis:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "A permanence for each potential synapse grows when a presynaptic spike precedes a postsynaptic one by about one element interval and falls with every presynaptic spike.",
+        "When it exceeds a threshold the synapse is mature and has a fixed weight.",
+        "Homeostasis on the rate of dAPs: a cell with too many predictions stops growing synapses. That spreads contexts across cells."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "It is unsupervised, local and continuous."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What time brings"
+    },
+    {
+      "type": "prose",
+      "text": "Element spacing now matters. The authors tested intervals from 2 to 90 ms between elements and found prediction works over a middle range: too fast and dendritic plateaus have not risen, too slow and they have ended. After learning, a cue plus raised excitability lets the sequence replay on its own, at a speed that depends on the circuit as well as on the training interval."
+    },
+    {
+      "type": "prose",
+      "text": "Follow-up work adds a background of shared oscillation, giving probabilistic replay: which continuation is chosen when several are possible (Bouhadjar et al. 2023). Mapping to memristive hardware has been studied by the same group. For a slower world, neurons with delays or longer plateaus are needed."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Translation table"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "HTM",
+        "Spiking version",
+        "Biology"
+      ],
+      "rows": [
+        [
+          "Minicolumn activated by spatial pooler",
+          "Group driven by a strong external spike",
+          "Shared thalamic input"
+        ],
+        [
+          "Predictive state",
+          "Dendritic plateau of about 60 ms",
+          "NMDA or Ca²⁺ plateau"
+        ],
+        [
+          "Winner cell",
+          "First spike plus fast inhibition",
+          "PV or L1-type inhibition"
+        ],
+        [
+          "Burst of minicolumn",
+          "Many cells fire once",
+          "Large mismatch response"
+        ],
+        [
+          "Permanence",
+          "Slow synaptic variable",
+          "Spine growth"
+        ],
+        [
+          "Segment threshold θ",
+          "dAP threshold current",
+          "8 to 20 clustered synapses"
+        ],
+        [
+          "Synchronous time step",
+          "Element interval",
+          "Theta to beta rhythm?"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Build your own"
+    },
+    {
+      "type": "prose",
+      "text": "Smallest version: 6 groups of 40 LIF cells, 5 active cells per element, sequences ABCD and XBCY. Checks in order:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "One untrained element makes all 40 cells fire once.",
+        "A cell with an artificial plateau fires at least 1 ms before the rest, and inhibition silences the others. Tune this first. If inhibition arrives late, sparsity fails.",
+        "After about 100 repeats, each element activates a fixed subset, and C activates different subsets after A B and X B.",
+        "D is predicted only in the first context."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The interval between first spike and inhibition sets how precise prediction must be: it must exceed the spread of spike times of predicted cells and be less than the head start."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Other spiking sequence models"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Synfire chains (Abeles 1991): groups of about 100 cells passing a synchronous volley. Timing precise to a millisecond; one chain per sequence, so no shared context.",
+        "Clustered networks with asymmetric links between clusters: slow sequences that slide.",
+        "Spiking transformers and state-space models: sequence learning by gradient, not local."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Set the timing",
+      "text": "Predicted cells fire 3 ms before unpredicted ones, with a jitter of 0.5 ms (s.d.). Inhibition takes 1 ms synaptic delay plus 0.8 ms for the inhibitory cell to fire. Does the winner-take-all work? What if jitter is 1.5 ms?",
+      "solution": [
+        "Inhibition arrives about 1.8 ms after the first predicted spikes. Unpredicted cells would fire at 3 ms: silenced in time, with 1.2 ms to spare.",
+        "With 0.5 ms jitter, predicted spikes lie within about ±1 ms of their mean, so nearly all precede inhibition: works.",
+        "With 1.5 ms, the earliest predicted cells trigger inhibition that cuts off the later ones, and early unpredicted cells escape: sparsity becomes erratic."
+      ],
+      "hint": "Inhibition is triggered by the first few predicted spikes. Compare its arrival with both groups.",
+      "answer": "Yes with 0.5 ms; unreliable with 1.5 ms."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bouhadjar, Y., Wouters, D. J., Diesmann, M. & Tetzlaff, T. (2022), Sequence learning, prediction, and replay in networks of spiking neurons, PLoS Comput. Biol. 18:e1010233 (code: Zenodo 6929658); Bouhadjar, Y. et al. (2023), Coherent noise enables probabilistic sequence replay in spiking neuronal networks, PLoS Comput. Biol. 19:e1010989; Hawkins, J. & Ahmad, S. (2016), Front. Neural Circuits 10:23; Abeles, M. (1991), Corticonics, Cambridge University Press; Diesmann, M., Gewaltig, M.-O. & Aertsen, A. (1999), Stable propagation of synchronous spiking in cortical neural networks, Nature 402:529."
+    }
+  ]
+}

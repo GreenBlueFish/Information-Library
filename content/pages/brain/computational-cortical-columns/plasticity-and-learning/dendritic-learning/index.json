@@ -1,0 +1,202 @@
+{
+  "title": "Dendritic and Burst-Based Learning",
+  "intro": "A pyramidal cell has two places to receive input, far enough apart to disagree. One idea has grown from that fact: feedforward input at the base says what is there, feedback at the top says what should be, and the difference drives learning.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One neuron predicting itself"
+    },
+    {
+      "type": "prose",
+      "text": "Urbanczik and Senn (2014) take a two-compartment cell. The dendrite receives plastic synapses and tries to predict the soma, which also gets a teaching input. If $V_w$ is the dendritic voltage as seen, attenuated, at the soma,"
+    },
+    {
+      "type": "math",
+      "tex": "\\Delta w_i \\propto \\left[ S(t) - \\phi(V_w^*(t)) \\right] h(V_w^*)\\, PSP_i(t)"
+    },
+    {
+      "type": "prose",
+      "text": "Actual spiking minus spiking predicted by the dendrite, times the presynaptic trace. Once the dendrite predicts the soma, learning stops by itself."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A dendrite learns to predict a taught soma; the teacher leaves at step 220",
+        "params": [
+          {
+            "key": "eta",
+            "label": "Learning rate",
+            "control": "range",
+            "min": 0.02,
+            "max": 1,
+            "step": 0.02,
+            "default": 0.3
+          },
+          {
+            "key": "nudge",
+            "label": "Strength of the teacher",
+            "control": "range",
+            "min": 0.05,
+            "max": 0.9,
+            "step": 0.05,
+            "default": 0.3
+          },
+          {
+            "key": "target",
+            "label": "Target drive",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.8
+          }
+        ],
+        "config": {
+          "sim": "dendritic-prediction",
+          "xLabel": "step",
+          "yLabel": "rate",
+          "yMin": 0.0,
+          "yMax": 1.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "After the teacher leaves, the soma goes on firing at the target rate: the dendrite has taken over. A weak nudge is enough, since the target acts through the soma's own voltage. The same rule gives supervised, unsupervised or reinforcement learning depending on what the soma receives."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A microcircuit that computes errors"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/computational-cortical-columns/dendritic-error-microcircuit.svg",
+      "alt": "Two circuits side by side. A: a separate error cell subtracts the prediction from the input and sends the error up, while a value cell holds the estimate. B: one pyramidal cell whose apical dendrite compares feedback from the higher area with a prediction supplied by an SST interneuron; the mismatch voltage gates plasticity and the soma sends the value up.",
+      "caption": "Two placements for the error signal. In B no neuron is dedicated to errors."
+    },
+    {
+      "type": "prose",
+      "text": "Sacramento et al. (2018) make a hierarchy from this. Each area has pyramidal cells and SST-like interneurons."
+    },
+    {
+      "type": "list",
+      "items": [
+        "The apical compartment gets excitation from the area above and inhibition from local interneurons: $v^A = W^{PP} r_{above} + W^{PI} r^I$.",
+        "Interneurons learn to predict the activity above, so the two cancel. This is the self-predicting state: apical voltage zero, no learning.",
+        "When a target nudges the top, feedback no longer matches the prediction. What is left in the apical dendrite is the error.",
+        "Basal synapses change by the difference between the soma and what the basal dendrite predicts."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "For small nudges this approximates backpropagation. It needs no phases and learns continuously. Later work makes learning fast by having neurons respond ahead of their inputs, cancelling membrane delay (Haider et al. 2021; Senn et al. 2024), learns the feedback weights from noise (Max et al. 2024), and relates errors to dendritic predictive coding (Mikulasch et al. 2023)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Bursts as a second channel"
+    },
+    {
+      "type": "prose",
+      "text": "L5 cells burst when apical and basal inputs coincide (#/brain/computational-cortical-columns/spiking-neuron-models/active-dendrites). Count a burst and a single spike each as one event. Then the event rate reflects somatic input and the burst probability apical input: two messages on one axon (Naud & Sprekeler 2018). Short-term plasticity separates them at the target: depressing synapses read events, facilitating ones read bursts."
+    },
+    {
+      "type": "prose",
+      "text": "Payeur et al. (2021) turn it into a learning rule:"
+    },
+    {
+      "type": "math",
+      "tex": "\\frac{dw_{ij}}{dt} = \\eta \\left[ B_i(t) - \\bar{P}_i(t)\\, E_i(t) \\right] \\tilde{E}_j(t)"
+    },
+    {
+      "type": "prose",
+      "text": "$B$ and $E$ are postsynaptic bursts and events, $\\bar{P}$ the recent average burst probability, $\\tilde{E}_j$ the presynaptic trace. More bursts than usual strengthen the synapse, fewer weaken it. Feedback that raises or lowers burst probability therefore steers learning while leaving the event rate nearly alone. Averaged over many cells, the rule approximates gradient descent and scales to image classification in rate form."
+    },
+    {
+      "type": "prose",
+      "text": "Support: at some synapses, bursts of postsynaptic spikes are needed for potentiation, and single spikes give depression."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Comparison"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Model",
+        "Error lives in",
+        "Needs",
+        "Prediction to test"
+      ],
+      "rows": [
+        [
+          "Urbanczik-Senn",
+          "Soma minus dendrite",
+          "Two compartments",
+          "Plasticity stops when dendrite predicts soma"
+        ],
+        [
+          "Sacramento",
+          "Apical voltage",
+          "SST cells that mimic the area above",
+          "Silencing SST creates false errors and wrecks learning"
+        ],
+        [
+          "Burstprop",
+          "Burst probability",
+          "STP to demultiplex",
+          "Burst fraction, not rate, tracks error"
+        ],
+        [
+          "Error neurons (predictive coding)",
+          "Separate cells",
+          "Positive and negative error types",
+          "Dedicated cells quiet when input is predicted"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Weak points"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Interneurons must copy the activity above one for one; SST cells are too few. Population codes may help.",
+        "Apical signals in experiments mix error-like, reward and motor components.",
+        "In tasks with sequences, most of these models assume the error arrives while the input is still present.",
+        "Most large demonstrations use rate units."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Implementation sketch"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "# one training step for a layer of two-compartment units (rates, numpy)\nv_basal  = W_ff @ r_below\nv_apical = W_fb @ r_above - W_pi @ r_inter     # zero when interneurons predict feedback\nu        = v_basal + lam * v_apical            # soma\nr        = phi(u)\nW_ff += eta_ff * np.outer(phi(u) - phi(v_basal), r_below)\nW_pi += eta_pi * np.outer(v_apical, r_inter)   # keep the apical compartment silent"
+    },
+    {
+      "type": "problem",
+      "title": "Burst arithmetic",
+      "text": "Over a second a cell has 10 events, 4 of them bursts. The running average burst probability is 0.25. The presynaptic trace is 1. Find the sign and size of the change for η = 0.01. If the postsynaptic rate doubles with the same burst fraction as the average, what happens?",
+      "solution": [
+        "4 − 0.25 × 10 = +1.5, times 0.01 = +0.015: strengthening.",
+        "With 20 events at P = 0.25 there are 5 bursts: 5 − 5 = 0. Rate alone teaches nothing; only a deviation in burst probability does."
+      ],
+      "hint": "B − P̄E.",
+      "answer": "+0.015; zero change when the burst fraction equals its average."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Urbanczik, R. & Senn, W. (2014), Learning by the dendritic prediction of somatic spiking, Neuron 81:521; Körding, K. P. & König, P. (2001), Supervised and unsupervised learning with two sites of synaptic integration, J. Comput. Neurosci. 11:207; Guerguiev, J., Lillicrap, T. P. & Richards, B. A. (2017), Towards deep learning with segregated dendrites, eLife 6:e22901; Sacramento, J. et al. (2018), Dendritic cortical microcircuits approximate the backpropagation algorithm, NeurIPS; Naud, R. & Sprekeler, H. (2018), Sparse bursts optimize information transmission in a multiplexed neural code, PNAS 115:E6329; Payeur, A. et al. (2021), Nat. Neurosci. 24:1010; Haider, P. et al. (2021), Latent equilibrium, NeurIPS; Mikulasch, F. A. et al. (2023), Where is the error? Hierarchical predictive coding through dendritic error computation, Trends Neurosci. 46:45; Senn, W. et al. (2024), eLife 12:RP89674; Max, K. et al. (2024), Nat. Mach. Intell. 6:619."
+    }
+  ]
+}

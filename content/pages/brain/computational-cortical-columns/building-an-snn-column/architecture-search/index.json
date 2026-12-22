@@ -1,0 +1,211 @@
+{
+  "title": "Searching Column Architectures",
+  "intro": "Trying many architectures is a good plan if each trial can fail quickly and for a known reason. It becomes a waste of months if every run is a new bespoke model judged by eye. This page is the experimental method for a search, whether by hand or by automated agents.",
+  "blocks": [
+    {
+      "type": "figure",
+      "src": "assets/figures/computational-cortical-columns/architecture-search-loop.svg",
+      "alt": "Flow from a hypothesis through four gates, dynamics, sensory, function and perturbation. Failures at any gate drop into a shared failure log that leads back to revising or dropping the hypothesis.",
+      "caption": "One loop. The failure log is the product as much as the winner is."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Define the space"
+    },
+    {
+      "type": "prose",
+      "text": "Write a column as a small set of choices, not as code:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Axis",
+        "Options"
+      ],
+      "rows": [
+        [
+          "Neuron",
+          "LIF; adaptive LIF; two-compartment; multi-segment"
+        ],
+        [
+          "Layers",
+          "1; L2/3 + L4; L2/3, L4, L5; all with L6 and thalamus"
+        ],
+        [
+          "Inhibition",
+          "k-WTA; one class; PV + SST; PV + SST + VIP + NDNF"
+        ],
+        [
+          "Recurrent structure",
+          "Random; clustered; like-to-like; attractor minicolumns"
+        ],
+        [
+          "Role of apical input",
+          "None; prediction; teaching error; attention gain; location"
+        ],
+        [
+          "Error site",
+          "None; L2/3 population; apical compartment; bursts"
+        ],
+        [
+          "Plasticity",
+          "STDP + homeostasis; HTM permanence; dendritic; burst; e-prop"
+        ],
+        [
+          "Short-term plasticity",
+          "Off; by class"
+        ],
+        [
+          "Between columns",
+          "None; voting; hierarchy; via thalamus"
+        ]
+      ],
+      "caption": "This grid already has over 100,000 combinations. Most are uninteresting; a few contrasts matter a great deal."
+    },
+    {
+      "type": "prose",
+      "text": "Store each candidate as a config file with a hash. The simulator reads configs. No architecture has its own script."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Contrasts, not a grid"
+    },
+    {
+      "type": "prose",
+      "text": "Ask questions of the form \"does X matter, all else equal?\"."
+    },
+    {
+      "type": "list",
+      "items": [
+        "Begin with one trusted base column.",
+        "Change one axis at a time, then test pairs you expect to interact (dendrites × apical role, STP × interneuron class).",
+        "For each functional claim include an ablation (remove the mechanism) and a sham (the same number of parameters with structure shuffled)."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Stage the cost"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Stage",
+        "Size",
+        "Time per run",
+        "Kill rule"
+      ],
+      "rows": [
+        [
+          "0. Mean field or binary",
+          "Equations",
+          "Milliseconds",
+          "No stable state at target rates"
+        ],
+        [
+          "1. Mini-column",
+          "1,000 to 2,000 neurons, 2 s",
+          "Seconds",
+          "Gate 1 fails for all seeds"
+        ],
+        [
+          "2. Column",
+          "5,000 to 10,000 neurons",
+          "Minutes",
+          "Gate 2 fails"
+        ],
+        [
+          "3. Task",
+          "Same, with learning",
+          "Hours",
+          "No better than reservoir"
+        ],
+        [
+          "4. Perturbation, multi-column",
+          "10,000 and up",
+          "Hours to a day",
+          "Prediction has wrong sign"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Successive halving works well: give everyone a little time, keep the best third, triple the time, repeat. Be careful with small networks: correlations and metastability change with size (#/brain/computational-neuroscience/network-dynamics/brunel-network)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Statistics"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Seeds: at least 5 for screening, 20 for a claim. Vary wiring, input and initial state.",
+        "Report the median and the spread, not the best seed.",
+        "Many comparisons: with 200 candidates and noise only, some will look 2.5 standard deviations better than average. Retest finalists on fresh seeds and data. The gap between first and second score is the size of your selection bias.",
+        "Tune every baseline with the same budget as your favourite. This is the most frequent flaw in published comparisons.",
+        "Fix the success criterion before the run."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Records"
+    },
+    {
+      "type": "prose",
+      "text": "For each run store: config, code commit, seeds, software versions, scores for each gate, a raster image, wall time, and one line on why it failed. A searchable table of failures stops you, or an agent, from trying the same thing twice."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "If agents do the search"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Separate roles: one proposes, another runs, and a third that has not seen the hypothesis judges the results against the gates.",
+        "Freeze the evaluation code. An optimiser that can edit its own test will.",
+        "Keep a hidden test set and hidden seeds out of reach of the proposing agent.",
+        "Require a prediction in writing before each run: \"adding SST will lower large-stimulus responses by 20 to 50%\". Score the forecasts; a proposer whose forecasts are no better than chance is not learning.",
+        "Budget by information: prefer runs whose outcome is uncertain.",
+        "Look at rasters yourself each week. Silent layers and saturation pass many summary metrics."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A framework for building and comparing laminar spiking microcircuits against data, NeuroLoom, was posted in December 2026; look at it before writing your own infrastructure."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A first month"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Week 1: base column passing gate 1 on 10 seeds, with automated scoring.",
+        "Week 2: contrasts on inhibition (one class, PV + SST) with and without short-term plasticity.",
+        "Week 3: two-compartment cells and three meanings of apical input on one sequence task.",
+        "Week 4: perturbation tests on the two best, and a written comparison."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Is it real?",
+      "text": "Of 100 architectures with 5 seeds each the best scores 0.82; the mean over all is 0.75 with standard deviation 0.03 between architectures' means. Retested on 20 new seeds it scores 0.77. What was learned?",
+      "solution": [
+        "The expected maximum of 100 normal draws is about 2.5 s.d. above the mean: 0.75 + 0.075 = 0.825. The best score is what chance alone would give.",
+        "On fresh seeds it is 0.77, slightly above average. With 20 seeds the standard error is smaller, so there may be a small real effect of about 0.02, not 0.07."
+      ],
+      "hint": "How large is the expected maximum of 100 draws from noise?",
+      "answer": "Mostly selection bias; at best a small effect."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Li, L. et al. (2018), Hyperband, J. Mach. Learn. Res. 18:1; Bouthillier, X. et al. (2021), Accounting for variance in machine learning benchmarks, MLSys; Henderson, P. et al. (2018), Deep reinforcement learning that matters, AAAI; Platt, J. R. (1964), Strong inference, Science 146:347; Pauli, R. et al. (2018), Front. Neuroinform. 12:46; Chandra, S. et al. (2026), NeuroLoom, arXiv:2612.06896. The staging and thresholds are this library's advice."
+    }
+  ]
+}

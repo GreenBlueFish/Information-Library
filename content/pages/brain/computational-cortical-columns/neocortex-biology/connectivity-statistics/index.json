@@ -1,0 +1,131 @@
+{
+  "title": "Connectivity Statistics",
+  "intro": "\"Connect neurons at random with probability p\" is where most models start. Real cortical wiring departs from that in four specific ways, and each one changes what the network can do.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "1. Strengths are lognormal"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/computational-cortical-columns/lognormal-epsps.svg",
+      "alt": "Left: the probability density of EPSP amplitudes in human layer 2/3 peaks near 0.15 millivolts with a long tail; the median is 0.40 and the mean 0.68 millivolts. Right: the strongest ten percent of connections carry about 40 percent of the summed EPSP.",
+      "caption": "The lognormal fit reported by Peng et al. (2024) for human L2/3 pairs (μ = −0.91, σ = 1.02 in log mV), and what it implies for how total input is shared."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How concentrated is synaptic input?",
+        "params": [
+          {
+            "key": "sigma",
+            "label": "σ of log strength",
+            "control": "range",
+            "min": 0,
+            "max": 2,
+            "step": 0.05,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "lognormal-share",
+          "xLabel": "strongest connections included (%)",
+          "yLabel": "share of total strength (%)",
+          "yMin": 0.0,
+          "yMax": 100.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "For a lognormal with parameter σ, the strongest fraction $q$ carries $\\Phi(\\sigma - z_q)$ of the total, with $z_q$ the normal quantile. At σ = 1 the top tenth carries almost 40%. A few strong synapses give reliable transmission along chosen paths; many weak ones give noise and sensitivity. Models with this mix show optimal spike transmission at low rates, through a kind of internal stochastic resonance (Teramae, Tsubo & Fukai 2012)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "2. Motifs are over-represented"
+    },
+    {
+      "type": "prose",
+      "text": "In rat L5, reciprocal pairs occur four times more often than chance and are stronger; highly connected triplets are also in excess (Song et al. 2005). The more neighbours two cells share, the likelier they are to connect, up to clusters of a few dozen cells (Perin, Berger & Markram 2011)."
+    },
+    {
+      "type": "prose",
+      "text": "Human L2/3 is different: reciprocity is at chance (96 pairs observed against 90 ± 10 expected) and the network is close to a directed acyclic graph (Peng et al. 2024). In simulations such wiring supports richer dynamics than strongly reciprocal wiring. If you are building a human-like column, do not copy the rat's reciprocity."
+    },
+    {
+      "type": "prose",
+      "text": "Some excess reciprocity is expected from distance alone, since close pairs connect more both ways. Always compare with a distance-matched null model."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "3. Like connects to like"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Mouse V1 pyramidal cells with similar visual responses connect more often (Ko et al. 2011) and more strongly (Cossell et al. 2015): the strongest 7% of connections supplied half of the local excitation.",
+        "MICrONS extends this across layers and areas, including feedback connections, and finds that a neuron's targets resemble each other more than pairwise rules predict (Ding et al. 2025). This comes from one mouse, so treat effect sizes as provisional.",
+        "Wiring sharpens after eye opening: tuning appears first, then connections reorganise around it (Ko et al. 2013). That is what Hebbian plasticity would do."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Inhibitory cells were long described as wiring to all pyramidal cells nearby without preference. MICrONS shows they are selective by target cell type and compartment (Schneider-Mizell et al. 2025)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "4. Overlap does not predict synapses"
+    },
+    {
+      "type": "prose",
+      "text": "Peters' rule says that axons contact whatever dendrites they meet in proportion to their overlap. It predicts average connectivity between cell classes moderately well. It fails for individual cells: in a saturated reconstruction, axons passed many dendrites closely without a synapse and made repeated synapses on others (Kasthuri et al. 2015). Chandelier cells contact only axon initial segments; VIP cells pass pyramidal dendrites and pick SST cells."
+    },
+    {
+      "type": "prose",
+      "text": "A useful compromise in models: take overlap as the baseline probability, then multiply by a specificity factor for each pair of cell types."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Distance"
+    },
+    {
+      "type": "prose",
+      "text": "Within a layer, connection probability falls roughly as a Gaussian or exponential with a length of about 100 to 200 µm for local pyramidal axons, less for most interneurons. Long-range patchy connections add a second component beyond 0.5 mm that links columns with similar preference in cats and primates."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Building a network with these features"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nrng = np.random.default_rng(1)\n\ndef connect(pos, pref, p0=0.2, length=150.0, like=1.0, mu=-0.91, sigma=1.02):\n    \"\"\"Directed graph with distance decay, like-to-like bias and lognormal weights.\n    pos: (N, 2) in micrometres; pref: preferred orientation in radians (period pi).\"\"\"\n    d = np.linalg.norm(pos[:, None] - pos[None], axis=-1)\n    bias = np.exp(like * (np.cos(2 * (pref[:, None] - pref[None])) - 1))\n    p = p0 * np.exp(-d / length) * bias\n    np.fill_diagonal(p, 0)\n    A = rng.random(p.shape) < p\n    W = np.where(A, rng.lognormal(mu, sigma, p.shape), 0.0)   # EPSP in mV\n    return W\n\ndef reciprocity_ratio(A):\n    \"\"\"Observed reciprocal pairs / expected for the same overall density.\"\"\"\n    A = A.astype(bool); n = len(A); p = A.sum() / (n * (n - 1))\n    return (A & A.T).sum() / (n * (n - 1) * p ** 2)"
+    },
+    {
+      "type": "prose",
+      "text": "Run `reciprocity_ratio` on this network: distance decay alone lifts it above 1 without any reciprocal preference built in."
+    },
+    {
+      "type": "problem",
+      "title": "Mean or median?",
+      "text": "A lognormal has μ = −0.7 and σ = 0.9 in log mV. (a) Find median and mean. (b) A modeller gives every synapse the median value. By what factor is the mean drive wrong, and how should the external drive be adjusted?",
+      "solution": [
+        "(a) Median = e^(−0.7) = 0.50 mV; mean = e^(−0.7 + 0.405) = 0.74 mV.",
+        "(b) Drive is too low by e^(0.405) = 1.5. The variance is wrong by much more, a factor e^(2σ²) = 5. Rather than raise external drive, use the true distribution: adjusting the mean alone leaves membrane fluctuations too small."
+      ],
+      "hint": "The mean is exp(μ + σ²/2).",
+      "answer": "Median 0.50, mean 0.74 mV; drive is a third too low and its variance five times too low."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Song, S. et al. (2005), PLoS Biol. 3:e68; Perin, R., Berger, T. K. & Markram, H. (2011), PNAS 108:5419; Peng, Y. et al. (2024), Directed and acyclic synaptic connectivity in the human layer 2-3 cortical microcircuit, Science 384:338; Ko, H. et al. (2011), Nature 473:87; Ko, H. et al. (2013), Nature 496:96; Cossell, L. et al. (2015), Functional organization of excitatory synaptic strength in primary visual cortex, Nature 518:399; Ding, Z. et al. (2025), Nature 640:459; Schneider-Mizell, C. M. et al. (2025), Nature 640:448; Kasthuri, N. et al. (2015), Cell 162:648; Teramae, J., Tsubo, Y. & Fukai, T. (2012), Sci. Rep. 2:485; Buzsáki & Mizuseki (2014), Nat. Rev. Neurosci. 15:264."
+    }
+  ]
+}

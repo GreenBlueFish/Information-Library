@@ -1,0 +1,121 @@
+{
+  "title": "Population Analysis",
+  "intro": "With hundreds of neurons recorded or simulated at once, single-cell plots stop helping. These tools describe what the population does as a whole, and let you compare a model with a brain that has different neurons in different numbers.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Dimensionality"
+    },
+    {
+      "type": "prose",
+      "text": "From the eigenvalues $\\lambda_i$ of the covariance matrix, the participation ratio is a smooth count of dimensions:"
+    },
+    {
+      "type": "math",
+      "tex": "PR = \\frac{\\left( \\sum_i \\lambda_i \\right)^2}{\\sum_i \\lambda_i^2}"
+    },
+    {
+      "type": "prose",
+      "text": "If one eigenvalue dominates, PR is 1. If all $N$ are equal it is $N$. It depends on noise, on how many cells and trials you have, and on how many conditions you tested: a simple task cannot show many dimensions. Remove trial noise by cross-validated PCA before comparing."
+    },
+    {
+      "type": "prose",
+      "text": "In mouse V1 responding to 2,800 natural images, the variance of the $n$th stimulus-related component falls as about $1/n$ (Stringer et al. 2019). That is close to the slowest decay for which the code stays smooth, so that similar images give similar responses. It makes a sharp test for a model: is its spectrum $1/n$?"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Trajectories"
+    },
+    {
+      "type": "list",
+      "items": [
+        "PCA: axes of greatest variance.",
+        "Factor analysis and GPFA: separate shared from private noise, and smooth in time.",
+        "dPCA and TDR: axes tied to task variables.",
+        "jPCA: planes with rotation. Check with surrogates, since smooth data can look rotational.",
+        "LFADS: a recurrent network that infers single-trial dynamics.",
+        "UMAP and t-SNE: for display. Distances and cluster sizes in the picture are not reliable."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Comparing two systems"
+    },
+    {
+      "type": "prose",
+      "text": "Neurons in a model do not correspond one to one with neurons in a brain. Options, from strict to loose:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Asks",
+        "Invariant to"
+      ],
+      "rows": [
+        [
+          "One-to-one matching",
+          "Is there a model unit for each neuron?",
+          "Permutation"
+        ],
+        [
+          "Procrustes distance",
+          "Same geometry after rotation?",
+          "Rotation, scale"
+        ],
+        [
+          "Representational similarity (RSA)",
+          "Are the same pairs of stimuli similar?",
+          "Rotation, number of neurons"
+        ],
+        [
+          "CKA",
+          "As RSA, with centred kernels",
+          "Rotation, isotropic scale"
+        ],
+        [
+          "Linear predictivity (regression)",
+          "Can model units linearly predict each neuron?",
+          "Any linear map"
+        ]
+      ],
+      "caption": "Looser methods give higher scores and less discrimination."
+    },
+    {
+      "type": "prose",
+      "text": "Brain-Score averages linear predictivity over several areas plus behaviour (Schrimpf et al. 2020). It is useful for ranking and easy to over-read: networks with very different architectures and training score alike, and a high score on natural images need not survive carefully chosen stimuli (Bowers et al. 2023)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Dynamics rather than geometry"
+    },
+    {
+      "type": "prose",
+      "text": "Two networks can have the same trajectories with different mechanisms. Dynamical similarity analysis compares fitted flow fields (Ostrow et al. 2023). Perturbation is stronger still: push the model and the brain the same way and see if they respond alike."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\ndef participation_ratio(X):\n    \"\"\"X: samples x neurons.\"\"\"\n    lam = np.linalg.eigvalsh(np.cov(X.T))\n    return lam.sum() ** 2 / (lam ** 2).sum()\n\ndef linear_cka(X, Y):\n    \"\"\"X, Y: same samples (rows), any number of units.\"\"\"\n    X = X - X.mean(0); Y = Y - Y.mean(0)\n    hxy = np.linalg.norm(X.T @ Y) ** 2\n    return hxy / (np.linalg.norm(X.T @ X) * np.linalg.norm(Y.T @ Y))"
+    },
+    {
+      "type": "problem",
+      "title": "Counting dimensions",
+      "text": "A population of 100 neurons has covariance eigenvalues 50, 30, 10 and then 97 values of 0.1. Find the PR. How would it change if you recorded 1,000 neurons with the same three signals (each growing with N) and the same private noise?",
+      "solution": [
+        "Sum = 90 + 9.7 = 99.7; squares = 2500 + 900 + 100 + 0.97 = 3501. PR = 9940/3501 = 2.84.",
+        "With 1,000 neurons signals are 500, 300, 100 and noise 997 × 0.1 = 99.7: sum 999.7, squares 350,010: PR = 2.86. It is stable because the signal is shared."
+      ],
+      "hint": "Compute the sum and the sum of squares.",
+      "answer": "PR is about 2.8 in both cases."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Cunningham, J. P. & Yu, B. M. (2014), Dimensionality reduction for large-scale neural recordings, Nat. Neurosci. 17:1500; Gao, P. et al. (2017), A theory of multineuronal dimensionality, dynamics and measurement, bioRxiv 214262; Stringer, C. et al. (2019), High-dimensional geometry of population responses in visual cortex, Nature 571:361; Kriegeskorte, N., Mur, M. & Bandettini, P. (2008), Front. Syst. Neurosci. 2:4; Kornblith, S. et al. (2019), Similarity of neural network representations revisited, ICML; Schrimpf, M. et al. (2020), Neuron 108:413; Bowers, J. S. et al. (2023), Deep problems with neural network models of human vision, Behav. Brain Sci. 46:e385; Ostrow, M. et al. (2023), Beyond geometry, NeurIPS; Pandarinath, C. et al. (2018), Nat. Methods 15:805."
+    }
+  ]
+}

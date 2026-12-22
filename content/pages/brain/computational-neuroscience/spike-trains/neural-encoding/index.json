@@ -1,0 +1,114 @@
+{
+  "title": "Encoding: Receptive Fields and GLMs",
+  "intro": "An encoding model predicts spikes from a stimulus. It turns \"this cell likes vertical edges\" into something you can test on new data, and it is the tool for checking whether a simulated column responds like a real one.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tuning curves"
+    },
+    {
+      "type": "prose",
+      "text": "The simplest description is mean response against one stimulus variable. For orientation in V1 a common form is a wrapped Gaussian on a baseline:"
+    },
+    {
+      "type": "math",
+      "tex": "f(\\theta) = r_0 + r_{max} \\exp\\left(\\kappa(\\cos 2(\\theta - \\theta_0) - 1)\\right)"
+    },
+    {
+      "type": "prose",
+      "text": "Useful summaries: preferred value, half-width at half-height, and a selectivity index. One minus the circular variance, $|\\sum_k r_k e^{2 i \\theta_k}| / \\sum_k r_k$, uses the whole curve and is steadier than comparing just the best and worst response."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The linear-nonlinear-Poisson model"
+    },
+    {
+      "type": "prose",
+      "text": "Filter the stimulus, pass the result through a static nonlinearity, draw Poisson spikes:"
+    },
+    {
+      "type": "math",
+      "tex": "r(t) = f\\left(\\int_0^{\\infty} k(\\tau)\\, s(t - \\tau)\\, d\\tau\\right)"
+    },
+    {
+      "type": "prose",
+      "text": "For white-noise stimuli the filter falls out of a simple average. The spike-triggered average is the mean stimulus before a spike, and for a Gaussian white stimulus it is proportional to $k$ whatever the nonlinearity, as long as that has a net slope (Bussgang's theorem). Then plotting measured rate against filtered stimulus recovers $f$."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/computational-cortical-columns/spike-triggered-average.svg",
+      "alt": "Two plots. On the left, a noisy filter recovered from about 5,900 simulated spikes lies over the true smooth filter, with a positive lobe about 15 ms before the spike and a small negative lobe around 60 ms. On the right, measured firing rates against the filtered stimulus follow the true exponential nonlinearity up to about 170 spikes per second.",
+      "caption": "A simulated LNP neuron driven by 300 s of white noise. The spike-triggered average recovers its filter, and binning the filtered stimulus recovers its nonlinearity. At the top end the points fall just below the curve because one spike per 1 ms bin was the maximum."
+    },
+    {
+      "type": "prose",
+      "text": "When the nonlinearity is symmetric, as in a complex cell that likes an edge of either contrast, the average cancels to zero. Spike-triggered covariance then finds the axes along which stimulus variance changes before spikes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Generalised linear models"
+    },
+    {
+      "type": "prose",
+      "text": "Add the neuron's own history and its neighbours' spikes, with an exponential link:"
+    },
+    {
+      "type": "math",
+      "tex": "\\lambda_i(t) = \\exp\\left(k_i * s + h_i * \\rho_i + \\sum_j c_{ij} * \\rho_j + b_i\\right)"
+    },
+    {
+      "type": "prose",
+      "text": "The history filter $h$ captures refractoriness, bursting and adaptation; the coupling filters $c$ capture correlations. The log-likelihood $\\sum_t (n_t \\ln \\lambda_t - \\lambda_t \\Delta)$ is concave in the parameters, so fitting has one optimum. A GLM with an exponential link is the same model as the spike response model with escape noise (#/brain/snn/neuron-models/stochastic). In a primate retina population it reproduced the responses and correlations of a complete mosaic of cells (Pillow et al. 2008)."
+    },
+    {
+      "type": "prose",
+      "text": "Coupling filters are statistical. A nonzero $c_{ij}$ means that $j$'s spikes help predict $i$'s, which common input can also cause. It is not a synapse."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Simple, complex, and beyond"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Simple cells: roughly linear filter then rectification. A Gabor function fits the filter well.",
+        "Complex cells: phase-invariant. The energy model squares and sums two filters a quarter cycle apart (Adelson & Bergen 1985).",
+        "Normalisation: divide by pooled activity (#/brain/computational-neuroscience/computation/normalization) to get contrast saturation and surround effects.",
+        "Deep networks: features from networks trained on object recognition predict responses in V4 and IT better than hand-built models (Yamins et al. 2014), and recordings from many mice have been used to train a foundation model that transfers to new mice and new stimuli (Wang et al. 2025)."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Measuring a fit honestly"
+    },
+    {
+      "type": "prose",
+      "text": "Use held-out data. Report explained variance as a share of the explainable variance: trial-to-trial noise limits what any model can predict, so correlate the prediction with the trial average and divide by the noise ceiling. For spikes, bits per spike against a constant-rate model is a natural scale."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\ndef sta(stim, spikes, n_lags):\n    \"\"\"Spike-triggered average. stim, spikes: arrays of the same length (one bin each).\"\"\"\n    idx = np.nonzero(spikes)[0]\n    idx = idx[idx >= n_lags]\n    w = spikes[idx]\n    return np.array([(w * stim[idx - k]).sum() / w.sum() for k in range(n_lags)])"
+    },
+    {
+      "type": "problem",
+      "title": "Why the average can lie",
+      "text": "You probe a cell with white noise and its spike-triggered average is flat, yet it clearly fires more during movies. What kind of cell might it be, and which analysis would you run next?",
+      "solution": [
+        "A cell with an even-symmetric nonlinearity, such as a complex cell, responds equally to k and −k, so the stimuli before spikes average to zero.",
+        "Run a spike-triggered covariance analysis: eigenvectors whose variance is raised before spikes are the excitatory filters (a quadrature pair for an energy model), lowered ones are suppressive."
+      ],
+      "hint": "What nonlinearity gives the same output for a filter and its negative?",
+      "answer": "Probably a complex cell; use spike-triggered covariance."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Chichilnisky, E. J. (2001), A simple white noise analysis of neuronal light responses, Network 12:199; Schwartz, O. et al. (2006), Spike-triggered neural characterization, J. Vis. 6:484; Pillow, J. W. et al. (2008), Spatio-temporal correlations and visual signalling in a complete neuronal population, Nature 454:995; Truccolo, W. et al. (2005), J. Neurophysiol. 93:1074; Adelson, E. H. & Bergen, J. R. (1985), J. Opt. Soc. Am. A 2:284; Yamins, D. L. K. et al. (2014), PNAS 111:8619; Wang, E. Y. et al. (2025), Nature 640:470; Dayan & Abbott (2001), chapter 2."
+    }
+  ]
+}

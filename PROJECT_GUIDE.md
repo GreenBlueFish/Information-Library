@@ -86,7 +86,7 @@ Where content, code, CSS, and governance material live:
 │       ├── registry.js          # registerWidget(type, mountFn) + mountWidget(spec, container).
 │       ├── plot.js              # Shared plotting primitive (makePlot) used by widget types.
 │       ├── sims/                # Simulators parameter-plot runs via `config.sim` (§7.1):
-│       │                        #   neurons, plasticity, coding, cortex, foundations; index.js names them.
+│       │                        #   neurons, plasticity, coding, cortex, foundations, neurotheory; index.js names them.
 │       ├── sim-kit.js           # Shared kit for simulation widgets: frame, controls, buttons,
 │       │                        #   readout, SVG stage, seeded RNG, play/pause ticker (§7.3).
 │       └── types/               # One module per widget type; each self-registers on import.
@@ -111,7 +111,7 @@ Where content, code, CSS, and governance material live:
 │   │   └── <shelf>/<topic>.json # One glossary per topic (array of term entries).
 │   └── pages/                   # One folder per node, mirroring the routes; each holds
 │       │                        #   that node's page as index.json (§6).
-│       ├── brain/               # Brain & Neuromorphic: snn/, neuroscience/, foundations/,
+│       ├── brain/               # Brain & Neuromorphic: snn/, neuroscience/, computational-neuroscience/, foundations/,
 │       │                        #   neuromorphic-hardware/, computational-cortical-columns/.
 │       ├── electronics/         # analog-design/, ngspice/, communication-protocols/.
 │       ├── math/                # calculus/, game-theory/, the transforms, eigenvalues/.
@@ -886,6 +886,28 @@ gradient and Hessian plus a chart; the normal is −∇F/|∇F| (inward on the
 sphere), and geodesics are traced in space (RK4, projected back onto F = 0), so
 they cross chart singularities such as the poles. Both use the shell in
 `green-common.js`; `view3` and `arrow` in curve-frame.js are shared.
+
+### 7.14 The computational neuroscience simulators and the orientation map
+
+`src/widgets/sims/neurotheory.js` holds 31 `config.sim` simulators for the
+Computational Neuroscience topic and the newer cortical column pages: membrane
+and cable biophysics, spike statistics, mean-field rates, network dynamics,
+plasticity and memory. Each function's comment gives its keys, defaults and
+units. `tests/src/widgets/neurotheory.test.js` checks the claims the pages make
+against published or closed-form values (Brunel's 38 Hz at g = 5, the 0.138
+Hopfield limit, the paradoxical effect, and so on); add a case there when a page
+makes a new quantitative claim about a plot.
+
+`orientation-map` (`src/widgets/types/orientation-map.js`, example page
+`computational-cortical-columns/neocortex-biology/maps-and-receptive-fields`)
+draws a synthetic map of preferred orientation or ocular dominance and counts
+its pinwheels. Keys, in order: `view`, `layout`, `wavelength`, `bandwidth`,
+`seed`. Orientation is cyclic, so its cells use a hue wheel (`hsl`) instead of the
+series tokens; this is the one place a widget sets a colour directly.
+
+Figures under `assets/figures/computational-cortical-columns/` whose captions say
+"our simulation" come from runs of published models made for the library in
+December 2026.
 
 ---
 

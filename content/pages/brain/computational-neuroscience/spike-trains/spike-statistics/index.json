@@ -1,0 +1,213 @@
+{
+  "title": "Spike Train Statistics",
+  "intro": "A handful of numbers tells you whether a simulated network fires like cortex: rate, irregularity, variability across trials, and correlation between cells. Learn what each measures and how each can fool you.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A spike train as a point process"
+    },
+    {
+      "type": "prose",
+      "text": "Write a train as a sum of pulses, $\\rho(t) = \\sum_k \\delta(t - t_k)$. Its trial average is the instantaneous rate $r(t)$, the probability of a spike per unit time. Estimating $r(t)$ always needs a choice of window or kernel, so always state it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The Poisson process"
+    },
+    {
+      "type": "prose",
+      "text": "If spikes are independent of each other, the count in a window $T$ is Poisson:"
+    },
+    {
+      "type": "math",
+      "tex": "P(n) = \\frac{(rT)^n}{n!} e^{-rT}, \\qquad \\text{mean} = \\text{variance} = rT"
+    },
+    {
+      "type": "prose",
+      "text": "and interspike intervals are exponential, $p(\\tau) = r e^{-r\\tau}$. Any process built from many independent, rare sources tends to Poisson, which is why it is the default model for background input."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Renewal processes"
+    },
+    {
+      "type": "prose",
+      "text": "Real neurons have a refractory period, so intervals depend on the last spike. A renewal process draws each interval independently from any distribution. A gamma distribution of order $k$ with a dead time covers most cortical data."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Interspike intervals of a gamma process",
+        "params": [
+          {
+            "key": "order",
+            "label": "Gamma order k",
+            "control": "range",
+            "min": 1,
+            "max": 12,
+            "step": 1,
+            "default": 1
+          },
+          {
+            "key": "rate",
+            "label": "Mean rate (Hz)",
+            "control": "range",
+            "min": 2,
+            "max": 100,
+            "step": 1,
+            "default": 20
+          },
+          {
+            "key": "dead",
+            "label": "Dead time (ms)",
+            "control": "range",
+            "min": 0,
+            "max": 10,
+            "step": 0.5,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "isi-distribution",
+          "xLabel": "interval (ms)",
+          "yLabel": "probability density (per s)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "$k = 1$ is Poisson with a gap at zero. Larger $k$ is more clock-like. The coefficient of variation of the intervals summarises it:"
+    },
+    {
+      "type": "math",
+      "tex": "C_V = \\frac{\\sigma_{ISI}}{\\mu_{ISI}} = \\frac{1}{\\sqrt{k}} \\left(1 - \\frac{t_{ref}}{\\mu_{ISI}}\\right)"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Measures and their traps"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Measure",
+        "Definition",
+        "Poisson",
+        "Trap"
+      ],
+      "rows": [
+        [
+          "CV of ISI",
+          "sd / mean of intervals",
+          "1",
+          "Rate drift inflates it. Use CV2 or local variation for non-stationary data"
+        ],
+        [
+          "CV2",
+          "mean of 2·abs(I₁ − I₂)/(I₁ + I₂) over neighbouring intervals",
+          "1",
+          "Ignores longer-range structure on purpose"
+        ],
+        [
+          "Fano factor",
+          "var / mean of counts across trials",
+          "1",
+          "Depends on window length; short windows force it toward 1"
+        ],
+        [
+          "Autocorrelogram",
+          "rate of spikes at lag s after a spike",
+          "flat",
+          "Refractory trough and rhythmic side peaks"
+        ],
+        [
+          "Noise correlation",
+          "correlation of trial-to-trial counts between two cells",
+          "0",
+          "Grows with window and rate; spike-sorting errors bias it"
+        ]
+      ],
+      "caption": "For a stationary renewal process the long-window Fano factor equals CV²."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Fano factor against counting window when the rate fluctuates",
+        "params": [
+          {
+            "key": "rate",
+            "label": "Mean rate (Hz)",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "modulation",
+            "label": "Rate fluctuation (s.d. / mean)",
+            "control": "range",
+            "min": 0,
+            "max": 1.5,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "tau",
+            "label": "Correlation time of fluctuations (ms)",
+            "control": "range",
+            "min": 10,
+            "max": 2000,
+            "step": 10,
+            "default": 200
+          }
+        ],
+        "config": {
+          "sim": "fano-window",
+          "xLabel": "log10 window (ms)",
+          "yLabel": "Fano factor",
+          "yMin": 0.0,
+          "yMax": 4.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Every curve starts at 1. A cell whose rate wanders slowly looks Poisson in 10 ms windows and strongly over-dispersed in 1 s windows. Comparing the Fano factor of a model with that of data is meaningless unless the window matches."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What cortex shows"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Intervals are irregular: CV near 1 for cells firing at moderate rates in V1 and MT of awake monkeys (Softky & Koch 1993). That was a puzzle, because a neuron averaging hundreds of independent inputs should fire regularly. Balanced excitation and inhibition solves it (#/brain/computational-neuroscience/network-dynamics/balanced-networks).",
+        "Rates are low and spread out: the distribution across cells is close to lognormal, with many nearly silent neurons and a few busy ones. In our run of the full Potjans-Diesmann column (#/brain/computational-cortical-columns/other-column-models/full-scale-run), 5.5% of L2/3 pyramidal cells fired no spike in 10 s.",
+        "Variability drops when a stimulus arrives. Churchland and colleagues (2010) saw the Fano factor fall at stimulus onset across many areas, even when the mean rate did not change. Clustered networks reproduce this; uniform balanced ones do not.",
+        "Noise correlations are small, but the exact value is disputed: about 0.1 to 0.2 in many older reports, about 0.01 in Ecker et al. (2010). State, anaesthesia, distance and tuning similarity explain part of the gap (Cohen & Kohn 2011)."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "What does CV tell you?",
+      "text": "A model neuron fires at 20 Hz with a 2 ms refractory period and otherwise random spikes. (a) Predict its CV. (b) You measure CV = 1.6 in data at the same mean rate. Give two explanations and a test that separates them.",
+      "solution": [
+        "(a) Mean interval 50 ms; CV = 1 − 2/50 = 0.96.",
+        "(b) Either the cell bursts (short intervals follow short ones within milliseconds) or its rate drifts slowly over the recording. CV2 compares only neighbouring intervals: slow drift leaves CV2 near 1, while bursting shows as an excess peak below about 10 ms in the interval histogram and autocorrelogram."
+      ],
+      "hint": "For (b), think about what CV2 ignores.",
+      "answer": "0.96; bursting or slow rate drift, separated by CV2 and the short-interval peak."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Softky, W. R. & Koch, C. (1993), J. Neurosci. 13:334; Shadlen, M. N. & Newsome, W. T. (1998), The variable discharge of cortical neurons, J. Neurosci. 18:3870; Holt, G. R. et al. (1996), Comparison of discharge variability in vitro and in vivo (CV2), J. Neurophysiol. 75:1806; Churchland, M. M. et al. (2010), Stimulus onset quenches neural variability, Nat. Neurosci. 13:369; Ecker, A. S. et al. (2010), Science 327:584; Cohen, M. R. & Kohn, A. (2011), Nat. Neurosci. 14:811; Buzsáki, G. & Mizuseki, K. (2014), The log-dynamic brain, Nat. Rev. Neurosci. 15:264; Dayan & Abbott (2001), chapter 1."
+    }
+  ]
+}

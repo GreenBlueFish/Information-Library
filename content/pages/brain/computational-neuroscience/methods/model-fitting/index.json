@@ -1,0 +1,128 @@
+{
+  "title": "Fitting Models to Data",
+  "intro": "Any model with enough knobs can be made to match a trace. Fitting well means choosing what must match, finding all the parameter sets that do, and testing on something the fit never saw.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What to match"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Target",
+        "Loss",
+        "Good for"
+      ],
+      "rows": [
+        [
+          "Voltage trace below threshold",
+          "Squared error",
+          "Passive properties, synaptic currents"
+        ],
+        [
+          "Spike times",
+          "Likelihood of a point process, or a coincidence factor within ±4 ms",
+          "Integrate-and-fire and GLM models"
+        ],
+        [
+          "Features (rate, latency, sag, adaptation index)",
+          "Distance in units of the experimental s.d.",
+          "Detailed neurons; avoids penalising 1 ms shifts"
+        ],
+        [
+          "Population statistics (rates, CV, correlations, spectra)",
+          "Distance between distributions",
+          "Networks"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Squared error on a voltage trace with spikes is a trap: a spike shifted by 2 ms scores worse than no spike at all."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The spike-train likelihood"
+    },
+    {
+      "type": "math",
+      "tex": "\\ln L = \\sum_{k} \\ln \\lambda(t_k) - \\int_0^T \\lambda(t)\\, dt"
+    },
+    {
+      "type": "prose",
+      "text": "Escape-noise integrate-and-fire models with this likelihood have a single optimum for linear parameters. Simple adaptive models of this kind predict most spikes that are predictable at all in L5 pyramidal cells (Pozzorini et al. 2015)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Optimisers"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Gradient descent through the simulation: PyTorch or JAX with surrogate gradients at spikes, or fully differentiable biophysical simulators such as Jaxley.",
+        "Evolutionary, multi-objective: BluePyOpt. Returns a front of trade-offs.",
+        "CMA-ES: a good default for 5 to 100 parameters without gradients.",
+        "Bayesian optimisation: when one run costs minutes and there are fewer than about 20 parameters.",
+        "Mean-field pre-search: use a rate theory to find the right region, then refine with the spiking model."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Simulation-based inference"
+    },
+    {
+      "type": "prose",
+      "text": "Instead of one best fit, estimate the whole posterior. Draw parameters from a prior, simulate, summarise, and train a neural density estimator $q(\\theta \\mid x)$; then apply it to the real data (Gonçalves et al. 2020). It shows which parameters are pinned down and which trade off against each other. Many are not pinned: models are \"sloppy\", with a few stiff directions and many loose ones."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Identifiability and degeneracy"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Test recovery: simulate data from known parameters and fit it. If you do not recover them, no fit to real data means anything.",
+        "In networks, rates alone constrain only sums of weights × in-degrees. To separate weight from probability you need correlations or perturbations.",
+        "Report ensembles. Averaging two good solutions may give a bad one."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing between models"
+    },
+    {
+      "type": "prose",
+      "text": "Use held-out likelihood, preferably on new conditions rather than new trials. AIC and BIC are shortcuts that penalise parameter count. Bayesian model evidence integrates over parameters and rewards models that predicted the data before seeing it. For column architectures the strongest comparison is a perturbation none of the models was fitted to."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Search hygiene"
+    },
+    {
+      "type": "prose",
+      "text": "When an automated search tries a thousand architectures, the best one wins partly by luck. Keep a final test set and final seeds that the search never touches, and correct for the number of tries. Details are under Searching Column Architectures (#/brain/computational-cortical-columns/building-an-snn-column/architecture-search)."
+    },
+    {
+      "type": "problem",
+      "title": "Which knob did it?",
+      "text": "Two models of L4 fit mean rates equally: one with w = 0.2 mV and K = 400, the other w = 0.4 mV and K = 200. Which statistics or experiment separate them?",
+      "solution": [
+        "μ is equal (80 in both), σ² is 16 against 32: the second has larger membrane fluctuations (√2 times the s.d.), so higher CV and a rounder f-I curve.",
+        "Paired recordings give w and connection probability directly. So would the variance of the membrane potential."
+      ],
+      "hint": "Compare μ ∝ wK and σ² ∝ w²K.",
+      "answer": "Membrane potential variance or paired recordings."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Pillow, J. W. et al. (2005), J. Neurosci. 25:11003; Pozzorini, C. et al. (2015), Automated high-throughput characterization of single neurons by means of simplified spiking models, PLoS Comput. Biol. 11:e1004275; Druckmann, S. et al. (2007), Front. Neurosci. 1:7; Van Geit, W. et al. (2016), BluePyOpt, Front. Neuroinform. 10:17; Gonçalves, P. J. et al. (2020), Training deep neural density estimators to identify mechanistic models of neural dynamics, eLife 9:e56261; Gutenkunst, R. N. et al. (2007), Universally sloppy parameter sensitivities, PLoS Comput. Biol. 3:e189; Deistler, M. et al. (2025), Jaxley, Nat. Methods; Gerstner et al. (2014), chapters 10 and 11."
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import * as coding from "./coding.js";
 import * as cortex from "./cortex.js";
 import * as foundations from "./foundations.js";
 import * as columns from "./columns.js";
+import * as neurotheory from "./neurotheory.js";
 import * as analog from "./analog.js";
 import * as racing from "./racing.js";
 import * as poker from "./poker.js";
@@ -102,6 +103,37 @@ export const SIMS = {
   "path-integration": columns.pathIntegration,
   "scalar-encoder": columns.scalarEncoder,
   "evidence-inference": columns.evidenceInference,
+  "nernst-ghk": neurotheory.nernstGhk,
+  "cable-attenuation": neurotheory.cableAttenuation,
+  "tsodyks-markram": neurotheory.tsodyksMarkram,
+  "isi-distribution": neurotheory.isiDistribution,
+  "fano-window": neurotheory.fanoWindow,
+  "siegert": neurotheory.siegert,
+  "brunel-rate": neurotheory.brunelRate,
+  "wilson-cowan": neurotheory.wilsonCowan,
+  "isn-paradox": neurotheory.isnParadox,
+  "ssn": neurotheory.ssn,
+  "ring-model": neurotheory.ringModel,
+  "neural-field": neurotheory.neuralField,
+  "decision": neurotheory.decision,
+  "hopfield": neurotheory.hopfield,
+  "jansen-rit": neurotheory.jansenRit,
+  "montbrio": neurotheory.montbrio,
+  "random-rnn": neurotheory.randomRnn,
+  "avalanches": neurotheory.avalanches,
+  "gamma-network": neurotheory.gammaNetwork,
+  "normalization": neurotheory.normalization,
+  "bayes-decode": neurotheory.bayesDecode,
+  "btsp": neurotheory.btsp,
+  "calcium-plasticity": neurotheory.calciumPlasticity,
+  "inhibitory-plasticity": neurotheory.inhibitoryPlasticity,
+  "td-learning": neurotheory.tdLearning,
+  "dendritic-prediction": neurotheory.dendriticPrediction,
+  "benna-fusi": neurotheory.bennaFusi,
+  "lognormal-share": neurotheory.lognormalShare,
+  "lfp-depth": neurotheory.lfpDepth,
+  "synaptic-memory": neurotheory.synapticMemory,
+  "interneuron-motif": neurotheory.interneuronMotif,
   "mos-iv": analog.mosIV,
   "gm-from-id": analog.gmFromId,
   "cs-transfer": analog.csTransfer,
