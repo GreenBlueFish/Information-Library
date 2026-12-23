@@ -1,0 +1,194 @@
+{
+  "title": "A Bayesian Workflow",
+  "intro": "Bayesian statistics treats what you do not know as having a probability distribution, and updates it with data. The mathematics is one line (#/probability/foundations/bayes-theorem). The skill is in everything around it.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The one line"
+    },
+    {
+      "type": "math",
+      "tex": "p(\\theta \\mid \\text{data}) \\propto p(\\text{data} \\mid \\theta)\\,p(\\theta)",
+      "caption": "Posterior is proportional to likelihood times prior."
+    },
+    {
+      "type": "prose",
+      "text": "For a rate $\\theta$ there is a case you can do by hand. If the prior is Beta$(a, b)$ and you see $k$ successes in $n$ trials, the posterior is Beta$(a + k,\\; b + n - k)$. The prior acts like $a$ successes and $b$ failures seen earlier."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Updating a belief about a rate",
+        "params": [
+          {
+            "key": "a",
+            "label": "prior successes a",
+            "control": "range",
+            "min": 0.5,
+            "max": 30,
+            "step": 0.5,
+            "default": 2
+          },
+          {
+            "key": "b",
+            "label": "prior failures b",
+            "control": "range",
+            "min": 0.5,
+            "max": 30,
+            "step": 0.5,
+            "default": 2
+          },
+          {
+            "key": "n",
+            "label": "trials",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "k",
+            "label": "share that succeed (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 70
+          }
+        ],
+        "config": {
+          "sim": "beta-update",
+          "xLabel": "rate θ",
+          "yLabel": "density"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Set the trials to 0 to see the prior alone. Then raise them. With enough data, reasonable priors lead to the same place."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The steps"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Write down a model: how would the data arise if you knew the parameters?",
+        "Choose priors, and simulate data from them. Do they look possible? A prior that allows people 20 metres tall is wrong, however vague you meant it to be.",
+        "Fit.",
+        "Check that the computation worked.",
+        "Simulate new data from the fitted model and compare with the real data (a posterior predictive check). Where do they differ?",
+        "Improve the model, and go round again.",
+        "Report the posterior: a central value and a range, and how it changes with other sensible priors."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing priors"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "When"
+      ],
+      "rows": [
+        [
+          "Weakly informative",
+          "The usual choice. It rules out the absurd and leaves the rest open"
+        ],
+        [
+          "Informative",
+          "There are real earlier data. Say where they come from"
+        ],
+        [
+          "Flat",
+          "Tempting, but not neutral. Flat for $\\theta$ is not flat for $\\theta^2$ or $\\ln\\theta$"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Priors matter most when data are few. That is also when being open about assumptions matters most."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Computing"
+    },
+    {
+      "type": "prose",
+      "text": "In most models the posterior has no formula. Markov chain Monte Carlo (MCMC) draws samples from it: a random walk that visits each region in proportion to its probability. The Metropolis rule:"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nrng = np.random.default_rng(0)\nk, n = 7, 10                                         # 7 successes in 10, prior Beta(2, 2)\nlogpost = lambda t: (k + 1) * np.log(t) + (n - k + 1) * np.log(1 - t) if 0 < t < 1 else -np.inf\nt, draws = 0.5, []\nfor _ in range(50000):\n    new = t + rng.normal(0, 0.2)\n    if np.log(rng.random()) < logpost(new) - logpost(t): t = new\n    draws.append(t)\nd = np.array(draws[1000:])\nprint(\"mean\", d.mean().round(3), \" exact\", round(9 / 14, 3), \" 95% range\", np.percentile(d, [2.5, 97.5]).round(2), \" P(rate > 0.5)\", (d > 0.5).mean().round(2))"
+    },
+    {
+      "type": "prose",
+      "text": "For real work use Stan or PyMC, whose samplers follow the slope of the posterior and cope with thousands of parameters. Always run several chains from different starting points. If they disagree, none can be trusted. The statistic $\\hat{R}$ compares them and should be very close to 1."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What you gain"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Direct statements: \"there is an 87% probability that the rate is above one half, given the model and prior.\" This is what people usually think a confidence interval says.",
+        "Uncertainty in every quantity you derive, including predictions.",
+        "Natural handling of groups. In a hierarchical model, small groups borrow strength from the rest (#/probability/statistics/anova).",
+        "No penalty for looking at the data as they come in, since the posterior does not depend on your plan for stopping. Whether decisions based on it have good error rates is a separate question, and one you can simulate."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it costs"
+    },
+    {
+      "type": "prose",
+      "text": "You have to choose a prior and defend it. Computing takes longer. And the answer is only as good as the model. No amount of probability will tell you that you have forgotten a variable."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Comparing models"
+    },
+    {
+      "type": "prose",
+      "text": "Prefer predictive comparison: how well would each model predict data it has not seen? Leave-one-out cross-validation can be estimated cheaply from one fit. Bayes factors, ratios of the probability of the data under two models, answer a different question and depend strongly on the priors, even with much data."
+    },
+    {
+      "type": "problem",
+      "title": "Update",
+      "text": "Prior Beta(1, 1), which is flat. You see 3 successes in 3 trials. What is the posterior mean? What would the simple proportion say?",
+      "solution": [
+        "Beta(4, 1)."
+      ],
+      "hint": "The mean of Beta$(a, b)$ is $a/(a + b)$.",
+      "answer": "0.8, against 1.0. This is Laplace's rule of succession."
+    },
+    {
+      "type": "problem",
+      "title": "Rare disease",
+      "text": "A test catches 99% of cases and has 5% false alarms. One person in 1000 has the disease. Yours is positive. What is the chance that you have it?",
+      "solution": [
+        "$\\frac{0.001 \\times 0.99}{0.001 \\times 0.99 + 0.999 \\times 0.05} = \\frac{0.00099}{0.05094}$"
+      ],
+      "answer": "About 2%"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Gelman, A. et al. (2013), Bayesian Data Analysis, 3rd ed., CRC Press (free online); McElreath, R. (2020), Statistical Rethinking, 2nd ed., CRC Press; Gelman, A. et al. (2020), Bayesian workflow, arXiv:2011.01808; Vehtari, A., Gelman, A. & Gabry, J. (2017), Practical Bayesian model evaluation using leave-one-out cross-validation and WAIC, Statistics and Computing 27, 1413."
+    }
+  ]
+}

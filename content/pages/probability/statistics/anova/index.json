@@ -1,0 +1,175 @@
+{
+  "title": "Analysis of Variance",
+  "intro": "Three fertilisers on thirty plots. The yields differ between fertilisers, but they also differ between plots that got the same one. Analysis of variance (ANOVA) compares the two kinds of difference.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One factor"
+    },
+    {
+      "type": "prose",
+      "text": "Let group $j$ have $n_j$ values with mean $\\bar{y}_j$, and let $\\bar{y}$ be the mean of all $N$. The total variation splits exactly:"
+    },
+    {
+      "type": "math",
+      "tex": "\\sum_{j,i} (y_{ij} - \\bar{y})^2 = \\sum_j n_j(\\bar{y}_j - \\bar{y})^2 + \\sum_{j,i} (y_{ij} - \\bar{y}_j)^2"
+    },
+    {
+      "type": "prose",
+      "text": "Total is between groups plus within groups. It is Pythagoras's theorem: the two parts are perpendicular (#/math/linear-algebra/orthogonality)."
+    },
+    {
+      "type": "prose",
+      "text": "Divide each by its degrees of freedom to get mean squares, and compare:"
+    },
+    {
+      "type": "math",
+      "tex": "F = \\frac{\\text{between}/(k - 1)}{\\text{within}/(N - k)}"
+    },
+    {
+      "type": "prose",
+      "text": "If all groups have the same true mean, both top and bottom estimate the same variance, and $F$ is about 1. If they differ, $F$ is larger. With two groups $F = t^2$."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Source",
+        "Sum of squares",
+        "Degrees of freedom",
+        "Mean square",
+        "$F$"
+      ],
+      "rows": [
+        [
+          "Between",
+          "60",
+          "2",
+          "30",
+          "6.0"
+        ],
+        [
+          "Within",
+          "135",
+          "27",
+          "5",
+          "–"
+        ],
+        [
+          "Total",
+          "195",
+          "29",
+          "–",
+          "–"
+        ]
+      ],
+      "caption": "An example with 3 groups of 10. The 5% limit for F(2, 27) is 3.35, so the means differ by more than chance easily explains."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "After the F test"
+    },
+    {
+      "type": "prose",
+      "text": "A large $F$ says that some means differ. It does not say which. To compare all pairs, use Tukey's method, which allows for the number of comparisons. If you had a few particular comparisons in mind beforehand, make those only, and say so."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it assumes"
+    },
+    {
+      "type": "prose",
+      "text": "Independent errors, equal spread in each group, and roughly normal errors. The first matters most, and no calculation will save you if it fails. Ten leaves from one plant are not ten plants. The third matters least when groups are not tiny. If spreads are unequal, use Welch's version."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two factors at once"
+    },
+    {
+      "type": "prose",
+      "text": "Vary temperature (low, high) and pressure (low, high), and run all four combinations. This is a factorial design. Each main effect uses every run, so you learn about both factors from the same data. And you can see an interaction: whether the effect of temperature depends on the pressure."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Yield",
+        "Low pressure",
+        "High pressure"
+      ],
+      "rows": [
+        [
+          "Low temperature",
+          "60",
+          "72"
+        ],
+        [
+          "High temperature",
+          "64",
+          "90"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Raising temperature gains 4 at low pressure and 18 at high. The main effect of temperature is the average, 11. The interaction is half the difference, 7. Changing one factor at a time from the first corner would have found gains of 4 and 12 and missed that together they give 30."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/statistics/interaction.svg",
+      "alt": "Two line plots of yield against temperature with one line for each pressure. In the left plot the lines are parallel. In the right plot the high-pressure line climbs much more steeply.",
+      "caption": "Parallel lines mean no interaction. The right-hand plot shows the table above."
+    },
+    {
+      "type": "prose",
+      "text": "With $k$ factors at two levels there are $2^k$ runs. When that is too many, a carefully chosen fraction still estimates the main effects, at the price of mixing them with some interactions."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Blocks"
+    },
+    {
+      "type": "prose",
+      "text": "If batches of material differ, run every treatment in each batch and take out the batch differences as another source in the table. They no longer inflate the error. \"Block what you can, randomise what you cannot\" is the traditional advice (#/probability/statistics/experiment-design)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One idea underneath"
+    },
+    {
+      "type": "prose",
+      "text": "ANOVA is regression with indicator variables, and any statistics program treats it so. When groups are a sample from many, such as schools or patients, treat their effects as random. The resulting multilevel model pulls the estimates of small groups towards the overall mean, by just enough to improve them on average."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nfrom scipy import stats\nrng = np.random.default_rng(5)\ng = [rng.normal(m, 2.2, 10) for m in (20, 21, 24)]\nall_ = np.concatenate(g); grand = all_.mean()\nbetween = sum(len(a) * (a.mean() - grand)**2 for a in g); within = sum(((a - a.mean())**2).sum() for a in g)\nprint(\"split is exact:\", np.isclose(between + within, ((all_ - grand)**2).sum()))\nF = (between / 2) / (within / 27)\nprint(\"F =\", round(F, 2), \" p =\", round(stats.f.sf(F, 2, 27), 5), \" scipy:\", round(stats.f_oneway(*g).statistic, 2))"
+    },
+    {
+      "type": "problem",
+      "title": "Fill in the table",
+      "text": "Four groups of 6 have between-groups sum of squares 90 and total 290. Find $F$.",
+      "solution": [
+        "Within: 200 on 20 degrees of freedom, so 10. Between: 90 on 3, so 30."
+      ],
+      "answer": "3.0 (the 5% limit for F(3, 20) is 3.10, so just short)"
+    },
+    {
+      "type": "problem",
+      "title": "Interaction",
+      "text": "Yields are 10, 14 (factor B low; A low, high) and 13, 17 (B high; A low, high). Is there an interaction?",
+      "solution": [
+        "A adds 4 at either level of B."
+      ],
+      "answer": "No"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Box, G. E. P., Hunter, J. S. & Hunter, W. G. (2005), Statistics for Experimenters, chapters 4 to 6; Montgomery, D. C. (2019), Design and Analysis of Experiments, 10th ed., Wiley; Fisher, R. A. (1925), Statistical Methods for Research Workers, Oliver & Boyd."
+    }
+  ]
+}

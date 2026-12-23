@@ -28,8 +28,25 @@ import * as gameTheory from "./game-theory.js";
 import * as general from "./general.js";
 import * as advancedMath from "./advanced-math.js";
 import * as discreteMath from "./discrete-math.js";
+import * as fsm from "./fractals-stats-mechanics.js";
 
 export const SIMS = {
+  "fractal-curve": fsm.fractalCurve,
+  "box-count": fsm.boxCount,
+  "quadratic-orbit": fsm.quadraticOrbit,
+  "midpoint-ridge": fsm.midpointRidge,
+  "ci-coverage": fsm.ciCoverage,
+  "false-alarms": fsm.falseAlarms,
+  "regression-to-mean": fsm.regressionToMean,
+  "power-curve": fsm.powerCurve,
+  "collider-stars": fsm.colliderStars,
+  "beta-update": fsm.betaUpdate,
+  "projectile-drag": fsm.projectileDrag,
+  "pendulum-phase": fsm.pendulumPhase,
+  "coupled-pendulums": fsm.coupledPendulums,
+  "effective-potential": fsm.effectivePotential,
+  "kepler-orbit": fsm.keplerOrbit,
+  "tumbling-book": fsm.tumblingBook,
   "gauss-sum": discreteMath.gaussSum,
   "cf-error": discreteMath.cfError,
   "prime-count": discreteMath.primeCount,

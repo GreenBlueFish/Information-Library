@@ -39,6 +39,8 @@
  *   line). Non-finite x/y values are skipped so a simulation gap does not throw.
  *   A point with `move: true` lifts the pen: the line jumps to it without
  *   joining it to the previous point (for separate marks such as spike stems).
+ * @property {boolean} [dots]  Draw with a thicker pen, for series made of
+ *   separate zero-length marks (scatter plots).
  * @property {string} [label]  Human label shown in the legend. When omitted the
  *   series is labeled positionally ("Series 1", "Series 2", …).
  */
@@ -159,7 +161,7 @@ function normalizeSeries(series) {
     const label = s && typeof s.label === "string" && s.label.length > 0
       ? s.label
       : `Series ${i + 1}`;
-    return { points, label };
+    return { points, label, dots: s?.dots === true };
   });
 }
 
@@ -209,7 +211,7 @@ function buildSvg(list, axes = {}) {
   if (titles) svg.appendChild(titles);
 
   for (let i = 0; i < list.length; i++) {
-    const node = buildSeriesPath(list[i].points, project, seriesColorIndex(i), list[i].label);
+    const node = buildSeriesPath(list[i].points, project, seriesColorIndex(i), list[i].label, list[i].dots);
     if (node) svg.appendChild(node);
   }
 
@@ -346,7 +348,7 @@ function buildAxisTitles(area, axes) {
  * @param {string} label
  * @returns {SVGPathElement | null}
  */
-function buildSeriesPath(points, project, colorIndex, label) {
+function buildSeriesPath(points, project, colorIndex, label, dots = false) {
   if (points.length === 0) return null;
   const path = document.createElementNS(SVG_NS, "path");
   path.setAttribute("class", `plot-series--${colorIndex}`);
@@ -356,7 +358,7 @@ function buildSeriesPath(points, project, colorIndex, label) {
   // so the line is not flooded — a presentation attribute would lose to the
   // stylesheet rule, an inline style wins.
   path.style.fill = "none";
-  path.setAttribute("stroke-width", "2");
+  path.setAttribute("stroke-width", dots ? "5" : "2");
   path.setAttribute("stroke-linejoin", "round");
   path.setAttribute("stroke-linecap", "round");
   path.setAttribute("d", pointsToPath(points, project));

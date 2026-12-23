@@ -32,7 +32,7 @@ const IDENT = {
   tau: "τ", upsilon: "υ", phi: "ϕ", varphi: "φ", chi: "χ", psi: "ψ", omega: "ω",
   Gamma: "Γ", Delta: "Δ", Theta: "Θ", Lambda: "Λ", Xi: "Ξ", Pi: "Π",
   Sigma: "Σ", Upsilon: "Υ", Phi: "Φ", Psi: "Ψ", Omega: "Ω",
-  ell: "ℓ", hbar: "ℏ", infty: "∞", partial: "∂", nabla: "∇", emptyset: "∅",
+  ell: "ℓ", hbar: "ℏ", aleph: "ℵ", infty: "∞", partial: "∂", nabla: "∇", emptyset: "∅",
   Re: "ℜ", Im: "ℑ",
 };
 /** Greek capitals are upright in TeX. */
@@ -43,7 +43,7 @@ const UPRIGHT_IDENT = new Set(["Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi", 
 const OPS = {
   cdot: "·", times: "×", div: "÷", pm: "±", mp: "∓", ast: "∗", star: "⋆", circ: "∘",
   bullet: "∙", approx: "≈", sim: "∼", simeq: "≃", cong: "≅", equiv: "≡", propto: "∝",
-  ne: "≠", neq: "≠", mid: "∣", nmid: "∤", setminus: "∖", le: "≤", leq: "≤", ge: "≥", geq: "≥", ll: "≪", gg: "≫",
+  ne: "≠", neq: "≠", mid: "∣", nmid: "∤", vdash: "⊢", models: "⊨", setminus: "∖", le: "≤", leq: "≤", ge: "≥", geq: "≥", ll: "≪", gg: "≫",
   lt: "<", gt: ">", in: "∈", notin: "∉", subset: "⊂", subseteq: "⊆", supset: "⊃", supseteq: "⊇", cup: "∪", cap: "∩",
   to: "→", rightarrow: "→", leftarrow: "←", Rightarrow: "⇒", Leftarrow: "⇐",
   leftrightarrow: "↔", Leftrightarrow: "⇔", mapsto: "↦", uparrow: "↑", downarrow: "↓",
