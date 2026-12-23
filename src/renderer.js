@@ -1095,7 +1095,8 @@ function renderMathBlock(block, mountEl) {
  * a native <details> element so the reader opens it only when ready. `hint` is a
  * string; `solution` is a string or an array of strings (one paragraph each) and
  * `answer` (optional) is a short final result shown in bold at the end. All text
- * is written via `textContent`. A problem with no `solution` shows no reveal.
+ * is written via `textContent`. A problem
+ * with an `answer` and no `solution` reveals the answer alone.
  *
  * @param {ContentBlock} block
  * @param {HTMLElement} mountEl
@@ -1115,6 +1116,7 @@ function renderProblemBlock(block, mountEl) {
   if (typeof block?.hint === "string" && block.hint) reveal("Show hint", [block.hint]);
   const sol = Array.isArray(block?.solution) ? block.solution : typeof block?.solution === "string" ? [block.solution] : [];
   if (sol.length) reveal("Show solution", sol, block.answer);
+  else if (typeof block?.answer === "string" && block.answer) reveal("Show answer", [], block.answer);
   mountEl.appendChild(container);
 }
 

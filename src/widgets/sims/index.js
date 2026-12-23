@@ -29,8 +29,33 @@ import * as general from "./general.js";
 import * as advancedMath from "./advanced-math.js";
 import * as discreteMath from "./discrete-math.js";
 import * as fsm from "./fractals-stats-mechanics.js";
+import * as modern from "./modern-physics.js";
 
 export const SIMS = {
+  "shared-energy": modern.sharedEnergy,
+  "engine-cycle": modern.engineCycle,
+  "maxwell-speeds": modern.maxwellSpeeds,
+  "heat-capacity": modern.heatCapacity,
+  "quantum-occupancy": modern.quantumOccupancy,
+  "vdw-isotherm": modern.vdwIsotherm,
+  "ising-lattice": modern.isingLattice,
+  "boost-diagram": modern.boostDiagram,
+  "kinetic-energy": modern.kineticEnergy,
+  "star-trip": modern.starTrip,
+  "gr-potential": modern.grPotential,
+  "light-path": modern.lightBending,
+  "gw-chirp": modern.gwChirp,
+  "running-couplings": modern.runningCouplings,
+  "z-resonance": modern.zResonance,
+  "neutrino-oscillation": modern.neutrinoOscillation,
+  "higgs-potential": modern.higgsPotential,
+  "energy-loss": modern.energyLoss,
+  "binding-curve": modern.bindingCurve,
+  "decay-chain": modern.decayChain,
+  "reactor-step": modern.reactorStep,
+  "xenon": modern.xenon,
+  "fusion-rate": modern.fusionRates,
+  "decay-heat": modern.decayHeat,
   "fractal-curve": fsm.fractalCurve,
   "box-count": fsm.boxCount,
   "quadratic-orbit": fsm.quadraticOrbit,

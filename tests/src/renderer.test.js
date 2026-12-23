@@ -198,6 +198,13 @@ describe("renderer", () => {
       expect(p.textContent).toBe("Hello world");
     });
 
+    it("problem → an answer is always reachable, with or without worked steps", () => {
+      const reveals = (b) => { const m = mount(); renderBlock({ type: "problem", text: "Q", ...b }, m); return m.children[0].children.filter((c) => c.tagName === "DETAILS").map((d) => [d.children[0].textContent, d.children[d.children.length - 1].textContent]); };
+      expect(JSON.stringify(reveals({ solution: ["step"], answer: "42" }))).toBe('[["Show solution","42"]]');
+      expect(JSON.stringify(reveals({ solution: [], answer: "42" }))).toBe('[["Show answer","42"]]');
+      expect(JSON.stringify(reveals({}))).toBe("[]");
+    });
+
     it("table → .block--table with a header row, body rows and a caption", () => {
       const m = mount();
       renderBlock({ type: "table", columns: ["A", "B"], rows: [["1", "2"], ["3", 4]], caption: "Cap" }, m);
