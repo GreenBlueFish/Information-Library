@@ -1,0 +1,227 @@
+{
+  "title": "The Ising Model",
+  "intro": "Take a grid of arrows, each up or down. Neighbours prefer to agree. Heat shakes them. That is the whole model. It is the simplest thing known to have a real phase transition, and it has been used for magnets, alloys, gases, neurons, opinions and images.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The rules"
+    },
+    {
+      "type": "math",
+      "tex": "E = -J\\sum_{\\text{neighbours}} s_is_j - h\\sum_i s_i, \\qquad s_i = \\pm 1"
+    },
+    {
+      "type": "prose",
+      "text": "$J > 0$ makes neighbours agree, and $h$ is an outside field. A state has probability $e^{-E/kT}/Z$. Wilhelm Lenz proposed it in 1920, and his student Ernst Ising solved the chain in his thesis of 1924."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Lattice",
+        "Transition at $kT_c/J$",
+        "Known by"
+      ],
+      "rows": [
+        [
+          "Chain (1D)",
+          "None above zero",
+          "Ising, exactly"
+        ],
+        [
+          "Square (2D)",
+          "2.269",
+          "Lars Onsager, exactly (1944)"
+        ],
+        [
+          "Cube (3D)",
+          "4.5115",
+          "Simulation, to about seven figures"
+        ],
+        [
+          "Every spin joined to every other",
+          "Number of neighbours $z$, with coupling $J$",
+          "Mean-field theory, exactly"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why the chain fails and the square works"
+    },
+    {
+      "type": "prose",
+      "text": "Start with all arrows up. In a chain, turning over everything to the right of some point breaks a single bond and costs $2J$. There are many places to do it. The entropy gained always wins, and long-range order dies at any temperature above zero. Ising guessed, wrongly, that the same holds in more dimensions."
+    },
+    {
+      "type": "prose",
+      "text": "In a square, turning over a patch costs $2J$ for every unit of its border. A large patch costs a lot. A closed border of length $\\ell$ can be drawn in fewer than about $3^\\ell$ ways, so its free energy is at least $2J\\ell - kT\\ell\\ln 3$. At low temperature that is positive for every length, and big patches are rare. Rudolf Peierls gave this argument in 1936."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Seeing it"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/thermodynamics/ising.png",
+      "alt": "Three square panels of black and white dots. The left one, below the critical temperature, is almost all one colour with small specks. The middle one, at the critical temperature, has patches of every size. The right one, above it, is fine-grained noise.",
+      "caption": "A square lattice of 256 × 256 spins at kT/J = 2.0, 2.269 and 3.0. In the middle there are patches of every size."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Magnetisation of the square lattice",
+        "params": [
+          {
+            "key": "size",
+            "label": "side of the simulated grid",
+            "control": "select",
+            "options": [
+              "8",
+              "16",
+              "32"
+            ],
+            "default": "16"
+          },
+          {
+            "key": "sweeps",
+            "label": "sweeps at each temperature",
+            "control": "range",
+            "min": 100,
+            "max": 1000,
+            "step": 100,
+            "default": 400
+          },
+          {
+            "key": "seed",
+            "label": "random seed",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "ising-lattice",
+          "xLabel": "temperature (kT/J)",
+          "yLabel": "average size of the magnetisation per spin",
+          "yMin": 0.0,
+          "yMax": 1.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The line is the exact result for an infinite lattice, announced by Onsager and proved by C. N. Yang in 1952:"
+    },
+    {
+      "type": "math",
+      "tex": "m = \\left[ 1 - \\sinh^{-4}\\left( \\frac{2J}{kT} \\right) \\right]^{1/8} \\quad (T < T_c), \\qquad \\sinh\\frac{2J}{kT_c} = 1"
+    },
+    {
+      "type": "prose",
+      "text": "The dots are a simulation. A small grid has no true transition, and its curve is smeared. Make it larger and it closes in on the exact one."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How to simulate it"
+    },
+    {
+      "type": "prose",
+      "text": "The sum over states has $2^N$ terms. The method of Metropolis and his co-authors (1953) wanders among the states so that each is visited as often as it should be. Pick a spin. Work out the change of energy $\\Delta E$ if it flips. If it is negative, flip. If not, flip with probability $e^{-\\Delta E/kT}$."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import math, random\ndef ising(L, T, sweeps, seed=1):\n    r = random.Random(seed); s = [[1] * L for _ in range(L)]; total = 0.0\n    p = {d: math.exp(-d / T) for d in (4, 8)}          # chance to flip uphill\n    for sweep in range(sweeps):\n        for _ in range(L * L):\n            i, j = r.randrange(L), r.randrange(L)\n            d = 2 * s[i][j] * (s[i-1][j] + s[(i+1) % L][j] + s[i][j-1] + s[i][(j+1) % L])\n            if d <= 0 or r.random() < p[d]: s[i][j] = -s[i][j]\n        if sweep >= sweeps // 4: total += abs(sum(map(sum, s))) / L**2\n    return total / (sweeps - sweeps // 4)\nfor T in (1.8, 2.27, 3.0):\n    print(T, round(ising(16, T, 600), 3))"
+    },
+    {
+      "type": "prose",
+      "text": "Close to $T_c$ single flips take very long to change the large patches. Cluster methods, by Swendsen and Wang (1987) and Wolff (1989), turn over whole patches at once."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three dimensions"
+    },
+    {
+      "type": "prose",
+      "text": "For most of a century nobody had an exact solution on the cubic lattice, and several published ones turned out to be wrong. The exponents are known very precisely all the same. The conformal bootstrap, which uses only symmetry and consistency, gives $\\beta = 0.32642$."
+    },
+    {
+      "type": "prose",
+      "text": "On 18 December 2026 Li, Li, Qi and Sun posted a preprint that claims an exact solution, with exact expressions for the critical temperature and the magnetisation, and with its main theorems checked in the proof assistant Lean. When this page was written, a few days later, we found no independent assessment. Treat it as a claim until others have gone through it, in particular whether the statements checked by the computer mean what the paper says."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where else"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Field",
+        "What the arrows are"
+      ],
+      "rows": [
+        [
+          "Alloys",
+          "Which of two kinds of atom is on a site"
+        ],
+        [
+          "Gases",
+          "Site full or empty: the lattice gas, with the same transition as boiling"
+        ],
+        [
+          "Memory",
+          "Neurons on or off, with $J$ differing from pair to pair: the Hopfield network (#/brain/computational-neuroscience/computation/associative-memory)"
+        ],
+        [
+          "Retina",
+          "Which cells fire together"
+        ],
+        [
+          "Optimisation",
+          "Many hard problems can be written as finding the lowest energy of an Ising model with mixed couplings"
+        ],
+        [
+          "Quantum",
+          "Add a sideways field and the arrows become qubits (#/quantum/many-body/spin-models)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "If the couplings have random signs, no arrangement pleases every bond. Such a spin glass has a vast number of nearly equal valleys. Giorgio Parisi's solution of one version was part of his Nobel Prize in 2021."
+    },
+    {
+      "type": "problem",
+      "title": "Critical temperature",
+      "text": "Solve $\\sinh(2J/kT_c) = 1$.",
+      "solution": [
+        "$kT_c/J = 2/\\ln(1 + \\sqrt 2) = 2/0.8814$"
+      ],
+      "hint": "$\\sinh^{-1}1 = \\ln(1 + \\sqrt{2})$",
+      "answer": "2.269"
+    },
+    {
+      "type": "problem",
+      "title": "Mean field",
+      "text": "Replace the neighbours of a spin by their average $m$, so $m = \\tanh(zJm/kT)$. When is there a solution besides zero?",
+      "solution": [
+        "The slope on the right is $zJ/kT$ and must exceed 1."
+      ],
+      "hint": "Compare slopes at $m = 0$.",
+      "answer": "$kT < zJ$. For the square lattice that would be 4, far above the true 2.269, since it ignores fluctuations."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Onsager, L. (1944), Crystal statistics I, Physical Review 65, 117; Yang, C. N. (1952), The spontaneous magnetization of a two-dimensional Ising model, Physical Review 85, 808; Metropolis, N. et al. (1953), Equation of state calculations by fast computing machines, Journal of Chemical Physics 21, 1087; Ferrenberg, A. M., Xu, J. & Landau, D. P. (2018), Pushing the limits of Monte Carlo simulations for the three-dimensional Ising model, Physical Review E 97, 043301; Kos, F. et al. (2016), Precision islands in the Ising and O(N) models, Journal of High Energy Physics 2016(8), 36; Li, J., Li, Y., Qi, Y. & Sun, H.-Y. (2026), An exact solution to the three-dimensional Ising model: the arithmetic construction, arXiv:2612.31314 (preprint)."
+    }
+  ]
+}

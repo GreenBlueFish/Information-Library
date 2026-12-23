@@ -56,7 +56,8 @@ function fire(el, type) {
 function disturb(box) {
   for (const select of box.querySelectorAll("select")) {
     const options = [...select.querySelectorAll("option")];
-    const other = options[options.length - 1];
+    const last = options[options.length - 1];
+    const other = last && select.value === last.value ? options[0] : last; // always a different choice
     if (!other) continue;
     for (const o of options) o.selected = o === other;
     if (select.value !== other.value) select.value = other.value;
@@ -64,7 +65,8 @@ function disturb(box) {
     fire(select, "change");
   }
   for (const input of box.querySelectorAll("input")) {
-    input.value = input.value === input.getAttribute("max") ? input.getAttribute("min") : input.getAttribute("max") ?? "1";
+    const [lo, hi] = ["min", "max"].map((k) => input.getAttribute(k) || String(input[k] ?? "")); // some DOMs keep only the property
+    input.value = input.value === (hi || "1") ? lo || "0" : hi || "1";
     fire(input, "input");
     fire(input, "change");
   }
