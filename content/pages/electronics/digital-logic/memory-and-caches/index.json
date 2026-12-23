@@ -1,0 +1,188 @@
+{
+  "title": "Memory and Caches",
+  "intro": "Memory can be fast, large or cheap, but not all at once. Computers use several kinds together, and a simple trick makes the whole look almost as fast as the fastest and as large as the largest.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The hierarchy"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Level",
+        "Typical size",
+        "Typical time to reach",
+        "If one clock tick were one second"
+      ],
+      "rows": [
+        [
+          "Register",
+          "About 1 KB",
+          "0 to 1 cycle",
+          "Now"
+        ],
+        [
+          "L1 cache",
+          "32 to 64 KB per core",
+          "About 4 cycles",
+          "4 seconds"
+        ],
+        [
+          "L2 cache",
+          "0.5 to 2 MB",
+          "About 15 cycles",
+          "15 seconds"
+        ],
+        [
+          "L3 cache",
+          "10 to 100 MB",
+          "About 50 cycles",
+          "1 minute"
+        ],
+        [
+          "Main memory (DRAM)",
+          "8 to 64 GB",
+          "About 300 cycles",
+          "5 minutes"
+        ],
+        [
+          "SSD",
+          "1 TB",
+          "About 300,000 cycles",
+          "3 or 4 days"
+        ]
+      ],
+      "caption": "Rounded values for a desktop processor. They vary from chip to chip."
+    },
+    {
+      "type": "prose",
+      "text": "Caches use SRAM, which stores a bit in a loop of transistors, usually six. Main memory uses DRAM, one transistor and one tiny capacitor per bit. DRAM is far denser and cheaper, but the charge leaks away, so every row must be rewritten many times a second."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why caching works"
+    },
+    {
+      "type": "prose",
+      "text": "Programs do not use memory at random."
+    },
+    {
+      "type": "list",
+      "items": [
+        "Locality in time: something used now is likely to be used again soon.",
+        "Locality in space: something near it is likely to be used soon too."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "So when the processor needs a byte, the cache keeps a copy, and it fetches a whole block of neighbours with it, usually 64 bytes. If the data is already there it is a hit. If not, it is a miss, and the processor waits."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Average time"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{average time} = \\text{hit time} + \\text{miss rate} \\times \\text{miss penalty}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Average memory access time",
+        "params": [
+          {
+            "key": "l1",
+            "label": "L1 hit time (cycles)",
+            "control": "range",
+            "min": 1,
+            "max": 8,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "l2",
+            "label": "L2 hit time (cycles)",
+            "control": "range",
+            "min": 8,
+            "max": 30,
+            "step": 1,
+            "default": 15
+          },
+          {
+            "key": "l2miss",
+            "label": "L2 misses that go to memory (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 30
+          },
+          {
+            "key": "mem",
+            "label": "memory time (cycles)",
+            "control": "range",
+            "min": 100,
+            "max": 500,
+            "step": 25,
+            "default": 300
+          }
+        ],
+        "config": {
+          "sim": "cache-amat",
+          "xLabel": "L1 miss rate (%)",
+          "yLabel": "average time (cycles)",
+          "yMin": 0.0,
+          "yMax": 40.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Notice how steep the line is. Going from 2% misses to 4% can matter more than a faster clock."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "You can feel it in code"
+    },
+    {
+      "type": "prose",
+      "text": "Both loops below add up the same table. In C, rows are stored one after another."
+    },
+    {
+      "type": "code",
+      "lang": "c",
+      "source": "for (int i = 0; i < N; i++)        // fast: walks along each row\n    for (int j = 0; j < N; j++)\n        sum += a[i][j];\n\nfor (int j = 0; j < N; j++)        // slow: jumps to a new row every step\n    for (int i = 0; i < N; i++)\n        sum += a[i][j];"
+    },
+    {
+      "type": "prose",
+      "text": "For a large table of 4-byte numbers, the first misses once every 16 numbers, since 16 of them fit in a 64-byte block. The second may miss every time. It is often several times slower, for the same arithmetic."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Virtual memory"
+    },
+    {
+      "type": "prose",
+      "text": "Each program believes it has the whole memory to itself. The processor and operating system translate its made-up (virtual) addresses to real ones in chunks called pages, usually 4 KB. This keeps programs from reading each other's data, and lets rarely used pages move out to the SSD."
+    },
+    {
+      "type": "problem",
+      "title": "Work it out",
+      "text": "L1 hits take 4 cycles. 5% of accesses miss, and each miss costs 100 cycles. What is the average?",
+      "solution": [
+        "4 + 0.05 × 100 = 9."
+      ],
+      "answer": "9 cycles. A miss only one time in twenty more than doubles the average."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Harris, S. L. & Harris, D. (2021), Digital Design and Computer Architecture, chapter 8; Hennessy, J. L. & Patterson, D. A. (2017), Computer Architecture: A Quantitative Approach, 6th ed., Morgan Kaufmann, chapter 2; Drepper, U. (2007), What Every Programmer Should Know About Memory (free online)."
+    }
+  ]
+}

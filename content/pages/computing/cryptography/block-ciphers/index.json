@@ -1,0 +1,191 @@
+{
+  "title": "Block Ciphers",
+  "intro": "A block cipher takes a key and a fixed-size block, 128 bits for AES, and scrambles it reversibly. Think of the key as choosing one shuffle from a vast collection of shuffles of all $2^{128}$ blocks. A good one cannot be told apart from a random shuffle.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Confusion and diffusion"
+    },
+    {
+      "type": "prose",
+      "text": "Shannon named the two ingredients. Confusion makes the relation between key and ciphertext complicated, using small nonlinear lookup tables called S-boxes. Diffusion spreads each input bit over the whole block. Neither is strong alone. Repeat both many times, mixing in part of the key each round, and weak pieces make a strong whole."
+    },
+    {
+      "type": "prose",
+      "text": "Diffusion is easy to test: flip one input bit and about half the output bits should flip. This is the avalanche effect."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How one flipped bit spreads through a toy cipher",
+        "params": [
+          {
+            "key": "sbox",
+            "label": "nonlinear S-box",
+            "control": "select",
+            "options": [
+              "on",
+              "off"
+            ],
+            "default": "on"
+          },
+          {
+            "key": "mix",
+            "label": "bit mixing",
+            "control": "select",
+            "options": [
+              "on",
+              "off"
+            ],
+            "default": "on"
+          },
+          {
+            "key": "bit",
+            "label": "which input bit to flip",
+            "control": "range",
+            "min": 0,
+            "max": 63,
+            "step": 1,
+            "default": 17
+          }
+        ],
+        "config": {
+          "sim": "avalanche",
+          "xLabel": "round",
+          "yLabel": "bits changed (of 64)",
+          "yMin": 0.0,
+          "yMax": 64.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Turn off mixing and the change never leaves its small group of bits. Turn off the S-box and the spreading remains, but the cipher is now linear: the pattern of change is the same for every message and key, so it falls to simple algebra (#/math/linear-algebra/solving-systems)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Feistel networks"
+    },
+    {
+      "type": "prose",
+      "text": "Split the block into halves $L$ and $R$. Each round does"
+    },
+    {
+      "type": "math",
+      "tex": "L' = R, \\qquad R' = L \\oplus F(R, k_i)"
+    },
+    {
+      "type": "prose",
+      "text": "It can be undone whatever $F$ is, by running the rounds backwards. DES (1977) used 16 such rounds with a 56-bit key. The design held up well, but the key did not: in 1998 a purpose-built machine found one in under three days."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Inside AES"
+    },
+    {
+      "type": "prose",
+      "text": "AES was chosen in 2001 after an open competition won by Joan Daemen and Vincent Rijmen's Rijndael. It views the block as a 4×4 grid of bytes and repeats 10 rounds (12 or 14 for longer keys):"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Step",
+        "What it does",
+        "Purpose"
+      ],
+      "rows": [
+        [
+          "SubBytes",
+          "Replaces each byte using an S-box built from inverses in the field GF(2⁸)",
+          "Confusion"
+        ],
+        [
+          "ShiftRows",
+          "Slides row $i$ left by $i$ places",
+          "Spreads across columns"
+        ],
+        [
+          "MixColumns",
+          "Multiplies each column by a fixed matrix over GF(2⁸)",
+          "Spreads within a column"
+        ],
+        [
+          "AddRoundKey",
+          "XORs in 128 bits derived from the key",
+          "Brings in the secret"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "After two rounds every byte depends on every input byte. The last round leaves out MixColumns. After more than twenty years the best attack on full AES-128 saves only a factor of about four over trying every key. Processors have AES instructions that run it at gigabytes per second, without the lookup tables that leak information through cache timing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Modes"
+    },
+    {
+      "type": "prose",
+      "text": "A block cipher handles 16 bytes. A mode says how to handle more."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Mode",
+        "Idea",
+        "Verdict"
+      ],
+      "rows": [
+        [
+          "ECB",
+          "Encrypt each block alone",
+          "Never: equal blocks give equal ciphertext, so patterns show"
+        ],
+        [
+          "CBC",
+          "XOR each block with the previous ciphertext",
+          "Old. Needs a random start value and a separate integrity check"
+        ],
+        [
+          "CTR",
+          "Encrypt a counter to make a keystream, XOR with the message",
+          "Good, but only hides"
+        ],
+        [
+          "GCM",
+          "CTR plus an authentication tag",
+          "The usual choice today"
+        ],
+        [
+          "XTS",
+          "Block position mixed in",
+          "For disk encryption"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "# ECB leaks repetition. A stand-in \"cipher\" is enough to show it.\nimport hashlib\nE = lambda k, b: hashlib.sha256(k + b).digest()[:4].hex()\nblocks = [b\"WHITE___\", b\"WHITE___\", b\"BLACK___\", b\"WHITE___\"]\nprint(\"ECB\", [E(b\"key\", b) for b in blocks])\nprint(\"CTR-like\", [E(b\"key\", bytes([i]) + b) for i, b in enumerate(blocks)])"
+    },
+    {
+      "type": "problem",
+      "title": "Birthday limit",
+      "text": "With a 64-bit block, after about how many blocks under one key do you expect two ciphertext blocks to collide in CBC? How much data is that?",
+      "solution": [
+        "$2^{32}$ blocks of 8 bytes is 34 GB."
+      ],
+      "hint": "Collisions appear near the square root of the number of values.",
+      "answer": "About $2^{32}$ blocks, 34 GB. This made 64-bit ciphers unsafe for long connections (the Sweet32 attack, 2016)."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Daemen, J. & Rijmen, V. (2020), The Design of Rijndael, 2nd ed., Springer; NIST (2001, updated 2023), FIPS 197: Advanced Encryption Standard; Bogdanov, A., Khovratovich, D. & Rechberger, C. (2011), Biclique cryptanalysis of the full AES, ASIACRYPT 2011; Bhargavan, K. & Leurent, G. (2016), On the practical (in-)security of 64-bit block ciphers, ACM CCS 2016."
+    }
+  ]
+}

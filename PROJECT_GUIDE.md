@@ -86,7 +86,7 @@ Where content, code, CSS, and governance material live:
 │       ├── registry.js          # registerWidget(type, mountFn) + mountWidget(spec, container).
 │       ├── plot.js              # Shared plotting primitive (makePlot) used by widget types.
 │       ├── sims/                # Simulators parameter-plot runs via `config.sim` (§7.1):
-│       │                        #   neurons, plasticity, coding, cortex, foundations, neurotheory; index.js names them.
+│       │                        #   neurons, plasticity, coding, cortex, foundations, neurotheory, general; index.js names them.
 │       ├── sim-kit.js           # Shared kit for simulation widgets: frame, controls, buttons,
 │       │                        #   readout, SVG stage, seeded RNG, play/pause ticker (§7.3).
 │       └── types/               # One module per widget type; each self-registers on import.
@@ -117,6 +117,9 @@ Where content, code, CSS, and governance material live:
 │       ├── math/                # calculus/, game-theory/, the transforms, eigenvalues/.
 │       ├── finance/             # investing/.
 │       ├── games/               # poker/, racing/.
+│       ├── physics/             # electromagnetism/.
+│       ├── computing/           # cryptography/.
+│       ├── outdoors/            # rock-climbing/.
 │       └── credits/             # The one Image Credits page (hidden from the nav).
 ├── STYLE_GUIDE.md               # Governance doc #1 — visual standards.
 ├── PROJECT_GUIDE.md             # Governance doc #2 — this file: organization + how to extend.
@@ -300,6 +303,8 @@ sign as `\$`. `code` blocks are never touched.
 - Functions: `\exp`, `\ln`, `\log`, `\sin`, `\max`, `\lim`; operators `\sum`,
   `\int`, `\prod` with limits; `\left( ... \right)` for tall brackets.
 - Words and units: `\text{ mV}`, `\mathrm{GBW}`; spaces `\,` `\;` `\quad`.
+- Modular arithmetic and norms: `7^{10} \equiv 1 \pmod{11}`, `a \bmod n`,
+  `\lVert x \rVert`.
 - Accents: `\hat{x}`, `\bar{x}`, `\tilde{x}`, `\dot{x}`, `\vec{x}`.
 - Matrices: `\begin{pmatrix} a & b \\ c & d \end{pmatrix}`, also `bmatrix`
   (square brackets), `vmatrix` (determinant bars), `Vmatrix`, `Bmatrix`, plain

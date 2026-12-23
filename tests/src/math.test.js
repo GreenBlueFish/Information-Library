@@ -39,6 +39,14 @@ describe("math › MathML", () => {
     expect(html("\\sqrt{x}").includes("<msqrt><mi>x</mi></msqrt>")).toBe(true);
     expect(html("\\sqrt[3]{x}").includes("<mroot><mi>x</mi><mn>3</mn></mroot>")).toBe(true);
   });
+  it("keeps the spaces at the ends of \\text", () => {
+    expect(/(\u00a0|&nbsp;|&#160;)mV/.test(html("5 \\text{ mV}"))).toBe(true);
+  });
+  it("draws modular arithmetic and norm bars", () => {
+    expect(html("a \\equiv b \\pmod{97}").includes("<mtext>mod</mtext>")).toBe(true);
+    expect(html("222 \\bmod 10").includes("<mtext>mod</mtext>")).toBe(true);
+    expect(html("\\lVert x \\rVert").split("‖").length).toBe(3);
+  });
   it("draws binomial coefficients as a bracketed fraction with no bar", () => {
     const out = html("\\binom{52}{2}");
     expect(/<mfrac linethickness="0">(<mrow>)?<mn>52<\/mn>(<\/mrow>)?(<mrow>)?<mn>2<\/mn>/.test(out)).toBe(true);

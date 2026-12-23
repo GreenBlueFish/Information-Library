@@ -1,0 +1,112 @@
+{
+  "title": "Stream Ciphers and Authenticated Encryption",
+  "intro": "A stream cipher stretches a short key into a long random-looking keystream and XORs it with the message. It is a one-time pad whose pad comes from a formula. It inherits the pad's great weakness: never use the same keystream twice.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Nonces"
+    },
+    {
+      "type": "prose",
+      "text": "To encrypt many messages with one key, add a nonce, a number used once. The keystream depends on both. The nonce is not secret and travels with the message, but if it repeats, the two messages can be XORed together exactly as on #/computing/cryptography/perfect-secrecy. In 2017 the KRACK attack forced Wi-Fi devices to reuse nonces, breaking a protocol that had been proven secure under the assumption that they would not."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "ChaCha20"
+    },
+    {
+      "type": "prose",
+      "text": "Daniel Bernstein's ChaCha20 (2008) fills a 4×4 grid of 32-bit words with constants, the key, a counter and the nonce. It then applies 20 rounds of one small operation, the quarter round, and adds the starting grid back in."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "M = 0xffffffff\nrotl = lambda x, n: ((x << n) | (x >> (32 - n))) & M\ndef quarter(a, b, c, d):\n    a = (a + b) & M; d = rotl(d ^ a, 16)\n    c = (c + d) & M; b = rotl(b ^ c, 12)\n    a = (a + b) & M; d = rotl(d ^ a, 8)\n    c = (c + d) & M; b = rotl(b ^ c, 7)\n    return a, b, c, d\nprint([hex(x) for x in quarter(0x11111111, 0x01020304, 0x9b8d6f43, 0x01234567)])\n# RFC 8439 test vector: 0xea2a92f4 0xcb1cf8ce 0x4581472e 0x5881c4bb"
+    },
+    {
+      "type": "prose",
+      "text": "It uses only addition, rotation and XOR (ARX). Addition supplies the nonlinearity, since carries are nonlinear. There are no tables, so running time does not depend on secret data, and it is fast on processors without AES instructions. The final addition of the starting grid matters: without it the rounds could simply be run backwards."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Encryption does not protect integrity"
+    },
+    {
+      "type": "prose",
+      "text": "Flip bit 5 of a stream-cipher ciphertext and bit 5 of the plaintext flips. An attacker who knows that a message says \"PAY 0100\" can turn it into \"PAY 9100\" without knowing the key. So a cipher needs a companion that detects changes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Authenticated encryption"
+    },
+    {
+      "type": "prose",
+      "text": "AEAD, authenticated encryption with associated data, does both jobs in one call. It gives a ciphertext and a tag, usually 128 bits. Decryption checks the tag first and returns nothing if it is wrong. The associated data, such as a packet header, is authenticated but not hidden."
+    },
+    {
+      "type": "prose",
+      "text": "ChaCha20-Poly1305 and AES-GCM share an idea for the tag. Treat the message blocks as coefficients of a polynomial and evaluate it at a secret point $r$:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{tag} = (m_1 r^n + m_2 r^{n-1} + \\cdots + m_n r) \\bmod p + s, \\qquad p = 2^{130} - 5"
+    },
+    {
+      "type": "prose",
+      "text": "Two different messages give different polynomials, which agree at only a few points out of about $2^{106}$ allowed values of $r$, so a forger without $r$ is almost certain to fail. This is information-theoretic security, but only if $r$ and $s$ are used for one message. Reusing a nonce in GCM is worse than losing privacy: it reveals the authentication key, and the attacker can forge messages from then on."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing a nonce"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Good for",
+        "Risk"
+      ],
+      "rows": [
+        [
+          "Counter",
+          "One sender with reliable memory",
+          "Repeats after a crash or a restored backup"
+        ],
+        [
+          "Random 96 bits",
+          "Fewer than about $2^{32}$ messages per key",
+          "Birthday collisions beyond that"
+        ],
+        [
+          "Random 192 bits (XChaCha20)",
+          "Practically any number",
+          "None in practice"
+        ],
+        [
+          "Misuse-resistant mode (AES-GCM-SIV)",
+          "When you cannot be sure",
+          "Repeats reveal only that two messages were equal"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Bit flipping",
+      "text": "A stream-ciphered byte is 0x3C and you know the plaintext is the character 0 (0x30). What ciphertext makes it decrypt to 9 (0x39)?",
+      "solution": [
+        "0x30 ⊕ 0x39 = 0x09, and 0x3C ⊕ 0x09 = 0x35."
+      ],
+      "hint": "XOR the ciphertext with the difference of the plaintexts.",
+      "answer": "0x35"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Nir, Y. & Langley, A. (2018), RFC 8439: ChaCha20 and Poly1305 for IETF Protocols; Bernstein, D. J. (2008), ChaCha, a variant of Salsa20; Vanhoef, M. & Piessens, F. (2017), Key Reinstallation Attacks: Forcing Nonce Reuse in WPA2, ACM CCS 2017; Joux, A. (2006), Authentication failures in NIST version of GCM."
+    }
+  ]
+}
