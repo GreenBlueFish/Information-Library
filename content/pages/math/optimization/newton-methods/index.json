@@ -1,0 +1,161 @@
+{
+  "title": "Newton's Method and Its Relatives",
+  "intro": "Gradient descent knows only which way is down. Newton's method also knows how the ground curves, so it can guess where the bottom is and jump there.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The step"
+    },
+    {
+      "type": "prose",
+      "text": "Replace $f$ near $x$ by its second-order expansion and go to the minimum of that:"
+    },
+    {
+      "type": "math",
+      "tex": "x_{k+1} = x_k - H^{-1}\\nabla f(x_k)"
+    },
+    {
+      "type": "prose",
+      "text": "In practice solve $Hd = -\\nabla f$ and never form the inverse. On a quadratic it arrives in one step, however badly conditioned. It does not matter how you scale the variables, because $H$ takes the scaling into account."
+    },
+    {
+      "type": "prose",
+      "text": "Near a minimum the number of correct digits doubles at each step:"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "f1 = lambda x: 2 * x - 2 / x**2          # derivative of x^2 + 2/x, minimum at x = 1\nf2 = lambda x: 2 + 4 / x**3\nx = 2.0\nfor k in range(6):\n    x -= f1(x) / f2(x)\n    print(k + 1, x, abs(x - 1))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What goes wrong"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Far from the minimum the quadratic model may be poor and the jump wild. So damp it with a line search.",
+        "Where $H$ has negative eigenvalues, the step may go uphill, to a saddle or a maximum. So add a multiple of the identity, $H + \\lambda I$. Large $\\lambda$ gives small gradient steps, and $\\lambda = 0$ gives Newton.",
+        "A trust region does this in a principled way. Minimise the model within a radius. If the real decrease matches the prediction, enlarge the radius. If not, shrink it.",
+        "For $n$ variables, $H$ has $n^2$ entries and solving costs $n^3/3$. At a million variables that is out of the question."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Quasi-Newton"
+    },
+    {
+      "type": "prose",
+      "text": "You can learn the curvature from the gradients you compute anyway. The change in gradient along a step $s$ tells you $Hs$. BFGS updates an approximation of $H^{-1}$ after every step so as to agree with this. L-BFGS stores only the last 10 to 20 steps and works for millions of variables."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Needs",
+        "Cost per step",
+        "Good for"
+      ],
+      "rows": [
+        [
+          "Gradient descent",
+          "Gradient",
+          "$n$",
+          "Very large, rough answers"
+        ],
+        [
+          "Conjugate gradient",
+          "Gradient",
+          "$n$",
+          "Large quadratics"
+        ],
+        [
+          "L-BFGS",
+          "Gradient",
+          "About $20n$",
+          "The default for smooth problems"
+        ],
+        [
+          "BFGS",
+          "Gradient",
+          "$n^2$",
+          "Up to a few thousand variables"
+        ],
+        [
+          "Newton",
+          "Gradient and Hessian",
+          "$n^3$",
+          "Small, high accuracy"
+        ],
+        [
+          "Gauss-Newton, Levenberg-Marquardt",
+          "Residuals and their Jacobian",
+          "$mn^2$",
+          "Curve fitting"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fitting curves"
+    },
+    {
+      "type": "prose",
+      "text": "For least squares with a nonlinear model, $f = \\frac{1}{2}\\sum r_i(x)^2$, the Hessian is $J^TJ$ plus terms containing the residuals. Drop those terms and you have Gauss-Newton, which needs only first derivatives. Levenberg-Marquardt adds $\\lambda I$. That is what SciPy's curve_fit uses by default when there are no bounds."
+    },
+    {
+      "type": "prose",
+      "text": "In statistics, using the expected Hessian gives Fisher scoring. In machine learning the same idea is called the natural gradient."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Interior point methods"
+    },
+    {
+      "type": "prose",
+      "text": "To handle constraints $g_i(x) \\le 0$, add a barrier that blows up at the edge:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{minimise } \\; t\\,f(x) - \\sum_i \\ln(-g_i(x))"
+    },
+    {
+      "type": "prose",
+      "text": "Solve by Newton for a small $t$, then raise $t$ and solve again, starting from where you were. The path leads through the interior to the solution. In practice 20 to 50 Newton steps are enough almost regardless of size. This made large convex problems routine in the 1990s."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Root finding"
+    },
+    {
+      "type": "prose",
+      "text": "Newton's method began as a way to solve equations: $x_{k+1} = x_k - f(x_k)/f'(x_k)$. For $x^2 = 2$ it gives $x \\leftarrow \\frac{x}{2} + \\frac{1}{x}$, known in Babylon. Circuit simulators solve for the voltages of nonlinear circuits in this way at every time step, with tricks to stop exponentials from overflowing."
+    },
+    {
+      "type": "problem",
+      "title": "One step",
+      "text": "Take one Newton step for $f = x^4$ from $x = 3$. How does it converge, and why not quadratically?",
+      "solution": [
+        "$x - \\frac{4x^3}{12x^2} = \\frac{2}{3}x = 2$."
+      ],
+      "answer": "It shrinks by $2/3$ each time. The second derivative is zero at the minimum."
+    },
+    {
+      "type": "problem",
+      "title": "Square root",
+      "text": "Take three steps for $\\sqrt{2}$ from $x = 1$.",
+      "solution": [],
+      "answer": "$1.5$, $1.41667$, $1.4142157$. The error falls from 0.09 to 0.002 to 0.000002."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Nocedal, J. & Wright, S. J. (2006), Numerical Optimization, chapters 4, 6, 7 and 10; Boyd, S. & Vandenberghe, L. (2004), Convex Optimization, chapters 9 and 11; Liu, D. C. & Nocedal, J. (1989), On the limited memory BFGS method for large scale optimization, Mathematical Programming 45, 503."
+    }
+  ]
+}

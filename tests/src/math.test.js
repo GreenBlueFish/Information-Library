@@ -44,6 +44,10 @@ describe("math › MathML", () => {
       if (![...html(t)].includes(c) && !html(t).includes(`&#${c.codePointAt(0)};`)) throw new Error(`${t}: ${html(t)}`);
     }
   });
+  it("strikes a relation after \\not", () => {
+    const text = (t) => texToMathML(document, t).textContent;
+    expect(text("a \\not\\equiv b")).toBe("a≢b"); expect(text("5 \\nmid 12")).toBe("5∤12");
+  });
   it("keeps the spaces at the ends of \\text", () => {
     expect(/(\u00a0|&nbsp;|&#160;)mV/.test(html("5 \\text{ mV}"))).toBe(true);
   });

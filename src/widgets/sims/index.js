@@ -27,8 +27,22 @@ import * as calculus from "./calculus.js";
 import * as gameTheory from "./game-theory.js";
 import * as general from "./general.js";
 import * as advancedMath from "./advanced-math.js";
+import * as discreteMath from "./discrete-math.js";
 
 export const SIMS = {
+  "gauss-sum": discreteMath.gaussSum,
+  "cf-error": discreteMath.cfError,
+  "prime-count": discreteMath.primeCount,
+  "zeta-waves": discreteMath.zetaWaves,
+  "winding-number": discreteMath.windingPlot,
+  "torus-knot": discreteMath.torusKnot,
+  "laplacian-modes": discreteMath.laplacianModes,
+  "giant-component": discreteMath.giantComponent,
+  "descent-path": discreteMath.descentPath,
+  "lp-region": discreteMath.lpRegion,
+  "sgd-loss": discreteMath.sgdLoss,
+  "bellman-sweep": discreteMath.bellmanSweep,
+  "annealing-walk": discreteMath.annealingWalk,
   "directional-slope": advancedMath.directionalSlope,
   "lagrange-contour": advancedMath.lagrangeContour,
   "grid-map": advancedMath.gridMap,

@@ -1,0 +1,168 @@
+{
+  "title": "Stochastic Gradient Descent",
+  "intro": "To train on a million examples, must you look at all of them before every step? No. A handful chosen at random points in roughly the right direction, and a thousand rough steps beat one careful one.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The method"
+    },
+    {
+      "type": "prose",
+      "text": "When the objective is an average, $f(x) = \\frac{1}{N}\\sum f_i(x)$, pick a random example (or a small batch $B$) and step along its gradient:"
+    },
+    {
+      "type": "math",
+      "tex": "x_{k+1} = x_k - \\eta_k\\,\\frac{1}{|B|}\\sum_{i \\in B}\\nabla f_i(x_k)"
+    },
+    {
+      "type": "prose",
+      "text": "On average this is the true gradient. The rest is noise with a standard deviation proportional to $1/\\sqrt{|B|}$. Four times the batch halves the noise and costs four times the work."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Noisy training",
+        "params": [
+          {
+            "key": "rate",
+            "label": "starting step size",
+            "control": "range",
+            "min": 0.02,
+            "max": 1,
+            "step": 0.02,
+            "default": 0.3
+          },
+          {
+            "key": "batch",
+            "label": "batch size",
+            "control": "range",
+            "min": 1,
+            "max": 64,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "decay",
+            "label": "schedule",
+            "control": "select",
+            "options": [
+              "constant",
+              "1 over k",
+              "cosine"
+            ],
+            "default": "constant"
+          },
+          {
+            "key": "seed",
+            "label": "random seed",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "sgd-loss",
+          "xLabel": "step",
+          "yLabel": "log₁₀ of the loss"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With a constant step the loss falls quickly at first and then rattles about at a floor. The floor is proportional to step size over batch size. Shrinking the step lowers it, and that is why training runs end with a decaying learning rate."
+    },
+    {
+      "type": "prose",
+      "text": "Robbins and Monro (1951) gave conditions for convergence: $\\sum\\eta_k = \\infty$, so that you can get anywhere, and $\\sum\\eta_k^2 < \\infty$, so that the noise dies out. $\\eta_k \\propto 1/k$ satisfies both. The error then falls as $1/k$ for strongly convex problems and $1/\\sqrt{k}$ for convex ones. That is slow in accuracy per step, but each step costs almost nothing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why it suits learning"
+    },
+    {
+      "type": "prose",
+      "text": "High accuracy on the training set is not the goal. The data are themselves a sample, so an optimisation error far below the statistical error is wasted. Bottou and Bousquet made this precise: with plenty of data and limited time, the crude method wins."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Adam"
+    },
+    {
+      "type": "prose",
+      "text": "Different weights can have gradients of very different size. Adam (2015) keeps running averages of each gradient $m$ and of its square $v$, and divides:"
+    },
+    {
+      "type": "math",
+      "tex": "x \\leftarrow x - \\eta\\,\\frac{\\hat{m}}{\\sqrt{\\hat{v}} + \\epsilon}"
+    },
+    {
+      "type": "prose",
+      "text": "The hats correct for starting the averages at zero. Each weight then moves by about $\\eta$ per step at most, whatever the scale of its gradient. The usual settings are $\\beta_1 = 0.9$, $\\beta_2 = 0.999$ and $\\eta = 0.001$. AdamW, which shrinks the weights separately, is the common default for transformers."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nrng = np.random.default_rng(0)\nA = rng.normal(size=(2000, 5)) * [1, 1, 10, 0.1, 3]        # badly scaled columns\nw_true = np.array([1.0, -2, 0.3, 5, 0.5]); b = A @ w_true\ndef train(adam, eta, steps=4000):\n    w, m, v = np.zeros(5), 0, 0\n    for k in range(1, steps + 1):\n        i = rng.integers(0, 2000, 32)\n        g = A[i].T @ (A[i] @ w - b[i]) / 32\n        if adam:\n            m, v = 0.9*m + 0.1*g, 0.999*v + 0.001*g*g\n            g = (m / (1 - 0.9**k)) / (np.sqrt(v / (1 - 0.999**k)) + 1e-8)\n        w -= eta * g\n    return np.abs(w - w_true).max()\nprint(\"SGD \", train(False, 0.01), \" Adam\", train(True, 0.01))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Practical notes"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Shuffle the data and go through it in passes (epochs). In practice it works a little better than drawing with replacement.",
+        "If you multiply the batch by $k$, try multiplying the step by $k$ too, up to a point, with a gradual warm-up.",
+        "Clip very large gradients, especially in recurrent networks.",
+        "The learning rate is the setting to tune first. Try values a factor of 3 apart.",
+        "Find the step at which training becomes unstable, and use somewhat less."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Noise as a feature"
+    },
+    {
+      "type": "prose",
+      "text": "In problems that are not convex, noise shakes the search out of sharp narrow valleys and lets it settle in wide flat ones. Wide minima often work better on new data, though how much of generalisation this explains is still debated. Networks with more weights than data points can fit anything, and yet the solutions found by gradient methods tend to be simple ones. For linear models started at zero this can be proved: gradient descent finds the solution of smallest norm."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Reducing the noise"
+    },
+    {
+      "type": "prose",
+      "text": "For a finite set of examples you can do better. SVRG and SAGA use stored gradients to cancel most of the noise, and converge geometrically at the cost of single examples. They are excellent for logistic regression. They have not displaced plain methods in deep learning."
+    },
+    {
+      "type": "problem",
+      "title": "Noise and batch",
+      "text": "A gradient estimate from 16 examples has a relative error of 40%. What batch gives 10%?",
+      "solution": [],
+      "answer": "256"
+    },
+    {
+      "type": "problem",
+      "title": "The floor",
+      "text": "For $f = \\frac{1}{2}x^2$ with gradient noise of variance $\\sigma^2$, find the long-run variance of $x$ with constant step $\\eta$.",
+      "solution": [
+        "$V = (1 - \\eta)^2V + \\eta^2\\sigma^2$, so $V = \\frac{\\eta\\sigma^2}{2 - \\eta}$."
+      ],
+      "hint": "$x \\leftarrow (1 - \\eta)x - \\eta\\xi$. Set the variance equal before and after.",
+      "answer": "About $\\eta\\sigma^2/2$ for small $\\eta$"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Robbins, H. & Monro, S. (1951), A stochastic approximation method, Annals of Mathematical Statistics 22, 400; Bottou, L., Curtis, F. E. & Nocedal, J. (2018), Optimization methods for large-scale machine learning, SIAM Review 60, 223; Kingma, D. P. & Ba, J. (2015), Adam: a method for stochastic optimization, ICLR 2015."
+    }
+  ]
+}

@@ -1,0 +1,209 @@
+{
+  "title": "Dynamic Programming",
+  "intro": "If the best route from Toronto to Montreal passes through Kingston, then its second half is the best route from Kingston to Montreal. That obvious remark, taken seriously, solves a huge range of problems that unfold in steps.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The principle"
+    },
+    {
+      "type": "prose",
+      "text": "Richard Bellman, 1950s: whatever the first decision, the remaining decisions must be best for the situation it leads to. So work backwards. Let $V(s)$ be the best total from state $s$ onwards:"
+    },
+    {
+      "type": "math",
+      "tex": "V(s) = \\min_{a}\\big( \\text{cost}(s, a) + V(\\text{next}(s, a)) \\big)"
+    },
+    {
+      "type": "prose",
+      "text": "Start from the end, where $V$ is known, and fill in a table. The work is the number of states times the number of choices, not the number of complete plans, which grows exponentially."
+    },
+    {
+      "type": "prose",
+      "text": "The art is choosing the state: everything about the past that matters for the future, and nothing more."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A first example"
+    },
+    {
+      "type": "prose",
+      "text": "Which items to pack within a weight limit? The state is (items still to consider, weight left):"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def knapsack(value, weight, limit):\n    best = [0] * (limit + 1)\n    for v, w in zip(value, weight):\n        for c in range(limit, w - 1, -1):         # downwards, so each item is used once\n            best[c] = max(best[c], best[c - w] + v)\n    return best[limit]\nprint(knapsack([60, 100, 120, 80, 30], [10, 20, 30, 15, 5], 50))"
+    },
+    {
+      "type": "prose",
+      "text": "With 100 items and limit 1000 that is $10^5$ steps instead of $2^{100}$. (It is not a polynomial method in the strict sense, because the limit 1000 takes only 10 bits to write.)"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Problem",
+        "State",
+        "Steps"
+      ],
+      "rows": [
+        [
+          "Shortest path without cycles",
+          "Vertex",
+          "Edges"
+        ],
+        [
+          "Edit distance, DNA alignment",
+          "Position in each string",
+          "$nm$"
+        ],
+        [
+          "Longest increasing subsequence",
+          "Last element",
+          "$n^2$, or $n\\log n$"
+        ],
+        [
+          "Best order to multiply matrices",
+          "Interval",
+          "$n^3$"
+        ],
+        [
+          "Decoding a noisy channel (Viterbi)",
+          "State of the encoder",
+          "Length × transitions"
+        ],
+        [
+          "Travelling salesman",
+          "Set visited, and last city",
+          "$n^2\\,2^n$, against $n!$"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "With chance"
+    },
+    {
+      "type": "prose",
+      "text": "If the next state is random, use the average. With rewards and a discount $\\gamma < 1$ this is a Markov decision process:"
+    },
+    {
+      "type": "math",
+      "tex": "V(s) = \\max_a \\Big( r(s, a) + \\gamma\\sum_{s'} P(s' \\mid s, a)\\,V(s') \\Big)"
+    },
+    {
+      "type": "prose",
+      "text": "Turning any guess of $V$ into the right side is a contraction with factor $\\gamma$. So repeating it converges to the unique answer from any start (#/math/real-analysis/metric-spaces). This is value iteration. When the probabilities are not known and must be learned from experience, you have reinforcement learning (#/brain/computational-neuroscience/computation/reinforcement-learning)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Value spreading back from a goal",
+        "params": [
+          {
+            "key": "sweeps",
+            "label": "sweeps of value iteration",
+            "control": "range",
+            "min": 0,
+            "max": 60,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "gamma",
+            "label": "discount γ",
+            "control": "range",
+            "min": 0.5,
+            "max": 0.99,
+            "step": 0.01,
+            "default": 0.9
+          },
+          {
+            "key": "slip",
+            "label": "chance of slipping back",
+            "control": "range",
+            "min": 0,
+            "max": 0.4,
+            "step": 0.02,
+            "default": 0.1
+          }
+        ],
+        "config": {
+          "sim": "bellman-sweep",
+          "xLabel": "position",
+          "yLabel": "value of being there",
+          "yMin": 0.0,
+          "yMax": 1.05
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Continuous control"
+    },
+    {
+      "type": "prose",
+      "text": "For a linear system $x_{k+1} = Ax_k + Bu_k$ with cost $\\sum x^TQx + u^TRu$, the value function is a quadratic, $V(x) = x^TPx$. The recursion becomes an equation for the matrix $P$ (Riccati), and the best control is linear feedback $u = -Kx$. This is LQR, a workhorse of control engineering (#/math/state-space/state-feedback)."
+    },
+    {
+      "type": "prose",
+      "text": "In continuous time the principle becomes a partial differential equation, Hamilton-Jacobi-Bellman. In mechanics the same equation describes how the action spreads, and in optics how wavefronts do."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The curse of dimensionality"
+    },
+    {
+      "type": "prose",
+      "text": "Bellman's own phrase. A state with 10 numbers, each on a grid of 100, has $10^{20}$ points. Ways round it:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Find a smaller state that is still sufficient.",
+        "Approximate $V$ with a function that has few parameters, such as a neural network.",
+        "Look ahead only a few steps from where you are, act, and repeat (model predictive control).",
+        "Sample the promising futures (Monte Carlo tree search, used in Go programs)."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Memo or table?"
+    },
+    {
+      "type": "prose",
+      "text": "Top-down: write the recursion and remember the results. It is easy, and visits only the states it needs. Bottom-up: fill the table in order. It is faster, and you can often keep only the last row. In Python the first is one line, functools.lru_cache."
+    },
+    {
+      "type": "problem",
+      "title": "Stairs",
+      "text": "You climb 10 stairs taking 1 or 2 at a time. How many ways?",
+      "solution": [
+        "1, 2, 3, 5, 8, 13, 21, 34, 55, 89."
+      ],
+      "hint": "$W(n) = W(n - 1) + W(n - 2)$.",
+      "answer": "89"
+    },
+    {
+      "type": "problem",
+      "title": "When to stop",
+      "text": "You may roll a die up to three times and keep the last roll. When should you stop, and what is the expected score?",
+      "solution": [
+        "With two left, keep 4, 5, 6: $\\frac{1}{2} \\cdot 5 + \\frac{1}{2} \\cdot 3.5 = 4.25$. With three left, keep 5 and 6: $\\frac{1}{3} \\cdot 5.5 + \\frac{2}{3} \\cdot 4.25 = 4.67$."
+      ],
+      "hint": "Work backwards. With one roll left the value is 3.5.",
+      "answer": "Keep 5 or 6 on the first roll, and 4 or more on the second. Expected 4.67."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bellman, R. (1957), Dynamic Programming, Princeton University Press; Bertsekas, D. P. (2017), Dynamic Programming and Optimal Control, 4th ed., Athena Scientific; Sutton, R. S. & Barto, A. G. (2018), Reinforcement Learning, 2nd ed., MIT Press (free online), chapters 3 and 4."
+    }
+  ]
+}

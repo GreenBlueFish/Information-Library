@@ -43,7 +43,7 @@ const UPRIGHT_IDENT = new Set(["Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi", 
 const OPS = {
   cdot: "·", times: "×", div: "÷", pm: "±", mp: "∓", ast: "∗", star: "⋆", circ: "∘",
   bullet: "∙", approx: "≈", sim: "∼", simeq: "≃", cong: "≅", equiv: "≡", propto: "∝",
-  ne: "≠", neq: "≠", mid: "∣", le: "≤", leq: "≤", ge: "≥", geq: "≥", ll: "≪", gg: "≫",
+  ne: "≠", neq: "≠", mid: "∣", nmid: "∤", setminus: "∖", le: "≤", leq: "≤", ge: "≥", geq: "≥", ll: "≪", gg: "≫",
   lt: "<", gt: ">", in: "∈", notin: "∉", subset: "⊂", subseteq: "⊆", supset: "⊃", supseteq: "⊇", cup: "∪", cap: "∩",
   to: "→", rightarrow: "→", leftarrow: "←", Rightarrow: "⇒", Leftarrow: "⇐",
   leftrightarrow: "↔", Leftrightarrow: "⇔", mapsto: "↦", uparrow: "↑", downarrow: "↓",
@@ -332,6 +332,11 @@ function parseCommand(p) {
   if (FUNCS.has(name)) return { t: "mi", v: name.replace(/^lim(?=sup|inf)/, "lim\u2009"), variant: "normal", fn: true, limits: LIMIT_FUNCS.has(name) };
 
   switch (name) {
+    case "not": { // \\not\\equiv: strike the relation that follows
+      const a = parseAtom(p);
+      if (a?.t !== "mo") throw new TexError("\\not needs a relation after it");
+      return { ...a, v: (a.v + "\u0338").normalize("NFC") };
+    }
     case "bmod": // a \bmod n: a spaced, upright "mod" between two numbers
       return { t: "row", c: [{ t: "space", w: 0.2222 }, { t: "mtext", v: "mod" }, { t: "space", w: 0.2222 }] };
     case "pmod": { // a \equiv b \pmod n: "(mod n)" set off to the right
