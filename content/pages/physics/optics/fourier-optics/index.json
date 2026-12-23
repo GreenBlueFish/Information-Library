@@ -1,0 +1,226 @@
+{
+  "title": "Fourier Optics",
+  "intro": "Put a transparent picture one focal length in front of a lens. One focal length behind it appears the picture's two-dimensional Fourier transform. The lens has done the sum at the speed of light.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why"
+    },
+    {
+      "type": "prose",
+      "text": "Any pattern of light can be built from plane waves in different directions. A fine grating sends light out steeply, a coarse one gently. So direction means fineness:"
+    },
+    {
+      "type": "math",
+      "tex": "\\sin\\theta_x = \\lambda f_x",
+      "caption": "f_x is the number of cycles per metre across the picture."
+    },
+    {
+      "type": "prose",
+      "text": "A lens brings each direction to its own point in the back focal plane. There, each spot is one frequency of the picture."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "In the focal plane",
+        "In the picture"
+      ],
+      "rows": [
+        [
+          "Centre",
+          "Average brightness"
+        ],
+        [
+          "Near the centre",
+          "Large, slow shapes"
+        ],
+        [
+          "Far out",
+          "Edges and fine detail"
+        ],
+        [
+          "A line of spots",
+          "A repeating pattern, across that line"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Far away from an opening you see its Fourier transform even without a lens. That is what Fraunhofer diffraction is."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Abbe's theory of images"
+    },
+    {
+      "type": "prose",
+      "text": "Ernst Abbe, working for Carl Zeiss in 1873, saw what this means. The lens must collect the orders sent out by the object, and then they interfere to make the image. A detail whose light misses the lens is simply not in the image. A grating shows as lines only if at least two of its orders get in."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A grating seen through a lens that lets in only some orders",
+        "params": [
+          {
+            "key": "m",
+            "label": "highest order let in",
+            "control": "range",
+            "min": 0,
+            "max": 15,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "stop",
+            "label": "block the centre",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          },
+          {
+            "key": "duty",
+            "label": "share of each line that is clear",
+            "control": "range",
+            "min": 0.2,
+            "max": 0.8,
+            "step": 0.05,
+            "default": 0.5
+          }
+        ],
+        "config": {
+          "sim": "abbe-image",
+          "xLabel": "position (periods of the grating)",
+          "yLabel": "brightness of the image"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With order 0 alone there is an even grey. With one order you get smooth stripes, with more the edges sharpen. Block the centre and only edges light up."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Changing the picture in its focal plane"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/optics/filtering.png",
+      "alt": "Two rows of three grey pictures. Top: a test picture of shapes with stripes over it, its bright dotted Fourier spectrum, and the same spectrum with some spots covered. Bottom: the picture blurred by keeping only the centre, its edges by blocking the centre, and the picture with the stripes gone.",
+      "caption": "The same picture after changes to its spectrum. Computed with the discrete transform."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Cover",
+        "Result"
+      ],
+      "rows": [
+        [
+          "All but the centre",
+          "Blur. A pinhole here cleans laser beams."
+        ],
+        [
+          "The centre",
+          "Edges only"
+        ],
+        [
+          "Two single spots",
+          "A pattern of stripes goes, and the rest stays"
+        ],
+        [
+          "A quarter-wave delay on the centre",
+          "Phase contrast"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The last is due to Frits Zernike. Living cells are clear: they delay light but do not absorb it, so they are invisible. Shifting the straight-through light by a quarter wave turns delay into brightness. He received the Nobel Prize in 1953."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Blur as a product"
+    },
+    {
+      "type": "prose",
+      "text": "The image is the object smeared with the picture of one point, the point spread function. In frequencies the smearing becomes a product (#/math/convolution):"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{image}(f) = \\text{object}(f) \\times \\text{OTF}(f)"
+    },
+    {
+      "type": "prose",
+      "text": "The size of this function, called the MTF, is what lens makers publish. For a round lens and ordinary light it falls smoothly to zero at $2\\text{NA}/\\lambda$. Beyond that nothing comes through, and no software can bring it back without assumptions about the object."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nn = 512; y, x = np.mgrid[-n//2:n//2, -n//2:n//2]\npupil = (x**2 + y**2 <= 40**2).astype(float)                 # a round opening\npsf = abs(np.fft.fftshift(np.fft.fft2(np.fft.ifftshift(pupil))))**2\nline = psf[n//2, n//2:] / psf.max()\ndark = next(i for i in range(1, 60) if line[i] < line[i-1] and line[i] < line[i+1])\nprint(\"first dark ring at\", round(dark * 80 / n, 2), \"lambda/D (exact 1.22)\")\nmtf = abs(np.fft.fft2(psf)); mtf /= mtf[0, 0]\nprint(\"contrast at half the cutoff:\", round(mtf[0, 40], 3), \"(exact 0.391)\")"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Past the limit"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Trick",
+        "Reaches"
+      ],
+      "rows": [
+        [
+          "Structured light",
+          "Light the sample with stripes, so that fine detail beats down to coarse",
+          "About half the usual limit"
+        ],
+        [
+          "STED",
+          "A ring of light switches off all but the middle of the spot",
+          "30 to 50 nm"
+        ],
+        [
+          "PALM, STORM",
+          "Let single molecules blink one by one and find the centre of each",
+          "About 20 nm"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Eric Betzig, Stefan Hell and William Moerner shared the 2014 chemistry prize for the last two. None breaks the law of diffraction. Each adds knowledge from elsewhere."
+    },
+    {
+      "type": "problem",
+      "title": "Focal plane",
+      "text": "A grating with 100 lines per mm is lit at 633 nm in front of a lens with $f = 200$ mm. How far apart are the spots?",
+      "solution": [
+        "$\\lambda f f_x = 633 \\times 10^{-9} \\times 0.2 \\times 10^5$"
+      ],
+      "answer": "12.7 mm"
+    },
+    {
+      "type": "problem",
+      "title": "Resolve",
+      "text": "What NA is needed to see a grating with a spacing of 0.4 µm in green light (550 nm), lit straight on?",
+      "solution": [
+        "The first order leaves at $\\sin\\theta = 550/400 > 1$"
+      ],
+      "answer": "None in air: the order cannot leave. With light coming in at a slant, two orders fit if NA is at least $\\lambda/2d = 0.69$."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Goodman, J. W. (2017), Introduction to Fourier Optics, 4th ed.; Abbe, E. (1873), Beiträge zur Theorie des Mikroskops und der mikroskopischen Wahrnehmung, Archiv für mikroskopische Anatomie 9, 413; Zernike, F. (1955), How I discovered phase contrast, Science 121, 345; Hell, S. W. & Wichmann, J. (1994), Breaking the diffraction resolution limit by stimulated emission, Optics Letters 19, 780."
+    }
+  ]
+}

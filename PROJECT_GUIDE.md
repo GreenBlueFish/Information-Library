@@ -86,7 +86,7 @@ Where content, code, CSS, and governance material live:
 │       ├── registry.js          # registerWidget(type, mountFn) + mountWidget(spec, container).
 │       ├── plot.js              # Shared plotting primitive (makePlot) used by widget types.
 │       ├── sims/                # Simulators parameter-plot runs via `config.sim` (§7.1):
-│       │                        #   neurons, plasticity, coding, cortex, foundations, neurotheory, general, advanced-math, discrete-math, fractals-stats-mechanics, modern-physics; index.js names them.
+│       │                        #   neurons, plasticity, coding, cortex, foundations, neurotheory, general, advanced-math, discrete-math, fractals-stats-mechanics, modern-physics, matter-light-flow-sound; index.js names them.
 │       ├── sim-kit.js           # Shared kit for simulation widgets: frame, controls, buttons,
 │       │                        #   readout, SVG stage, seeded RNG, play/pause ticker (§7.3).
 │       └── types/               # One module per widget type; each self-registers on import.
