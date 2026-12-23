@@ -1,0 +1,169 @@
+{
+  "title": "Linear Programming",
+  "intro": "A factory makes two products from limited labour and material. How much of each gives the most profit? If everything is proportional, it is a linear programme. The same form covers airline crews, diets, refineries and network flows.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "An example"
+    },
+    {
+      "type": "prose",
+      "text": "Chairs earn \\$30 and tables \\$50. A chair takes 1 hour of labour and 2 units of wood, and a table takes 2 hours and 1 unit. There are 40 hours and 50 units of wood."
+    },
+    {
+      "type": "math",
+      "tex": "\\text{maximise } 30x + 50y \\quad \\text{subject to} \\quad x + 2y \\le 40, \\quad 2x + y \\le 50, \\quad x, y \\ge 0"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The allowed region and a line of equal profit",
+        "params": [
+          {
+            "key": "hours",
+            "label": "labour hours",
+            "control": "range",
+            "min": 10,
+            "max": 80,
+            "step": 1,
+            "default": 40
+          },
+          {
+            "key": "wood",
+            "label": "units of wood",
+            "control": "range",
+            "min": 10,
+            "max": 100,
+            "step": 1,
+            "default": 50
+          },
+          {
+            "key": "px",
+            "label": "profit per chair",
+            "control": "range",
+            "min": 5,
+            "max": 100,
+            "step": 5,
+            "default": 30
+          },
+          {
+            "key": "py",
+            "label": "profit per table",
+            "control": "range",
+            "min": 5,
+            "max": 100,
+            "step": 5,
+            "default": 50
+          }
+        ],
+        "config": {
+          "sim": "lp-region",
+          "xLabel": "chairs x",
+          "yLabel": "tables y",
+          "yMin": 0.0,
+          "yMax": 40.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Each constraint cuts off a half-plane, and what is left is a polygon. Lines of equal profit are parallel. Push one outwards until it only just touches. It always touches at a corner (or along a whole edge). Here it is $x = 20$, $y = 10$, for \\$1100."
+    },
+    {
+      "type": "prose",
+      "text": "Change the profits a little and the best corner stays the same. Change them more and it jumps to another."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The simplex method"
+    },
+    {
+      "type": "prose",
+      "text": "In $n$ dimensions the region is a polytope, and its number of corners can be astronomical. George Dantzig's simplex method (1947) starts at a corner and moves along an edge to a better one until none is better. Since the problem is convex, that corner is the best of all."
+    },
+    {
+      "type": "prose",
+      "text": "In the worst case it can visit exponentially many corners. In practice it takes a small multiple of the number of constraints. Spielman and Teng explained this in 2004: if you jiggle the data slightly at random, the expected number of steps is polynomial."
+    },
+    {
+      "type": "prose",
+      "text": "Khachiyan showed in 1979 that the problem can always be solved in polynomial time, and Karmarkar in 1984 gave a practical interior point method. Good software offers both."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from scipy.optimize import linprog\nr = linprog(c=[-30, -50], A_ub=[[1, 2], [2, 1]], b_ub=[40, 50])     # minimises, so negate\nprint(r.x, -r.fun)\nprint(\"value of one more unit:\", -r.ineqlin.marginals)               # labour, wood"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Shadow prices"
+    },
+    {
+      "type": "prose",
+      "text": "The last line answers a manager's question: what is one more hour worth? The dual variables say \\$23.33 for an hour of labour and \\$3.33 for a unit of wood. Paying less than that for extra supplies is a good deal, as long as the best corner does not change. Constraints with slack have price 0. More at #/math/optimization/duality-and-kkt."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What fits in the form"
+    },
+    {
+      "type": "prose",
+      "text": "More than it seems:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Absolute values: minimise $|x|$ as minimise $t$ with $-t \\le x \\le t$.",
+        "Worst case: minimise $\\max_i(a_i^Tx + b_i)$ as minimise $t$ with each term $\\le t$.",
+        "Fitting a line with the least total absolute error, or the least greatest error.",
+        "Convex piecewise-linear costs, such as overtime rates that go up.",
+        "Network flows, shortest paths, and two-player zero-sum games (#/math/game-theory)."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "What does not fit: products of unknowns, fixed costs (\"pay 100 if you use it at all\"), and either-or choices. Those need integers (#/math/optimization/integer-programming)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When it goes wrong"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Infeasible: the constraints contradict each other. Solvers can point to a small conflicting set.",
+        "Unbounded: the profit can grow for ever, which means you forgot a constraint.",
+        "Degenerate: many constraints meet at one corner, and the method may stall for a while."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Corner by corner",
+      "text": "Maximise $3x + 2y$ with $x + y \\le 4$, $x + 3y \\le 6$, $x \\le 3$, $x, y \\ge 0$.",
+      "solution": [
+        "Values: 0, 9, 11, 4."
+      ],
+      "hint": "List the corners: $(0,0), (3,0), (3,1), (0,2)$. Is $x + 3y \\le 6$ satisfied at $(3, 1)$?",
+      "answer": "11 at $(3, 1)$, where three constraints meet"
+    },
+    {
+      "type": "problem",
+      "title": "Model it",
+      "text": "Write \"minimise the largest of $|x - 1|$ and $|x - 5|$\" as a linear programme and solve it.",
+      "solution": [
+        "Minimise $t$ with $-t \\le x - 1 \\le t$ and $-t \\le x - 5 \\le t$."
+      ],
+      "answer": "$x = 3$, $t = 2$"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bertsimas, D. & Tsitsiklis, J. N. (1997), Introduction to Linear Optimization, Athena Scientific; Dantzig, G. B. (1963), Linear Programming and Extensions, Princeton University Press; Spielman, D. A. & Teng, S.-H. (2004), Smoothed analysis of algorithms: why the simplex algorithm usually takes polynomial time, Journal of the ACM 51, 385."
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "title": "Gradient Descent",
+  "intro": "You are on a hillside in fog and want to get down. Feel which way the ground falls most steeply, take a step, and feel again. This is the oldest method there is (Cauchy, 1847), and with small changes it trains every large neural network.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The method"
+    },
+    {
+      "type": "math",
+      "tex": "x_{k+1} = x_k - \\eta\\,\\nabla f(x_k)"
+    },
+    {
+      "type": "prose",
+      "text": "The step size $\\eta$ (learning rate) is the only choice, and it matters greatly."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Rolling down a long valley",
+        "params": [
+          {
+            "key": "rate",
+            "label": "step size η",
+            "control": "range",
+            "min": 0.01,
+            "max": 0.21,
+            "step": 0.005,
+            "default": 0.15
+          },
+          {
+            "key": "momentum",
+            "label": "momentum β",
+            "control": "range",
+            "min": 0,
+            "max": 0.95,
+            "step": 0.05,
+            "default": 0
+          },
+          {
+            "key": "cond",
+            "label": "steepness ratio κ",
+            "control": "range",
+            "min": 1,
+            "max": 30,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "steps",
+            "label": "steps",
+            "control": "range",
+            "min": 5,
+            "max": 150,
+            "step": 5,
+            "default": 40
+          }
+        ],
+        "config": {
+          "sim": "descent-path",
+          "xLabel": "x (gentle direction)",
+          "yLabel": "y (steep direction)",
+          "yMin": -2.2,
+          "yMax": 2.2
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Here $f = \\frac{1}{2}(x^2 + \\kappa y^2)$. Each coordinate is multiplied by $1 - \\eta$ or $1 - \\eta\\kappa$ at every step. The steep direction limits the step: it diverges when $\\eta > 2/\\kappa$. The gentle direction then crawls. Raise $\\kappa$ and see how the path zigzags."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Conditioning"
+    },
+    {
+      "type": "prose",
+      "text": "The ratio of largest to smallest curvature, $\\kappa = L/\\mu$, is the condition number (#/math/linear-algebra/numerical-practice). With the best fixed step, the error shrinks each time by"
+    },
+    {
+      "type": "math",
+      "tex": "\\frac{\\kappa - 1}{\\kappa + 1}"
+    },
+    {
+      "type": "prose",
+      "text": "For $\\kappa = 100$ that is 0.98: about 115 steps for each factor of ten. This is why rescaling variables, or preconditioning, often helps more than a cleverer algorithm."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Function",
+        "Error after $k$ steps",
+        "With Nesterov's acceleration"
+      ],
+      "rows": [
+        [
+          "Convex, smooth",
+          "$\\propto 1/k$",
+          "$\\propto 1/k^2$"
+        ],
+        [
+          "Strongly convex",
+          "$\\propto (1 - 1/\\kappa)^k$",
+          "$\\propto (1 - 1/\\sqrt{\\kappa})^k$"
+        ],
+        [
+          "Convex with corners",
+          "$\\propto 1/\\sqrt{k}$",
+          "Not in general"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The right column cannot be beaten by any method that uses only gradients."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Momentum"
+    },
+    {
+      "type": "prose",
+      "text": "Give the walker some mass:"
+    },
+    {
+      "type": "math",
+      "tex": "v_{k+1} = \\beta v_k - \\eta\\nabla f(x_k), \\qquad x_{k+1} = x_k + v_{k+1}"
+    },
+    {
+      "type": "prose",
+      "text": "Steps along the valley add up, and steps across it cancel. Set $\\beta = 0.8$ in the plot. It turns $\\kappa$ into $\\sqrt{\\kappa}$, so for $\\kappa = 100$ you need about ten times fewer steps. Too much and it overshoots and circles, like an underdamped oscillator, which is exactly what it is."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing the step"
+    },
+    {
+      "type": "list",
+      "items": [
+        "If you know the largest curvature $L$, use $1/L$.",
+        "Backtracking line search: start with a large step and halve it until the function has dropped by at least a fixed share of what the slope promises. It is robust and needs no knowledge of $L$.",
+        "Watch the objective. If it rises, the step is too large. If it falls smoothly but very slowly, try a larger one or rescale."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Constraints and corners"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Projected gradient: take a step, then move to the nearest allowed point. This is practical when projecting is easy, as for boxes and balls.",
+        "Proximal methods handle terms with corners. For $\\lambda|x|$ the extra step is soft thresholding: move each coordinate towards 0 by $\\eta\\lambda$ and stop at 0. Used for the lasso, this is called ISTA."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Getting the gradient"
+    },
+    {
+      "type": "prose",
+      "text": "By hand it is error-prone. Finite differences need one evaluation for each variable. Automatic differentiation applies the chain rule to your code. In reverse mode it costs only a few times as much as evaluating $f$, however many variables there are. Backpropagation is that method. Always check a hand-written gradient against finite differences on a small case."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Not convex"
+    },
+    {
+      "type": "prose",
+      "text": "The method goes to a point where the gradient is zero, which could be a poor valley or, rarely, a saddle. Starting from random points it almost never stays at a saddle, but it can slow down near one for a long time."
+    },
+    {
+      "type": "problem",
+      "title": "Largest step",
+      "text": "For $f = \\frac{1}{2}(x^2 + 25y^2)$, what is the largest stable step? The best step? The shrink factor then?",
+      "solution": [
+        "$2/25$, $2/26$, $24/26$."
+      ],
+      "hint": "Best: $\\eta = 2/(L + \\mu)$.",
+      "answer": "0.08, 0.077, and 0.92 per step"
+    },
+    {
+      "type": "problem",
+      "title": "Two steps by hand",
+      "text": "Minimise $f = (x - 3)^2$ from $x = 0$ with $\\eta = 0.25$. Find the first two points.",
+      "solution": [
+        "$f' = 2(x - 3)$. $x_1 = 0 + 0.25 \\cdot 6 = 1.5$. $x_2 = 1.5 + 0.25 \\cdot 3$."
+      ],
+      "answer": "1.5 and 2.25: the distance halves each time"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Nocedal, J. & Wright, S. J. (2006), Numerical Optimization, chapters 2 and 3; Nesterov, Y. (2018), Lectures on Convex Optimization, 2nd ed., Springer; Polyak, B. T. (1964), Some methods of speeding up the convergence of iteration methods, USSR Computational Mathematics and Mathematical Physics 4, 1; Goh, G. (2017), Why momentum really works, Distill."
+    }
+  ]
+}

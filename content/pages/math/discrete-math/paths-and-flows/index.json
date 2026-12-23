@@ -1,0 +1,137 @@
+{
+  "title": "Shortest Paths and Flows",
+  "intro": "What is the quickest way from here to there, and how much can the network carry? The first question is asked billions of times a day by navigation apps. The second has one of the most beautiful answers in mathematics.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Shortest paths"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Edge lengths",
+        "Time"
+      ],
+      "rows": [
+        [
+          "Breadth-first search",
+          "All equal",
+          "$n + m$"
+        ],
+        [
+          "Dijkstra",
+          "Not negative",
+          "$m\\log n$ with a heap"
+        ],
+        [
+          "Bellman-Ford",
+          "May be negative. Detects negative cycles",
+          "$nm$"
+        ],
+        [
+          "Floyd-Warshall",
+          "All pairs at once",
+          "$n^3$"
+        ],
+        [
+          "A*",
+          "Not negative, with a lower bound on the distance left",
+          "Often far fewer steps"
+        ]
+      ],
+      "caption": "$n$ vertices and $m$ edges."
+    },
+    {
+      "type": "prose",
+      "text": "Dijkstra's idea: keep a set of vertices whose distance is settled. Repeatedly settle the nearest unsettled vertex, and update its neighbours. It is right because, when lengths are not negative, no detour through a farther vertex can be shorter."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import heapq\ndef dijkstra(graph, start):\n    dist, heap = {start: 0}, [(0, start)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > dist[u]: continue                    # an old entry\n        for v, w in graph[u].items():\n            if d + w < dist.get(v, float(\"inf\")):\n                dist[v] = d + w\n                heapq.heappush(heap, (d + w, v))\n    return dist\nprint(dijkstra({\"A\": {\"B\": 4, \"C\": 1}, \"C\": {\"B\": 2, \"D\": 7}, \"B\": {\"D\": 1}, \"D\": {}}, \"A\"))"
+    },
+    {
+      "type": "prose",
+      "text": "Longest paths are another matter. In general that problem is NP-hard. In a graph with arrows and no cycles it is easy, and it gives the critical path of a project, and the slowest path that limits a chip's clock."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Flow"
+    },
+    {
+      "type": "prose",
+      "text": "Each arrow has a capacity. Send as much as possible from a source $s$ to a sink $t$, so that at every other vertex what comes in goes out."
+    },
+    {
+      "type": "prose",
+      "text": "A cut splits the vertices into a part containing $s$ and a part containing $t$. Its capacity is the total of the arrows from the first to the second. Clearly no flow can exceed any cut. The max-flow min-cut theorem (Ford and Fulkerson, 1956) says that the best of each are equal:"
+    },
+    {
+      "type": "math",
+      "tex": "\\max \\text{ flow} = \\min \\text{ cut}"
+    },
+    {
+      "type": "prose",
+      "text": "Proof by algorithm. Look for a path from $s$ to $t$ along which more can be pushed. You may also push back along an arrow already in use, which cancels some of its flow. If there is such a path, push as much as it allows. If there is none, let $S$ be everything you can still reach from $s$. Every arrow out of $S$ is full and every arrow into it is empty. So the flow equals the capacity of that cut."
+    },
+    {
+      "type": "prose",
+      "text": "The cut is a certificate. If someone doubts that your flow is the best, show them the cut. This is a case of linear programming duality (#/math/optimization/duality-and-kkt). If all capacities are whole numbers, some best flow is whole too."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/discrete-math/max-flow.svg",
+      "alt": "A network from s to t through four middle vertices. Each arrow is labelled with flow over capacity. A dashed red line cuts the full arrows, whose capacities add up to the total flow.",
+      "caption": "A maximum flow of 9. The dashed cut crosses arrows with total capacity 9, so nothing better is possible."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Menger's theorem"
+    },
+    {
+      "type": "prose",
+      "text": "Give every edge capacity 1. The theorem then says that the greatest number of routes from $s$ to $t$ that share no edge equals the least number of edges whose removal separates them. There is a version for vertices. This is the exact meaning of \"how reliable is this network?\"."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Uses"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Matching workers to jobs (#/math/discrete-math/matching).",
+        "Image segmentation: pixels are vertices, similar neighbours are joined strongly, and the smallest cut separates object from background.",
+        "Deciding whether a team can still win the league.",
+        "Planning: choose projects with profits and prerequisites by a minimum cut."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Find the bottleneck",
+      "text": "s→a 5, s→b 4, a→b 3, a→t 3, b→t 6. Find the maximum flow.",
+      "solution": [
+        "The arrows out of $s$ carry at most 9 and the arrows into $t$ at most 9. Try 9: a gets 5, sends 3 to t and 2 to b. b gets 4 + 2 = 6 and sends 6."
+      ],
+      "hint": "Look for a small cut.",
+      "answer": "9"
+    },
+    {
+      "type": "problem",
+      "title": "Negative edges",
+      "text": "Why does Dijkstra fail with negative edges? Give an example with three vertices.",
+      "solution": [
+        "A→B 2, A→C 3, C→B −2. It settles B at distance 2, but A→C→B has length 1."
+      ],
+      "answer": "A settled vertex may later turn out to be closer"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Cormen, T. H. et al. (2022), Introduction to Algorithms, 4th ed., MIT Press, chapters 22 to 24; Ford, L. R. & Fulkerson, D. R. (1956), Maximal flow through a network, Canadian Journal of Mathematics 8, 399; Dijkstra, E. W. (1959), A note on two problems in connexion with graphs, Numerische Mathematik 1, 269."
+    }
+  ]
+}
