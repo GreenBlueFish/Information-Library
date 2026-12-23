@@ -1,0 +1,150 @@
+{
+  "title": "The ALU",
+  "intro": "The arithmetic logic unit does all the sums. It has no memory and no idea what it is for. Two numbers and an order go in, and a result comes out a moment later.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Compute everything, pick one"
+    },
+    {
+      "type": "prose",
+      "text": "Hardware is always on. So the ALU does not decide what to do. It does all of it at once, and a multiplexer picks the answer that was asked for."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/build-a-cpu/alu.svg",
+      "alt": "Inputs A and B go to four blocks: an adder, a row of AND gates, a row of OR gates, a row of XOR gates, and a shifter for A. B first passes XOR gates that can flip it for subtraction. All results enter a multiplexer, and three operation bits choose one. Below, carry and zero flags leave.",
+      "caption": "Inside the ALU."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One adder for two jobs"
+    },
+    {
+      "type": "prose",
+      "text": "In two's complement, $A - B = A + \\bar{B} + 1$: flip all bits of B and add one more. An XOR gate flips a bit when its other input is 1. And an adder has a spare carry input at its low end. So one signal sub does both:"
+    },
+    {
+      "type": "math",
+      "tex": "A \\pm B = A + (B \\oplus \\text{sub}) + \\text{sub}"
+    },
+    {
+      "type": "prose",
+      "text": "Eight XOR gates turn an adder into an adder and subtractor. This is one of the prettiest tricks in the machine."
+    },
+    {
+      "type": "prose",
+      "text": "For $9 - 4$: B is 00000100, flipped 11111011. $9 + 251 + 1 = 261$, that is 5 with a carry. The carry says: no borrow, so 9 ≥ 4."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "In Verilog"
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "module alu(input [2:0] op, input [7:0] a, b, output reg [7:0] y, output reg carry);\n  wire sub = (op == 3'd1);\n  wire [8:0] sum = {1'b0, a} + {1'b0, b ^ {8{sub}}} + {8'b0, sub};\n  always @(*) begin\n    carry = sum[8];\n    case (op)\n      3'd0, 3'd1: y = sum[7:0];\n      3'd2: y = a & b;\n      3'd3: y = a | b;\n      3'd4: y = a ^ b;\n      default: begin y = a >> 1; carry = a[0]; end\n    endcase\n  end\nendmodule"
+    },
+    {
+      "type": "prose",
+      "text": "{1'b0, a} puts a zero in front, so that the sum has nine bits and the ninth is the carry. {8{sub}} is sub repeated eight times. a[0] is the lowest bit, the one that falls off in a shift."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "From NAND alone"
+    },
+    {
+      "type": "prose",
+      "text": "Everything can be made from one kind of gate. Here is the adder and subtractor in Python, built from nothing but NAND, and tested on all 131,072 cases:"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "count = 0\ndef nand(a, b):\n    global count\n    count += 1\n    return 1 - (a & b)\ndef xor(a, b):\n    m = nand(a, b)\n    return nand(nand(a, m), nand(b, m))\ndef full_adder(a, b, c):\n    m = nand(a, b)\n    s = nand(nand(a, m), nand(b, m))\n    k = nand(s, c)\n    return nand(nand(s, k), nand(c, k)), nand(m, k)\ndef add_sub(a, b, sub):\n    carry, y = sub, 0\n    for i in range(8):\n        s, carry = full_adder(a >> i & 1, xor(b >> i & 1, sub), carry)\n        y |= s << i\n    return y, carry\nadd_sub(1, 2, 0)\nprint(\"gates used:\", count)\nok = all(add_sub(a, b, s) == (((a - b) if s else (a + b)) & 255, int(a >= b) if s else (a + b) >> 8)\n         for a in range(256) for b in range(256) for s in (0, 1))\nprint(\"all cases right:\", ok)"
+    },
+    {
+      "type": "prose",
+      "text": "It uses 104 NAND gates: nine for each full adder and four for each XOR."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How fast?"
+    },
+    {
+      "type": "prose",
+      "text": "The carry has to run through all eight bits, and the result must wait for it. In a simple chain each bit takes two gate delays or so. With 20 picoseconds a gate in a modern process, or 10 nanoseconds in the chips of the 1970s, that sets how fast the clock may tick (#/electronics/build-a-cpu/control-unit). Faster adders look ahead for the carry (#/electronics/digital-logic/combinational-circuits)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How long is the longest carry?",
+        "params": [
+          {
+            "key": "kind",
+            "label": "numbers added",
+            "control": "select",
+            "options": [
+              "random",
+              "worst case"
+            ],
+            "default": "random"
+          },
+          {
+            "key": "top",
+            "label": "widest adder shown",
+            "control": "range",
+            "min": 8,
+            "max": 64,
+            "step": 8,
+            "default": 64
+          },
+          {
+            "key": "trials",
+            "label": "random sums tried at each width",
+            "control": "range",
+            "min": 50,
+            "max": 1000,
+            "step": 50,
+            "default": 300
+          }
+        ],
+        "config": {
+          "sim": "carry-chain",
+          "xLabel": "bits in the adder",
+          "yLabel": "bits the carry travels"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "For random numbers the longest run of carries is short, about $\\log_2$ of the width. But the clock must wait for the worst case, such as 255 + 1. Early machines sometimes used this and let the adder say when it was done."
+    },
+    {
+      "type": "problem",
+      "title": "By hand",
+      "text": "What are result, Z and C for SUB with 5 and 9?",
+      "solution": [
+        "$5 + (255 - 9) + 1 = 252$, no ninth bit"
+      ],
+      "answer": "252, which is −4 in two's complement. Z = 0, C = 0: a borrow, so 5 < 9."
+    },
+    {
+      "type": "problem",
+      "title": "Overflow",
+      "text": "100 + 100 = 200 is right for plain numbers. For signed numbers it reads −56. How could hardware notice?",
+      "solution": [],
+      "hint": "Look at the signs of A, B and the result.",
+      "answer": "If A and B have the same sign and the result has the other one, it has overflowed. Many processors keep this as a flag V. Tiny leaves it out."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Patterson, D. A. & Hennessy, J. L. (2020), Computer Organization and Design, ch. 3 and appendix A; Burks, A. W., Goldstine, H. H. & von Neumann, J. (1946), Preliminary discussion of the logical design of an electronic computing instrument, Institute for Advanced Study; Nisan, N. & Schocken, S. (2021), The Elements of Computing Systems, ch. 2."
+    }
+  ]
+}

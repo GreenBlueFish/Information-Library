@@ -1,0 +1,282 @@
+{
+  "title": "The Instruction Set",
+  "intro": "Before any gate is drawn, make a promise to the programmer: these are the orders you can give, and this is exactly what each will do. That promise is the instruction set. Hardware can change behind it for decades.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How little is enough?"
+    },
+    {
+      "type": "prose",
+      "text": "A machine must be able to do four things: calculate, move data to and from memory, choose what to do next, and stop. Everything else is comfort. You could do with a single instruction, but programs would be long and slow. Sixteen fit nicely into 4 bits."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Code",
+        "Instruction",
+        "Does"
+      ],
+      "rows": [
+        [
+          "0",
+          "ADD rd, ra, rb",
+          "rd = ra + rb"
+        ],
+        [
+          "1",
+          "SUB rd, ra, rb",
+          "rd = ra − rb"
+        ],
+        [
+          "2",
+          "AND rd, ra, rb",
+          "Bit by bit and"
+        ],
+        [
+          "3",
+          "OR rd, ra, rb",
+          "Bit by bit or"
+        ],
+        [
+          "4",
+          "XOR rd, ra, rb",
+          "Bit by bit, 1 where they differ"
+        ],
+        [
+          "5",
+          "SHR rd, ra",
+          "Shift right by one: half"
+        ],
+        [
+          "6",
+          "LDI rd, n",
+          "Load the number n"
+        ],
+        [
+          "7",
+          "ADDI rd, n",
+          "rd = rd + n"
+        ],
+        [
+          "8",
+          "LD rd, ra",
+          "Read memory at address ra"
+        ],
+        [
+          "9",
+          "ST rd, ra",
+          "Write rd to memory at address ra"
+        ],
+        [
+          "10",
+          "JMP n",
+          "Go on at instruction n"
+        ],
+        [
+          "11",
+          "JZ n",
+          "Go there if the last result was zero"
+        ],
+        [
+          "12",
+          "JC n",
+          "Go there if the last sum carried over"
+        ],
+        [
+          "13",
+          "JAL rd, n",
+          "Go there, and keep the way back in rd"
+        ],
+        [
+          "14",
+          "JR ra",
+          "Go to the address in ra"
+        ],
+        [
+          "15",
+          "HLT",
+          "Stop"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two flags"
+    },
+    {
+      "type": "prose",
+      "text": "Calculations also set two single bits. Z is 1 if the result was zero. C is the carry out of the top bit. For SUB, C = 1 means that nothing had to be borrowed, so ra was at least as large as rb. For SHR it is the bit that fell off. After AND, OR and XOR it means nothing, so do not test it there. The jumps look at these flags, and so the machine can decide."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "To test",
+        "Write",
+        "Then"
+      ],
+      "rows": [
+        [
+          "a = b",
+          "SUB r0, a, b",
+          "JZ"
+        ],
+        [
+          "a ≥ b",
+          "SUB r0, a, b",
+          "JC"
+        ],
+        [
+          "a is odd",
+          "SHR r0, a",
+          "JC"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Here r0 is used as a waste bin. That is only a habit of ours. The hardware treats all registers alike."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sixteen bits"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/build-a-cpu/encoding.svg",
+      "alt": "Two rows of sixteen boxes. First row: four bits for the operation, three for rd, three for ra, three for rb and three unused. Second row: four bits for the operation, three for rd, one unused and eight for a number.",
+      "caption": "The two layouts. The same bits always mean the same thing where possible, which keeps the hardware simple."
+    },
+    {
+      "type": "prose",
+      "text": "ADD r3, r1, r2 becomes 0000 011 001 010 000, or 0650 in hexadecimal. LDI r1, 13 becomes 0110 001 0 00001101, or 620D."
+    },
+    {
+      "type": "prose",
+      "text": "Notice what was given up. A number in an instruction has 8 bits, so it can be any byte, but jumps reach only 256 places. There are 8 registers because three fields of 3 bits fit and three of 4 bits would not. Every instruction set is full of such trades."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is missing, and how to get by"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Missing",
+        "Instead"
+      ],
+      "rows": [
+        [
+          "Copy a register",
+          "OR rd, ra, ra"
+        ],
+        [
+          "Double",
+          "ADD rd, ra, ra"
+        ],
+        [
+          "Subtract a number n",
+          "ADDI rd, -n, since −1 is 255 in 8 bits"
+        ],
+        [
+          "Negate",
+          "LDI r0, 0 then SUB rd, r0, ra"
+        ],
+        [
+          "Turn all bits round",
+          "XOR with 255"
+        ],
+        [
+          "Multiply",
+          "A loop of shifts and adds"
+        ],
+        [
+          "Screen",
+          "A byte written to address 255 is printed"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The last trick is called memory-mapped output. Real machines do the same for screens, keyboards and sensors."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Real ones"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Set",
+        "Instructions",
+        "Registers",
+        "Length"
+      ],
+      "rows": [
+        [
+          "Tiny",
+          "16",
+          "8 of 8 bits",
+          "16 bits"
+        ],
+        [
+          "6502 (Apple II, 1977)",
+          "56",
+          "3 of 8 bits",
+          "1 to 3 bytes"
+        ],
+        [
+          "RISC-V, base set RV32I",
+          "40",
+          "32 of 32 bits (one is always 0)",
+          "32 bits"
+        ],
+        [
+          "x86-64",
+          "Well over a thousand",
+          "16 of 64 bits and many wide ones",
+          "1 to 15 bytes"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "RISC-V is open: anyone may build it without a licence. If you want to go on after Tiny, build that."
+    },
+    {
+      "type": "problem",
+      "title": "Encode it",
+      "text": "Write SUB r0, r2, r1 in binary and hexadecimal.",
+      "solution": [
+        "0001 000 010 001 000"
+      ],
+      "hint": "Operation 1, rd 0, ra 2, rb 1.",
+      "answer": "1088."
+    },
+    {
+      "type": "problem",
+      "title": "Decode it",
+      "text": "What does 7AFF do?",
+      "solution": [
+        "0111 101 0 11111111: operation 7, rd = 5, number 255"
+      ],
+      "answer": "ADDI r5, 255, which subtracts one from r5."
+    },
+    {
+      "type": "problem",
+      "title": "No NOT",
+      "text": "Write r2 = NOT r1 with two instructions.",
+      "solution": [],
+      "answer": "LDI r0, 255 then XOR r2, r1, r0."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Patterson, D. A. & Hennessy, J. L. (2020), Computer Organization and Design: RISC-V Edition, ch. 2; Waterman, A. & Asanović, K., eds. (2019), The RISC-V Instruction Set Manual, Volume I; MOS Technology (1976), MCS6500 Microcomputer Family Programming Manual."
+    }
+  ]
+}

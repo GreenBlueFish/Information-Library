@@ -1,0 +1,235 @@
+{
+  "title": "The Control Unit",
+  "intro": "We have an ALU, registers and memories, all joined by wires with switches. What is missing is somebody to set the switches. That is the control unit. In Tiny it is only a handful of gates.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A table of switches"
+    },
+    {
+      "type": "prose",
+      "text": "For each instruction, write down what every switch must do. A dash means that it does not matter, and that freedom saves gates."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Instruction",
+        "Write a register?",
+        "Take the result from",
+        "Write memory?",
+        "Set flags?",
+        "Next pc"
+      ],
+      "rows": [
+        [
+          "ADD to SHR",
+          "Yes",
+          "ALU",
+          "No",
+          "Yes",
+          "+1"
+        ],
+        [
+          "LDI",
+          "Yes",
+          "The number",
+          "No",
+          "No",
+          "+1"
+        ],
+        [
+          "ADDI",
+          "Yes",
+          "ALU",
+          "No",
+          "Yes",
+          "+1"
+        ],
+        [
+          "LD",
+          "Yes",
+          "Memory",
+          "No",
+          "No",
+          "+1"
+        ],
+        [
+          "ST",
+          "No",
+          "–",
+          "Yes",
+          "No",
+          "+1"
+        ],
+        [
+          "JMP",
+          "No",
+          "–",
+          "No",
+          "No",
+          "The number"
+        ],
+        [
+          "JZ, JC",
+          "No",
+          "–",
+          "No",
+          "No",
+          "The number if Z (or C), else +1"
+        ],
+        [
+          "JAL",
+          "Yes",
+          "pc + 1",
+          "No",
+          "No",
+          "The number"
+        ],
+        [
+          "JR",
+          "No",
+          "–",
+          "No",
+          "No",
+          "Register ra"
+        ],
+        [
+          "HLT",
+          "No",
+          "–",
+          "No",
+          "No",
+          "Stays"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Each column is a small logic function of the four operation bits. That is all there is to \"understanding\" an instruction."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The whole machine"
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "module tiny(input clk, input reset, input [15:0] instr, input [7:0] rdata,\n            output reg [7:0] pc, output [7:0] addr, wdata, output write, halted);\n  reg [7:0] regs [0:7];\n  reg z, c;\n  // decode\n  wire [3:0] op = instr[15:12];\n  wire [2:0] rd = instr[11:9], ra = instr[8:6], rb = instr[5:3];\n  wire [7:0] imm = instr[7:0];\n  wire is_alu = (op <= 4'd5), is_addi = (op == 4'd7);\n  // read and compute\n  wire [7:0] a = regs[is_addi ? rd : ra];\n  wire [7:0] b = is_addi ? imm : regs[rb];\n  wire [7:0] y;\n  wire carry;\n  alu alu0(is_addi ? 3'd0 : op[2:0], a, b, y, carry);\n  // memory\n  assign addr = a, wdata = regs[rd], write = (op == 4'd9) & ~reset;\n  assign halted = (op == 4'd15);\n  // what to write back, and where to go next\n  wire [7:0] next = pc + 8'd1;\n  wire load_reg = is_alu | is_addi | op == 4'd6 | op == 4'd8 | op == 4'd13;\n  wire [7:0] result = op == 4'd6 ? imm : op == 4'd8 ? rdata : op == 4'd13 ? next : y;\n  wire jump = op == 4'd10 | op == 4'd13 | (op == 4'd11 & z) | (op == 4'd12 & c);\n  always @(posedge clk)\n    if (reset) begin pc <= 0; z <= 0; c <= 0; end\n    else begin\n      pc <= halted ? pc : op == 4'd14 ? a : jump ? imm : next;\n      if (load_reg) regs[rd] <= result;\n      if (is_alu | is_addi) begin z <= (y == 0); c <= carry; end\n    end\nendmodule"
+    },
+    {
+      "type": "prose",
+      "text": "Read it from the top. Decode only gives names to groups of wires. Read and compute picks two values and hands them to the ALU. What to write back is the table above, written as conditions. The last block is the only place where anything is remembered. One tick, one instruction."
+    },
+    {
+      "type": "prose",
+      "text": "cond ? x : y means x if the condition holds, else y: a switch."
+    },
+    {
+      "type": "prose",
+      "text": "Yosys turns this into 512 gates and 74 flip-flops: 64 for the registers, 8 for the program counter and 2 flags."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How fast may it tick?"
+    },
+    {
+      "type": "prose",
+      "text": "The clock must wait for the longest path from flip-flop to flip-flop."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Where the time goes",
+        "params": [
+          {
+            "key": "mem",
+            "label": "reading a memory (ns)",
+            "control": "range",
+            "min": 0.2,
+            "max": 200,
+            "step": 0.2,
+            "default": 10
+          },
+          {
+            "key": "gate",
+            "label": "delay of one gate (ns)",
+            "control": "range",
+            "min": 0.02,
+            "max": 20,
+            "step": 0.02,
+            "default": 1
+          },
+          {
+            "key": "style",
+            "label": "design",
+            "control": "select",
+            "options": [
+              "one instruction per tick",
+              "pipeline of five"
+            ],
+            "default": "one instruction per tick"
+          }
+        ],
+        "config": {
+          "sim": "clock-path",
+          "xLabel": "step along the longest path",
+          "yLabel": "time so far (ns)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The slowest instruction is LD: fetch, read a register, read memory, write back. All the others must wait for it, even a jump. That is the price of doing one instruction in one tick."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way out",
+        "Idea"
+      ],
+      "rows": [
+        [
+          "Several short ticks",
+          "Each instruction takes only as many as it needs. Most processors before 1985 did this"
+        ],
+        [
+          "Pipeline",
+          "Start the next one while this one is still under way (#/electronics/digital-logic/pipelines-and-parallelism)"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fixed wires or a program inside"
+    },
+    {
+      "type": "prose",
+      "text": "Our control is hardwired. The other way is microcode: a small memory inside holds the switch settings, step by step, for each instruction. Maurice Wilkes proposed it in 1951. It makes complex instructions easy, and mistakes can be mended later. Your PC still loads microcode updates when it starts."
+    },
+    {
+      "type": "problem",
+      "title": "One more",
+      "text": "Suppose you want MOV rd, ra as an instruction. What would you change in the control unit, and would you do it?",
+      "solution": [],
+      "answer": "Write a register: yes. Result: from the a value, so the result switch needs another input. But all sixteen codes are taken, and OR rd, ra, ra does the same. Real assemblers accept MOV and write the other instruction for you."
+    },
+    {
+      "type": "problem",
+      "title": "Clock rate",
+      "text": "A memory takes 10 ns, the register file 3 ns, the ALU 9 ns, and storing 1 ns. How fast can ADD run? And LD?",
+      "solution": [
+        "ADD: $10 + 3 + 9 + 1 = 23$ ns. LD: $10 + 3 + 10 + 1 = 24$ ns."
+      ],
+      "answer": "43 MHz and 42 MHz. The clock must suit the slower."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Patterson, D. A. & Hennessy, J. L. (2020), Computer Organization and Design, ch. 4; Wilkes, M. V. (1951), The best way to design an automatic calculating machine, Manchester University Computer Inaugural Conference; Wolf, C., Yosys Open SYnthesis Suite."
+    }
+  ]
+}

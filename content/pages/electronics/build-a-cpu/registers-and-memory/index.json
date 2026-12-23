@@ -1,0 +1,182 @@
+{
+  "title": "Registers and Memory",
+  "intro": "An ALU forgets at once. To do two things in a row, a machine must remember what the first one gave. Tiny has a few fast places right beside the ALU, and larger, slower ones further off.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A register"
+    },
+    {
+      "type": "prose",
+      "text": "Eight flip-flops with a common clock hold one byte. But they would take in a new value at every tick. So each has a switch in front, called an enable: at the tick, take the new value if it is 1, or else keep the old."
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "always @(posedge clk)\n  if (enable) q <= d;"
+    },
+    {
+      "type": "prose",
+      "text": "posedge clk means: at the moment the clock goes up. The arrow <= means that all registers change together, each using the values from before the tick. That is why r1 = r2 and r2 = r1 can swap at the same time."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Eight of them"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/build-a-cpu/register-file.svg",
+      "alt": "Eight registers in a column. On the left a decoder turns the three bits of rd into one of eight enable lines. On the right two multiplexers, steered by ra and rb, each pick one of the eight outputs.",
+      "caption": "The register file: one door in, two doors out."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Part",
+        "Does",
+        "Cost for 8 × 8 bits"
+      ],
+      "rows": [
+        [
+          "Flip-flops",
+          "Hold the bits",
+          "64"
+        ],
+        [
+          "Decoder",
+          "Turns rd into one of eight enables",
+          "About 10 gates"
+        ],
+        [
+          "Two multiplexers",
+          "Send ra and rb to the ALU",
+          "14 two-way switches for each bit: 112"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The switches cost more than you would think. In large processors the register file is one of the hardest parts, since it must serve many readings and writings in every tick."
+    },
+    {
+      "type": "prose",
+      "text": "Two readings at once are needed because ADD takes two numbers. Tiny in fact reads three: ST needs the address and the value."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The program counter"
+    },
+    {
+      "type": "prose",
+      "text": "An 8-bit register that says which instruction is next. At each tick it takes one of these:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "When",
+        "Next value"
+      ],
+      "rows": [
+        [
+          "Mostly",
+          "pc + 1"
+        ],
+        [
+          "A jump that is taken",
+          "The number in the instruction"
+        ],
+        [
+          "JR",
+          "The value of a register"
+        ],
+        [
+          "HLT",
+          "Itself"
+        ],
+        [
+          "Reset",
+          "0"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Reset matters. When power comes on, flip-flops hold rubbish. The reset line puts the counter to zero, so that every start is the same. Our registers are not reset, so a program must not count on them being zero."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two memories"
+    },
+    {
+      "type": "prose",
+      "text": "Tiny keeps instructions and data apart, so it can fetch one and use the other in the same tick. This is called a Harvard machine. If both share one memory, it is a von Neumann machine. That is more flexible, since a program can load another program, but then the two compete for the same door. Your phone does both: separate caches near the core, one memory behind them (#/electronics/digital-logic/memory-and-caches)."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Memory",
+        "Holds",
+        "Speed",
+        "Bits in Tiny"
+      ],
+      "rows": [
+        [
+          "Registers",
+          "What is in use now",
+          "Within the tick",
+          "64"
+        ],
+        [
+          "Data memory",
+          "Lists, variables",
+          "Within the tick (in real chips slower)",
+          "2048"
+        ],
+        [
+          "Program memory",
+          "The program",
+          "Within the tick",
+          "4096"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A large memory is not made of flip-flops. Static memory uses six transistors for a bit, dynamic memory one transistor and a tiny capacitor."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Setup and hold"
+    },
+    {
+      "type": "prose",
+      "text": "A flip-flop needs its input to be steady for a moment before the tick and a moment after. If it changes just then, the output can hang between 0 and 1 for a while. This is called metastability. Inside Tiny, one clock drives everything and the slow paths are timed, so it cannot happen. A button pressed by a finger does not know our clock, and needs two flip-flops in a row to be safe."
+    },
+    {
+      "type": "problem",
+      "title": "Count the wires",
+      "text": "How many bits come out of a register file with 32 registers of 64 bits and two reading doors, and how many two-way switches does it need?",
+      "solution": [
+        "Out: $2 \\times 64 = 128$. Switches: $2 \\times 64 \\times 31$"
+      ],
+      "hint": "Picking 1 of 32 takes 31 two-way switches for each bit.",
+      "answer": "128 bits, and 3968 switches."
+    },
+    {
+      "type": "problem",
+      "title": "Same register",
+      "text": "ADD r1, r1, r1: reads r1 and writes r1 in the same tick. Why is there no trouble?",
+      "solution": [],
+      "answer": "The old value comes out during the tick. The new one is taken in only at its end, by which time the sum is done."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Patterson, D. A. & Hennessy, J. L. (2020), Computer Organization and Design, ch. 4 and appendix A; Harris, S. L. & Harris, D. (2021), Digital Design and Computer Architecture: RISC-V Edition, ch. 3 and 5; von Neumann, J. (1945), First Draft of a Report on the EDVAC."
+    }
+  ]
+}
