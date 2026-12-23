@@ -86,7 +86,7 @@ Where content, code, CSS, and governance material live:
 │       ├── registry.js          # registerWidget(type, mountFn) + mountWidget(spec, container).
 │       ├── plot.js              # Shared plotting primitive (makePlot) used by widget types.
 │       ├── sims/                # Simulators parameter-plot runs via `config.sim` (§7.1):
-│       │                        #   neurons, plasticity, coding, cortex, foundations, neurotheory, general; index.js names them.
+│       │                        #   neurons, plasticity, coding, cortex, foundations, neurotheory, general, advanced-math; index.js names them.
 │       ├── sim-kit.js           # Shared kit for simulation widgets: frame, controls, buttons,
 │       │                        #   readout, SVG stage, seeded RNG, play/pause ticker (§7.3).
 │       └── types/               # One module per widget type; each self-registers on import.
@@ -292,7 +292,8 @@ solution, answer), figure and math captions, the page `intro`, and glossary
 definitions may hold formulas in TeX: `$...$` inline, `$$...$$` for a display
 formula inside a paragraph. `src/math.js` turns them into native MathML (real
 subscripts, stacked fractions, roots) with no library. Write a literal dollar
-sign as `\$`. `code` blocks are never touched.
+sign as `\$`. To link to a page, write `Page Title (#/route)`; a bare `#/route` in a
+sentence also becomes a link, showing that page's title. `code` blocks are never touched.
 
 - Subscripts and superscripts: `V_{GS}`, `g_m`, `r_o^2`, `e^{-t/\tau}`. A
   run of letters in a script (`V_{GS}`, `C_{ox}`) is drawn upright as a label.

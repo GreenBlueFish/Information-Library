@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "../harness.js";
 import { ensureDom } from "../dom.js";
-import { parseTex, splitMath, texToMathML, appendRichText, TexError } from "../../src/math.js";
+import { parseTex, splitMath, texToMathML, appendRichText, setLinkTitles, TexError } from "../../src/math.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..", "..");
@@ -38,6 +38,11 @@ describe("math › MathML", () => {
     expect(html("\\frac{a}{b}").includes("<mfrac><mi>a</mi><mi>b</mi></mfrac>")).toBe(true);
     expect(html("\\sqrt{x}").includes("<msqrt><mi>x</mi></msqrt>")).toBe(true);
     expect(html("\\sqrt[3]{x}").includes("<mroot><mi>x</mi><mn>3</mn></mroot>")).toBe(true);
+  });
+  it("draws blackboard, script and bold letters as their own characters", () => {
+    for (const [t, c] of [["\\mathbb{R}", "ℝ"], ["\\mathbb{F}", "𝔽"], ["\\mathcal{L}", "ℒ"], ["\\mathcal{T}", "𝒯"], ["\\mathbf{r}", "𝐫"], ["\\mathbf{1}", "𝟏"], ["\\mathbb{1}", "𝟙"]]) {
+      if (![...html(t)].includes(c) && !html(t).includes(`&#${c.codePointAt(0)};`)) throw new Error(`${t}: ${html(t)}`);
+    }
   });
   it("keeps the spaces at the ends of \\text", () => {
     expect(/(\u00a0|&nbsp;|&#160;)mV/.test(html("5 \\text{ mV}"))).toBe(true);
@@ -178,5 +183,17 @@ describe("math › content", () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe("math › page links", () => {
+  const draw = (text) => { const p = document.createElement("p"); appendRichText(p, text); return p; };
+  it("a bare #/route shows the page's title as a link, and (#/route) after the title links the title", () => {
+    setLinkTitles({ "/math/heat": "The Heat Equation" });
+    const a = draw("More at #/math/heat. End");
+    expect(a.textContent).toBe("More at The Heat Equation. End");
+    expect(a.querySelector("a").getAttribute("href")).toBe("#/math/heat");
+    expect(draw("Read The Heat Equation (#/math/heat) now").textContent).toBe("Read The Heat Equation now");
+    setLinkTitles({});
   });
 });

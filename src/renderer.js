@@ -1103,7 +1103,7 @@ function renderMathBlock(block, mountEl) {
  */
 function renderProblemBlock(block, mountEl) {
   const container = blockContainer("problem");
-  container.appendChild(el("p", "problem__label", typeof block?.title === "string" && block.title ? `Problem: ${block.title}` : "Problem"));
+  container.appendChild(richEl("p", "problem__label", typeof block?.title === "string" && block.title ? `Problem: ${block.title}` : "Problem"));
   if (typeof block?.text === "string") container.appendChild(richEl("p", "problem__text", block.text));
   const reveal = (summary, paragraphs, answer) => {
     const d = el("details", "problem__reveal");
