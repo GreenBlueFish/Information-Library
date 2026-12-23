@@ -1,0 +1,257 @@
+{
+  "title": "Clock Recovery",
+  "intro": "No clock wire arrives. The receiver has its own crystal, and it is off by perhaps 100 parts in a million. At 10 Gb/s that is a million bits a second. Without correction it would slip by a whole bit every 10,000 bits, once in a microsecond.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Early or late?"
+    },
+    {
+      "type": "prose",
+      "text": "The data itself tells. Look three times: at the middle of one bit, at the edge, and at the middle of the next. If the bits differ, the edge sample says which side we are on."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/serdes/early-late.svg",
+      "alt": "A data line that rises from 0 to 1 with three sampling moments. In the first drawing the edge sample still shows the old bit: we looked too early. In the second it already shows the new bit: we looked too late.",
+      "caption": "A phase detector made of three samples and two XOR gates."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Bit A",
+        "Edge",
+        "Bit B",
+        "Says"
+      ],
+      "rows": [
+        [
+          "0",
+          "0",
+          "1",
+          "Early: wait longer"
+        ],
+        [
+          "0",
+          "1",
+          "1",
+          "Late: hurry"
+        ],
+        [
+          "1",
+          "1",
+          "0",
+          "Early"
+        ],
+        [
+          "1",
+          "0",
+          "0",
+          "Late"
+        ],
+        [
+          "0",
+          "–",
+          "0",
+          "Nothing: no change, no news"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "John Alexander described it in 1975. It gives only a direction and no size, so it is called bang-bang. Now you see why data must change often (#/electronics/serdes/why-serial)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The loop"
+    },
+    {
+      "type": "prose",
+      "text": "Early and late votes are added up and move the sampling clock. Two paths work together:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Path",
+        "Does"
+      ],
+      "rows": [
+        [
+          "Proportional",
+          "A small step at once"
+        ],
+        [
+          "Integral",
+          "Remembers a steady drift, such as a crystal that is off"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A receiver finds its moment",
+        "params": [
+          {
+            "key": "ppm",
+            "label": "difference of the two crystals (ppm)",
+            "control": "range",
+            "min": -1000,
+            "max": 1000,
+            "step": 10,
+            "default": 200
+          },
+          {
+            "key": "kp",
+            "label": "step for each vote (thousandths of a symbol)",
+            "control": "range",
+            "min": 0.5,
+            "max": 20,
+            "step": 0.5,
+            "default": 4
+          },
+          {
+            "key": "ki",
+            "label": "memory (parts of the step)",
+            "control": "range",
+            "min": 0,
+            "max": 0.02,
+            "step": 0.0005,
+            "default": 0.003
+          },
+          {
+            "key": "jit",
+            "label": "jitter of the data (% rms)",
+            "control": "range",
+            "min": 0,
+            "max": 10,
+            "step": 0.5,
+            "default": 3
+          },
+          {
+            "key": "start",
+            "label": "error at the start",
+            "control": "range",
+            "min": -0.5,
+            "max": 0.5,
+            "step": 0.02,
+            "default": 0.4
+          }
+        ],
+        "config": {
+          "sim": "cdr-lock",
+          "xLabel": "symbols received",
+          "yLabel": "error in time (symbols)",
+          "yMin": -0.6,
+          "yMax": 0.6
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Now set the difference to 1000 ppm, the step to 1.5 and the memory to zero. The votes alone cannot keep up and the loop slips, bit after bit. Give it back a little memory and it holds. A larger step finds the place faster, but trembles more afterwards. That is the bargain in every such loop (#/electronics/analog-design/phase-locked-loops)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What moves the clock?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "How"
+      ],
+      "rows": [
+        [
+          "Its own oscillator",
+          "One for each lane. Best filter, takes area"
+        ],
+        [
+          "Phase interpolator",
+          "Mix two clocks a quarter turn apart in the right shares. One PLL serves many lanes"
+        ],
+        [
+          "All digital",
+          "Move the moment by arithmetic between the samples of a converter"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Jitter"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "From",
+        "Loop"
+      ],
+      "rows": [
+        [
+          "Slow",
+          "Crystal, temperature, the supply",
+          "Follows it. No harm"
+        ],
+        [
+          "Fast",
+          "Noise, smear",
+          "Cannot follow. It eats into the eye"
+        ],
+        [
+          "Bounded (deterministic)",
+          "ISI, crosstalk",
+          "Has a largest value"
+        ],
+        [
+          "Unbounded (random)",
+          "Heat",
+          "Grows the longer you wait: 14 σ from side to side for an error rate of $10^{-12}$"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The border is the loop's bandwidth, a few MHz. Standards test it: a receiver must bear 5 or more whole symbols of slow wobble, and only a tenth or so of fast."
+    },
+    {
+      "type": "prose",
+      "text": "Spread spectrum. PCs wobble their clock on purpose by half a per cent, 30,000 times a second, to smear out radio noise. The receiver has to follow: 5000 ppm."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Then find the bytes"
+    },
+    {
+      "type": "prose",
+      "text": "Now there are bits, but where does a byte begin? A special pattern is sent that cannot occur elsewhere (a \"comma\"), or the two header bits of a 66-bit block are searched for. With several lanes, markers line them up, and the skew between lanes is taken out in small buffers. This is how serial solved the problem that killed the parallel bus."
+    },
+    {
+      "type": "problem",
+      "title": "Slip",
+      "text": "The crystals differ by 200 ppm. After how many bits is an uncorrected clock off by half a bit?",
+      "solution": [
+        "$0.5/0.0002$"
+      ],
+      "answer": "2500 bits. This is also about how long the loop may go without news, if it had no memory."
+    },
+    {
+      "type": "problem",
+      "title": "Total",
+      "text": "Random jitter is 0.4 ps rms and fixed jitter 5 ps from peak to peak. How much of a 40 ps symbol is left at $10^{-12}$?",
+      "solution": [
+        "$14 \\times 0.4 + 5 = 10.6$ ps"
+      ],
+      "answer": "29 ps, or 73%."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Alexander, J. D. H. (1975), Clock recovery from random binary signals, Electronics Letters 11, 541; Razavi, B. (2002), Challenges in the design of high-speed clock and data recovery circuits, IEEE Communications Magazine 40 (8), 94; Walker, R. C. (2003), Designing bang-bang PLLs for clock and data recovery in serial data transmission systems, in Phase-Locking in High-Performance Systems, IEEE Press."
+    }
+  ]
+}

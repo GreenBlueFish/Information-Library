@@ -1,0 +1,206 @@
+{
+  "title": "Sampling and Quantisation",
+  "intro": "To turn a wave into numbers you do two things: look only now and then, and round what you see. Each does its own kind of damage.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Looking now and then"
+    },
+    {
+      "type": "prose",
+      "text": "If you sample $f_s$ times a second, you can keep everything below $f_s/2$ perfectly. That is the sampling theorem (#/math/fourier-transform/sampling-and-dft). Anything above comes back in disguise, as a lower frequency. Nothing can remove it afterwards."
+    },
+    {
+      "type": "math",
+      "tex": "f_{\\text{seen}} = |f - n f_s|",
+      "caption": "n is the whole number that makes this smallest."
+    },
+    {
+      "type": "prose",
+      "text": "So a filter goes in front, to take out all that is too high. This is the anti-alias filter. No filter is perfectly steep, so leave room: music goes to 20 kHz and CDs take 44.1 kHz and not 40."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rounding"
+    },
+    {
+      "type": "prose",
+      "text": "With $N$ bits there are $2^N$ steps. One step is the LSB, the least significant bit."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Bits",
+        "Steps",
+        "One step of 1 V"
+      ],
+      "rows": [
+        [
+          "8",
+          "256",
+          "3.9 mV"
+        ],
+        [
+          "10",
+          "1024",
+          "0.98 mV"
+        ],
+        [
+          "12",
+          "4096",
+          "0.24 mV"
+        ],
+        [
+          "16",
+          "65,536",
+          "15 µV"
+        ],
+        [
+          "24",
+          "16.8 million",
+          "0.06 µV: less than the noise of a 1 kΩ resistor over the range of sound"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A wave and its steps",
+        "params": [
+          {
+            "key": "bits",
+            "label": "bits",
+            "control": "range",
+            "min": 1,
+            "max": 8,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "amp",
+            "label": "size of the wave (% of the range)",
+            "control": "range",
+            "min": 5,
+            "max": 100,
+            "step": 5,
+            "default": 90
+          },
+          {
+            "key": "per",
+            "label": "samples in one period",
+            "control": "range",
+            "min": 4,
+            "max": 60,
+            "step": 1,
+            "default": 24
+          },
+          {
+            "key": "dither",
+            "label": "a little noise added first",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          }
+        ],
+        "config": {
+          "sim": "quantise-wave",
+          "xLabel": "time",
+          "yLabel": "voltage, and the error below",
+          "yMin": -2.2,
+          "yMax": 1.1
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The error lies between −½ and +½ step. For a busy signal it looks like noise, spread evenly. Its rms value is a step divided by $\\sqrt{12}$. From this comes the most quoted formula of the field:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{SNR} = 6.02\\,N + 1.76\\ \\text{dB}",
+      "caption": "For a sine that fills the whole range."
+    },
+    {
+      "type": "prose",
+      "text": "Each bit adds 6 dB. Eight bits give 50 dB, 12 bits 74, 16 bits 98."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nn = 4096\nwave = np.sin(2 * np.pi * 127 * np.arange(n) / n)\nfor bits in (4, 8, 12, 16):\n    step = 2 / 2**bits\n    out = np.clip(np.floor(wave / step) * step + step / 2, -1 + step / 2, 1 - step / 2)\n    print(bits, \"bits: measured %.1f dB, formula %.1f dB\" % (10 * np.log10(np.mean(wave**2) / np.mean((out - wave)**2)), 6.02 * bits + 1.76))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Noise can help"
+    },
+    {
+      "type": "prose",
+      "text": "When the signal is tiny, the error is no longer like noise. A soft tone becomes a square wave, which sounds ugly. Add a little noise before rounding, about one step wide, and the ugliness turns into gentle hiss. This is dither. Set the bits to 2 and the wave to 20% above, and switch it on. The average now follows the wave even within a step."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sample more, get more"
+    },
+    {
+      "type": "prose",
+      "text": "The rounding noise is always the same in total, spread from 0 to $f_s/2$. Sample four times faster than you must, filter off the upper three quarters, and you have lost three quarters of the noise. That is 6 dB, one more bit."
+    },
+    {
+      "type": "math",
+      "tex": "\\text{gain} = 10\\log_{10}(\\text{OSR})",
+      "caption": "OSR, the oversampling ratio: how many times faster than needed."
+    },
+    {
+      "type": "prose",
+      "text": "Four times for one bit is a poor bargain. Sigma-delta makes a far better one."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Holding still"
+    },
+    {
+      "type": "prose",
+      "text": "While the converter works, the voltage must not move. A switch and a capacitor hold it. The switch has a resistance, and its thermal noise is caught with the signal:"
+    },
+    {
+      "type": "math",
+      "tex": "v_n = \\sqrt{\\frac{kT}{C}}",
+      "caption": "The resistance cancels. For 1 pF it is 64 µV."
+    },
+    {
+      "type": "prose",
+      "text": "To halve it takes a capacitor four times as large, with four times the energy to fill. So each further bit costs four times as much. That law lies behind most of this topic."
+    },
+    {
+      "type": "problem",
+      "title": "Disguise",
+      "text": "You sample at 48 kHz. A whistle at 45 kHz reaches the converter. What do you hear?",
+      "solution": [
+        "$|45 - 48|$"
+      ],
+      "answer": "A tone at 3 kHz."
+    },
+    {
+      "type": "problem",
+      "title": "How many bits?",
+      "text": "A scale shall weigh up to 5 kg with steps of 1 g. How many bits, at least?",
+      "solution": [
+        "5000 steps, $2^{12} = 4096$, $2^{13} = 8192$"
+      ],
+      "answer": "13. In practice take 16 or more, since the lowest few are full of noise."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Shannon, C. E. (1949), Communication in the presence of noise, Proceedings of the IRE 37, 10; Bennett, W. R. (1948), Spectra of quantized signals, Bell System Technical Journal 27, 446; Pelgrom, M. (2022), Analog-to-Digital Conversion, ch. 2 to 4; Lipshitz, S. P., Wannamaker, R. A. & Vanderkooy, J. (1992), Quantization and dither: a theoretical survey, Journal of the Audio Engineering Society 40, 355."
+    }
+  ]
+}

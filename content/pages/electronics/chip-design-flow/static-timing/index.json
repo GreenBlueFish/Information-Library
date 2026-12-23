@@ -1,0 +1,295 @@
+{
+  "title": "Static Timing",
+  "intro": "Will it run at 125 MHz? You could simulate, and hope to hit the slowest case. Or you could add up the delay of every path once. This takes seconds and misses nothing. It is the most important check in the flow.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two races"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/chip-design-flow/setup-hold.svg",
+      "alt": "Two flip-flops with a cloud of gates between them and a common clock. Below, a time line. The data leaves after the first clock edge and must arrive before the second edge less the setup time. It must also not arrive too soon after the first edge.",
+      "caption": "The data must arrive before the next edge, and not before this one is over."
+    },
+    {
+      "type": "prose",
+      "text": "Setup. The data must reach the next flip-flop before the next edge:"
+    },
+    {
+      "type": "math",
+      "tex": "t_{\\text{clk-q}} + t_{\\text{logic, slowest}} + t_{\\text{setup}} \\le T + t_{\\text{skew}}"
+    },
+    {
+      "type": "prose",
+      "text": "Hold. It must not arrive so early that it spoils the value being stored right now:"
+    },
+    {
+      "type": "math",
+      "tex": "t_{\\text{clk-q}} + t_{\\text{logic, fastest}} \\ge t_{\\text{hold}} + t_{\\text{skew}}",
+      "caption": "Skew: how much later the clock reaches the second flip-flop."
+    },
+    {
+      "type": "prose",
+      "text": "What is left over is the slack. Positive is good."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Slack against skew",
+        "params": [
+          {
+            "key": "period",
+            "label": "clock period (ns)",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 0.1,
+            "default": 8
+          },
+          {
+            "key": "slow",
+            "label": "slowest logic (ns)",
+            "control": "range",
+            "min": 0.5,
+            "max": 18,
+            "step": 0.1,
+            "default": 6.2
+          },
+          {
+            "key": "fast",
+            "label": "fastest logic (ns)",
+            "control": "range",
+            "min": 0,
+            "max": 2,
+            "step": 0.01,
+            "default": 0.09
+          },
+          {
+            "key": "unc",
+            "label": "safety margin (ns)",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.01,
+            "default": 0.25
+          }
+        ],
+        "config": {
+          "sim": "timing-slack",
+          "xLabel": "skew: clock later at the second flip-flop (ns)",
+          "yLabel": "slack (ns)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The great difference: $T$ appears in the first and not in the second. If setup fails, slow the clock down and the chip works. If hold fails, no clock speed helps, and the chip is dead. So hold is fixed with great care, by adding small delays."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A real report"
+    },
+    {
+      "type": "prose",
+      "text": "This is the slowest path of Tiny, shortened. Times in nanoseconds:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Step",
+        "Adds",
+        "Sum"
+      ],
+      "rows": [
+        [
+          "Instruction arrives at the pin (assumed)",
+          "1.60",
+          "1.60"
+        ],
+        [
+          "Decode: which register?",
+          "1.29",
+          "2.89"
+        ],
+        [
+          "Read the register, choose the operand",
+          "0.99",
+          "3.88"
+        ],
+        [
+          "Carry through six bits of the adder",
+          "2.29",
+          "6.18"
+        ],
+        [
+          "Last bit of the sum, choose the result",
+          "0.61",
+          "6.79"
+        ],
+        [
+          "Drive the same bit of all eight registers",
+          "0.87",
+          "7.66"
+        ],
+        [
+          "Switch in front of the flip-flop",
+          "0.25",
+          "7.91"
+        ],
+        [
+          "Must be there by",
+          "–",
+          "8.22"
+        ],
+        [
+          "Slack",
+          "–",
+          "0.31, met"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Six cells called maj3 in a row, nearly 0.4 ns each: that is the carry of the ripple adder. If you wanted a faster Tiny, you would know where to begin."
+    },
+    {
+      "type": "prose",
+      "text": "The clock edge comes at 8.00 ns, but reaches this flip-flop half a nanosecond later through the clock tree. Setup and the margin are taken off. That gives 8.22."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where do delays come from?"
+    },
+    {
+      "type": "prose",
+      "text": "A gate must charge the next gates and the wire. Its delay depends on that load, and on how sharp the edge at its input is. The library has a table for both. A long wire has resistance too, and its delay grows with the *square* of its length:"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A wire with and without helpers",
+        "params": [
+          {
+            "key": "r",
+            "label": "resistance (ohms for each mm)",
+            "control": "range",
+            "min": 100,
+            "max": 10000,
+            "step": 100,
+            "default": 1200
+          },
+          {
+            "key": "c",
+            "label": "capacitance (fF for each mm)",
+            "control": "range",
+            "min": 50,
+            "max": 400,
+            "step": 10,
+            "default": 170
+          },
+          {
+            "key": "buf",
+            "label": "delay of one buffer (ps)",
+            "control": "range",
+            "min": 10,
+            "max": 200,
+            "step": 5,
+            "default": 80
+          },
+          {
+            "key": "n",
+            "label": "buffers along the way",
+            "control": "range",
+            "min": 0,
+            "max": 10,
+            "step": 1,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "wire-delay",
+          "xLabel": "length of the wire (mm)",
+          "yLabel": "delay (ns)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "In old processes the gates were slow and the wires free. Now it is the other way round."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Corners"
+    },
+    {
+      "type": "prose",
+      "text": "A chip can be fast or slow by chance of making, hot or cold, at high or low voltage. So timing is checked in all bad combinations:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Corner",
+        "Checks"
+      ],
+      "rows": [
+        [
+          "Slow transistors, low voltage, hot",
+          "Setup"
+        ],
+        [
+          "Fast transistors, high voltage, cold",
+          "Hold"
+        ],
+        [
+          "Several kinds of wire",
+          "Both"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The run of Tiny used only the typical corner. That is fine for learning. It would not be enough for a real chip: in the slow corner of SKY130 gates can take nearly twice as long."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What you must tell the tool"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "create_clock -name clk -period 8.0 [get_ports clk]\nset_clock_uncertainty 0.25 [get_clocks clk]\nset_input_delay 1.6 -clock clk [all_inputs -no_clocks]\nset_output_delay 1.6 -clock clk [all_outputs]"
+    },
+    {
+      "type": "prose",
+      "text": "It believes you. A path that you declare unimportant is not checked. Many dead chips had perfect timing reports."
+    },
+    {
+      "type": "problem",
+      "title": "Slack",
+      "text": "A path has 0.3 ns from clock to output, 4.2 ns of logic and 0.1 ns of setup, at 200 MHz with no skew. What is the slack?",
+      "solution": [
+        "$5.0 - 4.6$"
+      ],
+      "answer": "0.4 ns. It could run at 217 MHz."
+    },
+    {
+      "type": "problem",
+      "title": "Which one?",
+      "text": "A chip fails at 100 MHz and works at 50. Another fails at any speed. What do you suspect?",
+      "solution": [],
+      "answer": "The first has a setup problem. The second may have a hold problem (or something else entirely)."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bhasker, J. & Chadha, R. (2009), Static Timing Analysis for Nanometer Designs, Springer; Weste, N. H. E. & Harris, D. M. (2011), CMOS VLSI Design, ch. 4, 6 and 10; Parallax Software, OpenSTA."
+    }
+  ]
+}

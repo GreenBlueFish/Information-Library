@@ -1,0 +1,256 @@
+{
+  "title": "Clock Domains",
+  "intro": "A coin thrown on its edge usually falls to one side at once. Sometimes it stands for a while. A flip-flop does the same when its input changes just as the clock rises. You cannot prevent it. You can make it harmless.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Metastability"
+    },
+    {
+      "type": "prose",
+      "text": "A flip-flop needs its input steady for a short time around the clock edge. If the input comes from a button, a cable or a circuit with another clock, it will now and then change right there. The output may then hang between 0 and 1. It falls to one side after a while, and the chance that it still hangs dies away exponentially:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{MTBF} = \\frac{e^{t/\\tau}}{T_0\\,f_{\\text{clock}}\\,f_{\\text{data}}}",
+      "caption": "Mean time between failures. t is the time given to settle, τ a constant of the flip-flop, tens to hundreds of picoseconds."
+    },
+    {
+      "type": "prose",
+      "text": "If two gates read a hanging signal, one may see 0 and the other 1. A state machine then jumps to a place that does not exist."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two in a row"
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "module sync2 (input clk, input async_in, output out);\n  reg [1:0] ff;\n  always @(posedge clk)\n    ff <= {ff[0], async_in};\n  assign out = ff[1];\nendmodule"
+    },
+    {
+      "type": "prose",
+      "text": "The first may hang. It has a whole tick to make up its mind before the second looks. It costs two ticks of delay and nothing else."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How often does it fail?",
+        "params": [
+          {
+            "key": "fc",
+            "label": "receiving clock (MHz)",
+            "control": "range",
+            "min": 10,
+            "max": 1000,
+            "step": 10,
+            "default": 100
+          },
+          {
+            "key": "fd",
+            "label": "changes of the signal (million a second)",
+            "control": "range",
+            "min": 0.001,
+            "max": 100,
+            "step": 0.001,
+            "default": 1
+          },
+          {
+            "key": "tau",
+            "label": "settling constant of the flip-flop (ps)",
+            "control": "range",
+            "min": 10,
+            "max": 400,
+            "step": 5,
+            "default": 100
+          },
+          {
+            "key": "n",
+            "label": "flip-flops in a row",
+            "control": "range",
+            "min": 2,
+            "max": 4,
+            "step": 1,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "sync-mtbf",
+          "xLabel": "time given to settle (ns)",
+          "yLabel": "years between failures (power of ten)",
+          "yMin": -12.0,
+          "yMax": 40.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Since the time is in the exponent, a bit more goes a very long way. For fast clocks one uses three."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rules"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Situation",
+        "Do"
+      ],
+      "rows": [
+        [
+          "One bit",
+          "Two flip-flops"
+        ],
+        [
+          "A short pulse into a slower clock",
+          "Turn it into a change of level, send that, and find the change on the other side"
+        ],
+        [
+          "Several bits that belong together",
+          "Never synchronise each by itself"
+        ],
+        [
+          "A stream of data",
+          "A FIFO with two clocks"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The third rule is the one people break. If a counter goes from 0111 to 1000, all four bits change. The receiver may catch some old and some new, and read 1111 or anything else."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Gray code"
+    },
+    {
+      "type": "prose",
+      "text": "In Gray code only one bit changes from each number to the next. So a reader at any moment gets either the old number or the new one. Both are fine."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Number",
+        "Binary",
+        "Gray"
+      ],
+      "rows": [
+        [
+          "0",
+          "000",
+          "000"
+        ],
+        [
+          "1",
+          "001",
+          "001"
+        ],
+        [
+          "2",
+          "010",
+          "011"
+        ],
+        [
+          "3",
+          "011",
+          "010"
+        ],
+        [
+          "4",
+          "100",
+          "110"
+        ],
+        [
+          "5",
+          "101",
+          "111"
+        ],
+        [
+          "6",
+          "110",
+          "101"
+        ],
+        [
+          "7",
+          "111",
+          "100"
+        ]
+      ]
+    },
+    {
+      "type": "math",
+      "tex": "g = b \\oplus (b \\gg 1)",
+      "caption": "Each bit is compared with its neighbour."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A FIFO with two clocks"
+    },
+    {
+      "type": "prose",
+      "text": "Data goes into a memory at one clock and out at another. Each side sends its position to the other in Gray code, through two flip-flops."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/verilog/async-fifo.svg",
+      "alt": "A memory in the middle with a write side on the left and a read side on the right, each with its own clock. The write pointer crosses to the right through two flip-flops in Gray code, and the read pointer crosses to the left in the same way. The left side works out full, the right side empty.",
+      "caption": "Only the two pointers cross, never the data."
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "module async_fifo #(parameter W = 8, A = 4) (\n  input wclk, wreset, input write, input [W-1:0] din, output full,\n  input rclk, rreset, input read, output [W-1:0] dout, output empty);\n\n  reg [W-1:0] mem [0:(1<<A)-1];\n  reg [A:0] wbin, wgray, rbin, rgray;      // one bit wider than the address\n  reg [A:0] wg1, wg2, rg1, rg2;            // the other side's pointer, synchronised\n\n  wire [A:0] wnext = wbin + (write & ~full);\n  wire [A:0] rnext = rbin + (read & ~empty);\n\n  always @(posedge wclk)\n    if (wreset) begin wbin <= 0; wgray <= 0; rg1 <= 0; rg2 <= 0; end\n    else begin\n      if (write & ~full) mem[wbin[A-1:0]] <= din;\n      wbin <= wnext;  wgray <= wnext ^ (wnext >> 1);\n      rg1 <= rgray;   rg2 <= rg1;\n    end\n\n  always @(posedge rclk)\n    if (rreset) begin rbin <= 0; rgray <= 0; wg1 <= 0; wg2 <= 0; end\n    else begin\n      rbin <= rnext;  rgray <= rnext ^ (rnext >> 1);\n      wg1 <= wgray;   wg2 <= wg1;\n    end\n\n  assign dout  = mem[rbin[A-1:0]];\n  assign empty = (rgray == wg2);\n  assign full  = (wgray == {~rg2[A:A-1], rg2[A-2:0]});\nendmodule"
+    },
+    {
+      "type": "prose",
+      "text": "Empty is when both pointers are equal. Full is when the writer is one whole round ahead. That is why the pointers have one bit more than the address. In Gray code, one round ahead means that the top two bits are flipped and the rest are equal."
+    },
+    {
+      "type": "prose",
+      "text": "The pointer that arrives is two ticks old. So the FIFO may seem full when a place has just become free, or empty when something has just come. It errs on the safe side: never a loss, only a small wait."
+    },
+    {
+      "type": "prose",
+      "text": "In a test with three pairs of clocks (135 against 94 MHz, 82 against 172, and two nearly equal) some 89,000 bytes went through without one error. Note what this does not show: ordinary simulation has no metastability. Crossings are found by tools that look for them in the code, and by reviews."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "In the constraints"
+    },
+    {
+      "type": "prose",
+      "text": "Tell the timing tool which clocks have nothing to do with each other. Otherwise it tries to meet a demand that has no meaning, or worse, you silence a warning that was real."
+    },
+    {
+      "type": "problem",
+      "title": "Convert",
+      "text": "What is 12 (binary 1100) in Gray code?",
+      "solution": [
+        "$1100 \\oplus 0110$"
+      ],
+      "answer": "1010."
+    },
+    {
+      "type": "problem",
+      "title": "Depth",
+      "text": "A block of 64 words is written at 100 MHz, one each tick, and read at 80 MHz. How deep must the FIFO be?",
+      "solution": [
+        "Writing takes 640 ns. In that time $640/12.5 = 51$ are read. 13 are left."
+      ],
+      "hint": "How many are read while 64 are written?",
+      "answer": "At least 13, plus a few for the two-tick delays. With powers of two: 16 is tight, 32 is safe."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Cummings, C. E. (2002), Simulation and synthesis techniques for asynchronous FIFO design, SNUG San Jose; Ginosar, R. (2011), Metastability and synchronizers: a tutorial, IEEE Design & Test 28 (5), 23; Chaney, T. J. & Molnar, C. E. (1973), Anomalous behavior of synchronizer and arbiter circuits, IEEE Transactions on Computers C-22, 421."
+    }
+  ]
+}

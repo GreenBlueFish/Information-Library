@@ -1,0 +1,263 @@
+{
+  "title": "PAM4",
+  "intro": "If the line will not carry faster changes, send more with each change. Four levels carry two bits. The price is that the levels lie three times closer together. For fifty years that was not worth it. At 50 Gb/s it became so.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The trade"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Bits per symbol",
+        "Levels",
+        "Space between levels",
+        "Lost against two levels"
+      ],
+      "rows": [
+        [
+          "1",
+          "2 (NRZ)",
+          "1",
+          "0"
+        ],
+        [
+          "1.5",
+          "3 (PAM3)",
+          "1/2",
+          "6.0 dB"
+        ],
+        [
+          "2",
+          "4 (PAM4)",
+          "1/3",
+          "9.5 dB"
+        ],
+        [
+          "2.5",
+          "6 (PAM6)",
+          "1/5",
+          "14.0 dB"
+        ],
+        [
+          "3",
+          "8 (PAM8)",
+          "1/7",
+          "16.9 dB"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Four levels halve the symbol rate for the same bits, and so halve the Nyquist frequency. PAM4 wins if the line loses more than about 9.5 dB between the two frequencies. For long lines at high rates it does."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How many levels?",
+        "params": [
+          {
+            "key": "len",
+            "label": "length of the line (inches)",
+            "control": "range",
+            "min": 1,
+            "max": 30,
+            "step": 0.5,
+            "default": 10
+          },
+          {
+            "key": "mat",
+            "label": "material",
+            "control": "select",
+            "options": [
+              "ordinary FR-4",
+              "better",
+              "best"
+            ],
+            "default": "better"
+          },
+          {
+            "key": "snr",
+            "label": "signal to noise with a perfect line (dB)",
+            "control": "range",
+            "min": 20,
+            "max": 60,
+            "step": 1,
+            "default": 46
+          },
+          {
+            "key": "fec",
+            "label": "error correction",
+            "control": "select",
+            "options": [
+              "none",
+              "with FEC"
+            ],
+            "default": "none"
+          }
+        ],
+        "config": {
+          "sim": "pam-choice",
+          "xLabel": "rate of one lane (Gb/s)",
+          "yLabel": "room left above the noise (dB)",
+          "yMin": -40.0,
+          "yMax": 40.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "A rough count, with a perfect equaliser. The labels say up to which rate each works. More levels bend less steeply but start lower."
+    },
+    {
+      "type": "prose",
+      "text": "USB4 at 80 Gb/s and the memory GDDR7 use three levels, a compromise."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Gray code again"
+    },
+    {
+      "type": "prose",
+      "text": "Most mistakes confuse neighbours. So number the levels such that neighbours differ in one bit only:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Level",
+        "−3",
+        "−1",
+        "+1",
+        "+3"
+      ],
+      "rows": [
+        [
+          "Bits",
+          "00",
+          "01",
+          "11",
+          "10"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Then a wrong level usually costs one bit and not two (#/electronics/verilog/clock-domains)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three eyes"
+    },
+    {
+      "type": "prose",
+      "text": "One symbol now has three eyes, and all must be open and equally large. The transmitter must be linear, and so must the amplifier. If the levels are squeezed together at the top, that eye decides for all. And a step from −3 to +3 takes longer than one from −1 to +1, so eyes are narrower as well."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Let there be errors"
+    },
+    {
+      "type": "prose",
+      "text": "At these margins one bit in ten thousand may be wrong. So forward error correction, FEC, is built in. The sender adds check symbols, and the receiver mends mistakes without asking back."
+    },
+    {
+      "type": "prose",
+      "text": "Ethernet uses a Reed-Solomon code, RS(544, 514): symbols of 10 bits, 514 with data and 30 for checking. It repairs any 15 wrong symbols in a block (#/math/information-theory/error-correction)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import comb\ndef block_fails(ber, n=544, t=15, m=10):\n    p = 1 - (1 - ber) ** m                       # a symbol of 10 bits is wrong\n    return sum(comb(n, k) * p**k * (1 - p)**(n - k) for k in range(t + 1, 80))\nfor ber in (1e-3, 2.4e-4, 1e-4, 1e-5):\n    print(\"bit error rate %.1e before -> a block fails with probability %.0e\" % (ber, block_fails(ber)))"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Before",
+        "After: a block fails"
+      ],
+      "rows": [
+        [
+          "$10^{-3}$",
+          "About one in 5000"
+        ],
+        [
+          "$2.4 \\times 10^{-4}$",
+          "$8 \\times 10^{-13}$"
+        ],
+        [
+          "$10^{-4}$",
+          "$10^{-18}$"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "That is a cliff. A bit better than $2.4 \\times 10^{-4}$ and the link is as good as perfect. A bit worse and it is useless. The price is about 6% more bits and some 50 to 100 ns of waiting. That matters inside a computer, so PCI Express 6 uses a lighter code and sends again when it fails."
+    },
+    {
+      "type": "prose",
+      "text": "Errors that come in bursts are worse than single ones. A DFE makes bursts, and so its taps are kept small, or the data is coded so that a burst does less harm."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where it stands"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Rate of a lane",
+        "Symbols a second",
+        "One symbol"
+      ],
+      "rows": [
+        [
+          "53 Gb/s",
+          "26.6 billion",
+          "38 ps"
+        ],
+        [
+          "106 Gb/s",
+          "53 billion",
+          "19 ps"
+        ],
+        [
+          "212 Gb/s",
+          "106 billion",
+          "9.4 ps"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The last has been an Ethernet standard since December 2026, though parts were on sale before. For 400 Gb/s lanes, four and six levels are both being studied. Copper then reaches a metre or two at best, and light takes over sooner. Optics are moving right beside the chip."
+    },
+    {
+      "type": "problem",
+      "title": "Same line",
+      "text": "A line loses 10 dB at 14 GHz and 19 dB at 28 GHz. For 56 Gb/s, is it better to use two levels or four?",
+      "solution": [
+        "Two levels: Nyquist 28 GHz, 19 dB. Four: Nyquist 14 GHz, $10 + 9.5 = 19.5$ dB."
+      ],
+      "answer": "About equal. With a slightly longer line four levels win."
+    },
+    {
+      "type": "problem",
+      "title": "Overhead",
+      "text": "A lane shall carry 200 Gb/s of data coded 256b/257b and then RS(544, 514). What is the rate on the wire?",
+      "solution": [
+        "$200 \\times 257/256 \\times 544/514$"
+      ],
+      "answer": "212.5 Gb/s, or 106.25 billion symbols a second."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: IEEE Std 802.3dj-2026 and IEEE Std 802.3ck-2022; Reed, I. S. & Solomon, G. (1960), Polynomial codes over certain finite fields, Journal of SIAM 8, 300; PCI-SIG (2022), PCI Express 6.0; Im, J. et al. (2021), A 112-Gb/s PAM-4 long-reach wireline transceiver using a 36-way time-interleaved SAR ADC, IEEE Journal of Solid-State Circuits 56, 7."
+    }
+  ]
+}

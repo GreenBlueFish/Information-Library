@@ -1,0 +1,219 @@
+{
+  "title": "Synthesis",
+  "intro": "Synthesis is a translator with an opinion. It reads what you meant, throws away what you do not need, and picks from a catalogue of real gates. Usually it finds something smaller than you would.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three stages"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Stage",
+        "Turns",
+        "Into"
+      ],
+      "rows": [
+        [
+          "Elaborate",
+          "Text",
+          "Adders, switches, registers without size"
+        ],
+        [
+          "Optimise",
+          "Those",
+          "Fewer simple gates that do the same"
+        ],
+        [
+          "Map",
+          "Simple gates",
+          "Cells of the library"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "For Tiny:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "After",
+        "Count"
+      ],
+      "rows": [
+        [
+          "Reading",
+          "8 registers of 8 bits, 1 adder, a few dozen switches"
+        ],
+        [
+          "Mapping to SKY130",
+          "616 cells, 5032 µm²"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Making it smaller"
+    },
+    {
+      "type": "prose",
+      "text": "Two-level logic. You may know Karnaugh maps. They do by eye, for four inputs, what tools do for thousands with other methods."
+    },
+    {
+      "type": "prose",
+      "text": "Many levels. Tools turn everything into AND gates and inverters, a huge graph. Then they look at small pieces, again and again, and swap each for a cheaper one that does the same."
+    },
+    {
+      "type": "prose",
+      "text": "Sharing and removing. Two equal sums become one. Whatever does not reach an output is deleted. If a whole block disappears, you have probably forgotten to connect it. Read the warnings."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from itertools import product\nf = lambda a, b, c, d: (a and b) or (a and c) or (a and d)\ng = lambda a, b, c, d: a and (b or c or d)\nprint(all(bool(f(*x)) == bool(g(*x)) for x in product([0, 1], repeat=4)))"
+    },
+    {
+      "type": "prose",
+      "text": "The two are the same function: True. The first needs three ANDs and an OR of three. The second needs one AND."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The catalogue"
+    },
+    {
+      "type": "prose",
+      "text": "Each gate comes in several strengths. A stronger one has wider transistors: it drives long wires faster, but is larger and loads the gate before it more."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Cell",
+        "Area (µm²)",
+        "What"
+      ],
+      "rows": [
+        [
+          "inv_1",
+          "3.75",
+          "Inverter"
+        ],
+        [
+          "nand2_1",
+          "3.75",
+          "NAND of two"
+        ],
+        [
+          "nand2_4",
+          "11.3",
+          "The same, four times as strong"
+        ],
+        [
+          "xor2_1",
+          "8.8",
+          "XOR"
+        ],
+        [
+          "mux2_1",
+          "11.3",
+          "Switch"
+        ],
+        [
+          "dfxtp_1",
+          "20.0",
+          "Flip-flop: as large as five NANDs"
+        ],
+        [
+          "maj3_1",
+          "10.0",
+          "Majority of three: the carry of an adder"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In Tiny's list NAND gates are the most common, 135 of nand2 alone. In CMOS they are cheap and fast, since the slower p-type transistors stand side by side and not in a row."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Speed against size"
+    },
+    {
+      "type": "prose",
+      "text": "You give the tool a clock period. If a path is too slow, it takes stronger gates or a faster structure, such as an adder that looks ahead. If there is time to spare, it makes things smaller. Ask for more speed than you need, and you pay in area and power."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Write for it"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "You write",
+        "You get"
+      ],
+      "rows": [
+        [
+          "if ... else if ... else if",
+          "A chain, each waits for the one before"
+        ],
+        [
+          "case",
+          "A wide switch, all at once"
+        ],
+        [
+          "a * b with both variable",
+          "A large multiplier"
+        ],
+        [
+          "a * 8",
+          "Wires. Nothing at all"
+        ],
+        [
+          "a / b with b variable",
+          "A monster. Do it in several ticks"
+        ],
+        [
+          "A memory of 1000 bytes",
+          "8000 flip-flops, unless you use a ready-made memory block"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Is it still the same?"
+    },
+    {
+      "type": "prose",
+      "text": "After synthesis a tool can prove that gates and text do the same, for all inputs. It is called logic equivalence checking. It compares piece by piece between flip-flops, and that is why it can be complete where simulation cannot."
+    },
+    {
+      "type": "problem",
+      "title": "Smaller",
+      "text": "Simplify $ab + a\\bar{b}$.",
+      "solution": [
+        "$a(b + \\bar{b})$"
+      ],
+      "answer": "$a$: a wire."
+    },
+    {
+      "type": "problem",
+      "title": "Count",
+      "text": "How many flip-flops does a memory of 256 bytes take, and how much area at 20 µm² each? Compare with all of Tiny, 5032 µm².",
+      "solution": [
+        "$2048 \\times 20$"
+      ],
+      "answer": "41,000 µm², eight times the whole processor, before the switches to read it. A ready-made static memory is about ten times denser."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Weste, N. H. E. & Harris, D. M. (2011), CMOS VLSI Design, ch. 11 and 14; Brayton, R. & Mishchenko, A. (2010), ABC: an academic industrial-strength verification tool, CAV; Wolf, C., Yosys manual; SkyWater, sky130_fd_sc_hd cell library."
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "title": "Testbenches",
+  "intro": "In software a bug costs an update. In a chip it can cost millions and half a year. So chip teams spend more effort on testing than on design. In a large survey of 2026 only 5% of custom chip projects worked on the first try.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The shape of a test"
+    },
+    {
+      "type": "prose",
+      "text": "A testbench is a module with no pins. It holds the design, feeds it, and looks at what comes out."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/verilog/testbench.svg",
+      "alt": "A box called testbench. Inside, a stimulus box feeds the design under test. The same inputs go to a model that works out the right answers. A checker compares the two.",
+      "caption": "A test that checks itself."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Part",
+        "Question"
+      ],
+      "rows": [
+        [
+          "Clock and reset",
+          "Is it alive?"
+        ],
+        [
+          "Stimulus",
+          "What shall I try?"
+        ],
+        [
+          "Checker",
+          "Was it right? The computer must decide, not your eye"
+        ],
+        [
+          "Coverage",
+          "What have I not tried?"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The transmitter, tested"
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "`timescale 1ns/1ps\nmodule uart_tb;\n  reg clk = 0, reset = 1, start = 0;\n  reg [7:0] data, got;\n  wire tx, busy;\n  integer i, k, errors = 0;\n\n  uart_tx #(.DIV(8)) dut (.clk(clk), .reset(reset), .start(start),\n                          .data(data), .tx(tx), .busy(busy));\n  always #5 clk = ~clk;                    // 100 MHz\n\n  initial begin\n    repeat (3) @(negedge clk);\n    reset = 0;\n    for (i = 0; i < 256; i = i + 1) begin  // every possible byte\n      data = i; start = 1;\n      @(negedge clk) start = 0;\n      repeat (4) @(negedge clk);           // to the middle of the start bit\n      if (tx !== 0) errors = errors + 1;\n      for (k = 0; k < 8; k = k + 1) begin\n        repeat (8) @(negedge clk);\n        got[k] = tx;\n      end\n      repeat (8) @(negedge clk);\n      if (tx !== 1 || got !== data) errors = errors + 1;\n      wait (!busy) @(negedge clk);\n    end\n    $display(\"256 bytes sent, %0d errors\", errors);\n    $finish;\n  end\nendmodule"
+    },
+    {
+      "type": "prose",
+      "text": "It sends each of the 256 bytes, samples the line in the middle of every bit as a receiver would, and compares. It prints: 256 bytes sent, 0 errors. Lines such as #5 and wait exist only in simulation."
+    },
+    {
+      "type": "prose",
+      "text": "Things to notice: inputs change on the falling edge, so there is no race with the design, which looks on the rising edge. And the comparison is with !==, which also catches x. With != an unknown value would pass as \"not different\"."
+    },
+    {
+      "type": "prose",
+      "text": "Break it on purpose. Change DIV − 1 to DIV in the design and run again. If the test still passes, the test is no good. Do this with every new test."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tests in Python"
+    },
+    {
+      "type": "prose",
+      "text": "cocotb lets you write the test in Python, with all its libraries:"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import cocotb, random\nfrom cocotb.clock import Clock\nfrom cocotb.triggers import FallingEdge, ClockCycles\n\n@cocotb.test()\nasync def random_bytes(dut):\n    Clock(dut.clk, 10, \"ns\").start()\n    dut.reset.value, dut.start.value = 1, 0\n    await ClockCycles(dut.clk, 3)\n    dut.reset.value = 0\n    div = int(dut.DIV.value)\n    for _ in range(50):\n        await FallingEdge(dut.clk)\n        byte = random.randrange(256)\n        dut.data.value, dut.start.value = byte, 1\n        await FallingEdge(dut.tx)                   # the start bit\n        dut.start.value = 0\n        await ClockCycles(dut.clk, div // 2)\n        got = 0\n        for k in range(8):\n            await ClockCycles(dut.clk, div)\n            got |= int(dut.tx.value) << k\n        await ClockCycles(dut.clk, div)\n        assert dut.tx.value == 1 and got == byte\n        await FallingEdge(dut.busy)"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "from cocotb_tools.runner import get_runner\nr = get_runner(\"icarus\")\nr.build(sources=[\"uart_tx.v\"], hdl_toplevel=\"uart_tx\", parameters={\"DIV\": 8},\n        timescale=(\"1ns\", \"1ps\"))\nr.test(hdl_toplevel=\"uart_tx\", test_module=\"test_uart\")"
+    },
+    {
+      "type": "prose",
+      "text": "Fifty random bytes pass. (This sample needs cocotb and a simulator, so it does not run by itself.)"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Which values?"
+    },
+    {
+      "type": "prose",
+      "text": "Two inputs of 32 bits have $2^{64}$ combinations. At a billion a second that is 585 years. So choose:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "the edges: 0, 1, largest, smallest, full, empty",
+        "random ones, thousands of them, with a fixed seed so that a failure can be repeated",
+        "things at the same moment: read and write together, reset in the middle",
+        "what you find most annoying to think about. That is where the bug is"
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Coverage counts which lines, states and combinations your tests have reached. What was never reached has not been tested. The reverse is not true: reached does not mean right."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Proof"
+    },
+    {
+      "type": "prose",
+      "text": "A formal tool such as SymbiYosys does not try values. You state a rule, for instance \"the FIFO is never full and empty at once\", and it searches for any sequence of inputs that breaks it. It either shows you one, or proves that there is none, sometimes only up to some number of steps. It is excellent for control logic and small blocks, and hopeless for a multiplier of 64 bits."
+    },
+    {
+      "type": "prose",
+      "text": "In 1994 Intel's Pentium gave wrong digits in some divisions, since five entries of a table were missing. Replacing chips cost 475 million dollars. Arithmetic units have been formally proved since."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A habit"
+    },
+    {
+      "type": "prose",
+      "text": "Write the test before the design, or at least on the same day. Keep it, and run all tests after each change."
+    },
+    {
+      "type": "problem",
+      "title": "How long?",
+      "text": "A simulator does 20,000 clock ticks of a chip in a second. How long to simulate one second of a chip at 1 GHz?",
+      "solution": [
+        "$10^9/20{,}000 = 50{,}000$ s"
+      ],
+      "answer": "14 hours. This is why large designs are also run on FPGAs before they are made."
+    },
+    {
+      "type": "problem",
+      "title": "What is missing?",
+      "text": "A test of a FIFO writes 10 values, then reads 10 values, and all agree. The FIFO holds 16. Name three things not tested.",
+      "solution": [],
+      "answer": "Being full. Reading while empty. Reading and writing in the same tick. Also the wrap from the last place to the first."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Foster, H. (2026), The 2026 Siemens EDA and Wilson Research Group functional verification study; cocotb documentation, version 2; Bergeron, J. (2003), Writing Testbenches, 2nd ed., Springer; Edelman, A. (1997), The mathematics of the Pentium division bug, SIAM Review 39, 54."
+    }
+  ]
+}
