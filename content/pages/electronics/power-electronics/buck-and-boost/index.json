@@ -1,0 +1,211 @@
+{
+  "title": "Buck and Boost",
+  "intro": "Two circuits with the same four parts. Put the switch first and you go down. Put the coil first and you go up. Most supplies around you are one of the two.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Buck: down"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/power-electronics/buck-boost.svg",
+      "alt": "Two circuits. Buck: switch from the input to a node, a second switch from there to ground, a coil to the output, a capacitor. Boost: coil from the input to a node, a switch from there to ground, a second switch to the output, a capacitor.",
+      "caption": "The same parts in another order."
+    },
+    {
+      "type": "math",
+      "tex": "V_{\\text{out}} = D\\,V_{\\text{in}}",
+      "caption": "From the rule that the coil's average voltage is zero."
+    },
+    {
+      "type": "prose",
+      "text": "The current in the coil goes up and down round the load current:"
+    },
+    {
+      "type": "math",
+      "tex": "\\Delta I = \\frac{V_{\\text{out}}(1 - D)}{L\\,f},\\quad \\Delta V = \\frac{\\Delta I}{8\\,f\\,C}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Inside a buck converter",
+        "params": [
+          {
+            "key": "vin",
+            "label": "input (V)",
+            "control": "range",
+            "min": 5,
+            "max": 48,
+            "step": 1,
+            "default": 12
+          },
+          {
+            "key": "vout",
+            "label": "output (V)",
+            "control": "range",
+            "min": 1,
+            "max": 24,
+            "step": 0.5,
+            "default": 5
+          },
+          {
+            "key": "l",
+            "label": "coil (µH)",
+            "control": "range",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "f",
+            "label": "rate (kHz)",
+            "control": "range",
+            "min": 50,
+            "max": 2000,
+            "step": 10,
+            "default": 500
+          },
+          {
+            "key": "load",
+            "label": "load (A)",
+            "control": "range",
+            "min": 0.05,
+            "max": 5,
+            "step": 0.05,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "buck-waves",
+          "xLabel": "time (µs)",
+          "yLabel": "current in the coil (A)",
+          "yMin": -1.0,
+          "yMax": 7.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "A good first choice is a coil that gives a ripple of 30% of the largest load. The coil must bear the peak without saturating. A saturated coil is just a wire, and the current runs away."
+    },
+    {
+      "type": "prose",
+      "text": "Lower the load until the current touches zero. With a diode, it stops there, and the formula for the output no longer holds. The controller then skips pulses, which saves power in standby."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Boost: up"
+    },
+    {
+      "type": "prose",
+      "text": "While the switch is on, the coil fills from the input. When it opens, the coil keeps its current going, and its voltage adds to the input."
+    },
+    {
+      "type": "math",
+      "tex": "V_{\\text{out}} = \\frac{V_{\\text{in}}}{1 - D}",
+      "caption": "D = 0.5 doubles it. D = 0.9 would give tenfold."
+    },
+    {
+      "type": "prose",
+      "text": "Would. All parts have some resistance, and the current at the input grows as the voltage goes up."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How far up can you go?",
+        "params": [
+          {
+            "key": "r",
+            "label": "resistance of coil and switch (% of the load)",
+            "control": "range",
+            "min": 0,
+            "max": 10,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "d",
+            "label": "your choice",
+            "control": "range",
+            "min": 0,
+            "max": 0.98,
+            "step": 0.01,
+            "default": 0.5
+          }
+        ],
+        "config": {
+          "sim": "boost-gain",
+          "xLabel": "share of the time that the switch is on",
+          "yLabel": "output divided by input",
+          "yMin": 0.0,
+          "yMax": 11.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "There is a best point, and beyond it the output falls again. Up to four- or fivefold is practical. For more, use a transformer."
+    },
+    {
+      "type": "prose",
+      "text": "Note that a boost converter cannot switch its output off: there is a straight way from input to output through the coil and the diode."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Both"
+    },
+    {
+      "type": "prose",
+      "text": "A battery falls from 4.2 to 3.0 V and you need 3.3. A buck-boost with four switches does both. USB-C chargers use them to give anything from 5 to 48 V."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Test it in numbers"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def buck(vin=12.0, D=0.4167, L=10e-6, C=22e-6, R=5.0, f=500e3, periods=400, steps=200):\n    i = v = 0.0\n    dt, log = 1 / f / steps, []\n    for n in range(periods * steps):\n        on = n % steps < D * steps\n        i += ((vin if on else 0.0) - v) / L * dt\n        v += (i - v / R) / C * dt\n        if n >= (periods - 1) * steps: log.append((i, v))\n    I, V = zip(*log)\n    return sum(V) / len(V), max(I) - min(I), max(V) - min(V)\nv, di, dv = buck()\nprint(\"output %.2f V, ripple %.2f A and %.1f mV\" % (v, di, dv * 1000))\nprint(\"formula: %.2f A and %.1f mV\" % (5 * (1 - 5 / 12) / 10e-6 / 500e3, 5 * (1 - 5 / 12) / 10e-6 / 500e3 / (8 * 500e3 * 22e-6) * 1000))"
+    },
+    {
+      "type": "prose",
+      "text": "Simulation and formula agree."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Layout"
+    },
+    {
+      "type": "prose",
+      "text": "In a buck, the loop of the input capacitor and the two switches carries current that starts and stops within nanoseconds. It must be tiny (#/electronics/pcb-design/power-and-decoupling). More converters fail from this than from any wrong part."
+    },
+    {
+      "type": "problem",
+      "title": "Choose D",
+      "text": "From 24 V to 3.3 V: which D, and how long is the switch on at 400 kHz?",
+      "solution": [],
+      "answer": "13.75%, 0.34 µs."
+    },
+    {
+      "type": "problem",
+      "title": "Choose L",
+      "text": "12 V to 3.3 V, 3 A, 600 kHz, ripple 30%. Which coil?",
+      "solution": [
+        "$L = 3.3 \\times (1 - 0.275)/(0.9 \\times 600{,}000)$"
+      ],
+      "answer": "4.4 µH. Take 4.7."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Erickson, R. W. & Maksimović, D. (2020), Fundamentals of Power Electronics, ch. 2, 3 and 5; Basso, C. (2014), Switch-Mode Power Supplies, ch. 1; Hauke, B. (2015), Basic calculation of a buck converter's power stage, Texas Instruments SLVA477."
+    }
+  ]
+}
