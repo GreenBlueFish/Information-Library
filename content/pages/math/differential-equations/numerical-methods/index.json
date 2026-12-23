@@ -1,0 +1,173 @@
+{
+  "title": "Numerical Methods",
+  "intro": "Most differential equations are solved by computer: take the current state, work out the slope, take a small step, repeat. All the craft is in how to step, and how to know that the answer is right.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Euler's method"
+    },
+    {
+      "type": "math",
+      "tex": "y_{n+1} = y_n + h f(t_n, y_n)"
+    },
+    {
+      "type": "prose",
+      "text": "Follow the tangent for a time $h$. Each step makes an error of about $h^2$. A fixed span needs $1/h$ steps, so the total error is about $h$: halving the step halves the error. That is poor value."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Runge-Kutta"
+    },
+    {
+      "type": "prose",
+      "text": "Sample the slope in the middle as well as at the start. The classic fourth-order method uses four samples:"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import math\ndef rk4(f, t, y, h):\n    k1 = f(t, y)\n    k2 = f(t + h/2, y + h*k1/2)\n    k3 = f(t + h/2, y + h*k2/2)\n    k4 = f(t + h, y + h*k3)\n    return y + h*(k1 + 2*k2 + 2*k3 + k4)/6\ndef solve(step, n):\n    y, h = 1.0, 1/n\n    for i in range(n): y = step(lambda t, y: y, i*h, y, h)\n    return abs(y - math.e)\neuler = lambda f, t, y, h: y + h*f(t, y)\nfor n in (10, 20, 40):\n    print(n, f\"{solve(euler, n):.1e}\", f\"{solve(rk4, n):.1e}\")"
+    },
+    {
+      "type": "prose",
+      "text": "Halving the step divides the RK4 error by about 16. Always do this check on your own problem. If the error does not fall at the expected rate, there is a bug or a kink in the equation."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Stepping an oscillator, x″ = −x",
+        "params": [
+          {
+            "key": "h",
+            "label": "step size h",
+            "control": "range",
+            "min": 0.05,
+            "max": 1.2,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "tmax",
+            "label": "time shown",
+            "control": "range",
+            "min": 10,
+            "max": 60,
+            "step": 1,
+            "default": 30
+          }
+        ],
+        "config": {
+          "sim": "ode-steppers",
+          "xLabel": "time",
+          "yLabel": "position x",
+          "yMin": -3.0,
+          "yMax": 3.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Euler spirals outward: it adds energy at every step. RK4 is far more accurate but slowly loses energy at large steps. The third method, leapfrog, has a bounded energy error however long you run."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing the step"
+    },
+    {
+      "type": "prose",
+      "text": "Good solvers choose $h$ themselves. They compute two answers of different order from nearly the same samples and use the difference as an error estimate. If it is too large, they retry with a smaller step. SciPy's default, RK45, does this. Set the tolerances yourself, since the defaults (a relative error of 0.001) are loose."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Stiffness"
+    },
+    {
+      "type": "prose",
+      "text": "Apply Euler to $y' = -1000y$. Each step multiplies $y$ by $1 - 1000h$, which grows unless $h < 0.002$. So even after $y$ is practically zero, you must still take tiny steps. A problem is stiff when a fast-decaying part that no longer matters forces small steps on the whole. Chemical reactions and circuits do this all the time."
+    },
+    {
+      "type": "prose",
+      "text": "The cure is an implicit method, which uses the slope at the end of the step:"
+    },
+    {
+      "type": "math",
+      "tex": "y_{n+1} = y_n + h f(t_{n+1}, y_{n+1})"
+    },
+    {
+      "type": "prose",
+      "text": "You must solve an equation at every step, but for $y' = -1000y$ the factor is $1/(1 + 1000h)$, which decays for any $h$. SPICE uses implicit methods (trapezoidal and Gear) for this reason."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Problem",
+        "Method",
+        "SciPy name"
+      ],
+      "rows": [
+        [
+          "Ordinary, smooth",
+          "Runge-Kutta 4(5)",
+          "RK45"
+        ],
+        [
+          "High accuracy",
+          "Runge-Kutta 8",
+          "DOP853"
+        ],
+        [
+          "Stiff",
+          "Implicit: BDF, Radau",
+          "BDF, Radau"
+        ],
+        [
+          "Not sure",
+          "Switches automatically",
+          "LSODA"
+        ],
+        [
+          "Planets, molecules, for very long times",
+          "Symplectic: leapfrog",
+          "Write it, or use a specialist package"
+        ],
+        [
+          "With noise",
+          "Euler-Maruyama",
+          "Write it"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What to check"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Halve the step or tighten the tolerance. Does the answer stay the same?",
+        "Is anything conserved that should be, such as energy or total mass?",
+        "Test on a case you can solve by hand.",
+        "For chaotic systems, single paths cannot be trusted for long. Trust averages instead."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Largest step",
+      "text": "For $y' = -50y$, what is the largest Euler step that does not blow up? And that does not oscillate?",
+      "solution": [
+        "Not growing needs $|1 - 50h| \\le 1$, so $h \\le 0.04$. Not changing sign needs $1 - 50h \\ge 0$."
+      ],
+      "hint": "The factor is $1 - 50h$.",
+      "answer": "0.04 and 0.02"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Hairer, E., Nørsett, S. P. & Wanner, G. (1993), Solving Ordinary Differential Equations I, 2nd ed., Springer; Hairer, E. & Wanner, G. (1996), Solving Ordinary Differential Equations II, 2nd ed., Springer; Press, W. H. et al. (2007), Numerical Recipes, 3rd ed., chapter 17; SciPy documentation, scipy.integrate.solve_ivp."
+    }
+  ]
+}

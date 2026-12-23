@@ -26,8 +26,24 @@ import * as probability from "./probability.js";
 import * as calculus from "./calculus.js";
 import * as gameTheory from "./game-theory.js";
 import * as general from "./general.js";
+import * as advancedMath from "./advanced-math.js";
 
 export const SIMS = {
+  "directional-slope": advancedMath.directionalSlope,
+  "lagrange-contour": advancedMath.lagrangeContour,
+  "grid-map": advancedMath.gridMap,
+  "logistic-harvest": advancedMath.logisticHarvest,
+  "oscillator-response": advancedMath.oscillatorResponse,
+  "bessel-drum": advancedMath.besselDrum,
+  "ode-steppers": advancedMath.odeSteppers,
+  "heat-rod": advancedMath.heatRod,
+  "plucked-string": advancedMath.pluckedString,
+  "burgers-shock": advancedMath.burgersShock,
+  "series-partial-sums": advancedMath.seriesPartialSums,
+  "darboux-sums": advancedMath.darbouxSums,
+  "uniform-limit": advancedMath.uniformLimit,
+  cobweb: advancedMath.cobweb,
+  "clock-star": advancedMath.clockStar,
   "least-squares-line": general.leastSquaresLine,
   "svd-spectrum": general.svdSpectrum,
   "dipole-potential": general.dipolePotential,

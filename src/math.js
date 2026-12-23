@@ -60,9 +60,9 @@ const BIG_OPS = { sum: "∑", prod: "∏", int: "∫", iint: "∬", oint: "∮",
 /** Upright function names (rendered as <mi mathvariant="normal">). */
 const FUNCS = new Set(["sin", "cos", "tan", "sec", "csc", "cot", "sinh", "cosh", "tanh",
   "arcsin", "arccos", "arctan", "exp", "ln", "log", "lg", "max", "min", "sup", "inf",
-  "lim", "det", "dim", "arg", "deg", "gcd", "Pr", "sgn"]);
+  "lim", "limsup", "liminf", "det", "dim", "ker", "arg", "deg", "gcd", "Pr", "sgn"]);
 /** Functions whose subscript sits underneath in display style. */
-const LIMIT_FUNCS = new Set(["lim", "max", "min", "sup", "inf"]);
+const LIMIT_FUNCS = new Set(["lim", "limsup", "liminf", "max", "min", "sup", "inf"]);
 
 /** Accents: \hat{x} etc. become <mover accent="true">. */
 const ACCENTS = { hat: "^", widehat: "^", bar: "¯", overline: "¯", tilde: "~", widetilde: "~",
@@ -74,6 +74,25 @@ const SPACES = { ",": 0.1667, ":": 0.2222, ";": 0.2778, " ": 0.25, quad: 1, qqua
 /** Font commands taking one argument. */
 const FONTS = { mathrm: "normal", mathbf: "bold", mathit: "italic", mathcal: "script",
   mathbb: "double-struck", mathsf: "sans-serif", boldsymbol: "bold-italic", operatorname: "normal" };
+
+/**
+ * Single letters and digits in these styles, as their own Unicode characters:
+ * browsers that follow MathML Core (Chrome) ignore every mathvariant but
+ * "normal", so \mathbb{R} would otherwise show as a plain R.
+ */
+const STYLED = {
+  "double-struck": { A: 0x1d538, a: 0x1d552, 0: 0x1d7d8, C: 0x2102, H: 0x210d, N: 0x2115, P: 0x2119, Q: 0x211a, R: 0x211d, Z: 0x2124 },
+  script: { A: 0x1d49c, a: 0x1d4b6, B: 0x212c, E: 0x2130, F: 0x2131, H: 0x210b, I: 0x2110, L: 0x2112, M: 0x2133, R: 0x211b, e: 0x212f, g: 0x210a, o: 0x2134 },
+  bold: { A: 0x1d400, a: 0x1d41a, 0: 0x1d7ce },
+};
+/** The styled character for one ASCII letter or digit, or null when there is none. */
+function styledChar(ch, variant) {
+  const t = Object.hasOwn(STYLED, variant ?? "") ? STYLED[variant] : null;
+  if (!t || !/^[A-Za-z0-9]$/.test(ch)) return null;
+  if (/[B-Zb-z]/.test(ch) && t[ch]) return String.fromCodePoint(t[ch]);
+  const base = /[A-Z]/.test(ch) ? "A" : /[a-z]/.test(ch) ? "a" : "0";
+  return t[base] ? String.fromCodePoint(t[base] + ch.charCodeAt(0) - base.charCodeAt(0)) : null;
+}
 
 /** Delimiters allowed after \left, \right and \big etc. */
 const DELIMS = { "(": "(", ")": ")", "[": "[", "]": "]", "|": "|", ".": "",
@@ -310,7 +329,7 @@ function parseCommand(p) {
   if (/^[lr][vV]ert$/.test(name)) return { t: "mo", v: OPS[name], stretchy: false }; // norm bars keep their size
   if (name in OPS) return { t: "mo", v: OPS[name] };
   if (name in BIG_OPS) return { t: "mo", v: BIG_OPS[name], big: true, limits: name !== "int" && name !== "iint" && name !== "oint" };
-  if (FUNCS.has(name)) return { t: "mi", v: name, variant: "normal", fn: true, limits: LIMIT_FUNCS.has(name) };
+  if (FUNCS.has(name)) return { t: "mi", v: name.replace(/^lim(?=sup|inf)/, "lim\u2009"), variant: "normal", fn: true, limits: LIMIT_FUNCS.has(name) };
 
   switch (name) {
     case "bmod": // a \bmod n: a spaced, upright "mod" between two numbers
@@ -391,11 +410,13 @@ function build(doc, n, variant) {
   switch (n.t) {
     case "mi": {
       const v = n.variant ?? variant;
+      const styled = styledChar(n.v, v);
+      if (styled) return mml(doc, "mi", styled);
       // A single letter is italic by default in MathML; multi-letter names are
       // upright. Say "normal" only when it differs from that default.
       return mml(doc, "mi", n.v, { mathvariant: v === "normal" && [...n.v].length === 1 ? "normal" : v && v !== "normal" ? v : undefined });
     }
-    case "mn": return mml(doc, "mn", n.v, variant && variant !== "normal" ? { mathvariant: variant } : undefined);
+    case "mn": return styledChar(n.v, variant) ? mml(doc, "mn", styledChar(n.v, variant)) : mml(doc, "mn", n.v, variant && variant !== "normal" ? { mathvariant: variant } : undefined);
     case "mo": {
       const attrs = {};
       if (n.stretchy === false) attrs.stretchy = "false";
@@ -627,12 +648,13 @@ export function appendRichText(node, text) {
  * Page links in content text. Pages write a link as "Page Title (#/route)".
  * When the words just before the parenthesis are the linked page's title, they
  * become the link and the "(#/route)" goes; otherwise the words stay as they
- * are and a small arrow link to the page follows them. Titles come from the topic tree via
+ * are and a small arrow link to the page follows them. A bare "#/route" in a
+ * sentence becomes a link showing the page's title. Titles come from the topic tree via
  * setLinkTitles(); without them the link text is the route's last segment.
  */
 let LINK_TITLES = new Map();
-const LINK_TEST = /\((#\/[A-Za-z0-9/_.-]*)\)/;
-const LINK_RE = /[ \u00a0]?\((#\/[A-Za-z0-9/_.-]*)\)/g;
+const LINK_TEST = /\(#\/[A-Za-z0-9/_.-]*\)|#\/[a-z][A-Za-z0-9/_-]*[A-Za-z0-9]/;
+const LINK_RE = /[ \u00a0]?\((#\/[A-Za-z0-9/_.-]*)\)|(#\/[a-z][A-Za-z0-9/_-]*[A-Za-z0-9])/g;
 
 /**
  * Tell the renderer each route's page title, for in-text links.
@@ -647,14 +669,18 @@ function appendTextWithLinks(node, doc, text) {
   let m;
   LINK_RE.lastIndex = 0;
   while ((m = LINK_RE.exec(text))) {
-    const href = m[1];
+    const href = m[1] ?? m[2];
     const route = href.slice(1).replace(/\/+$/, "") || "/";
     let before = text.slice(last, m.index);
     const title = LINK_TITLES.get(route);
     const a = doc.createElement("a");
     a.className = "text-link";
     a.setAttribute("href", href);
-    if (title && before.toLowerCase().endsWith(title.toLowerCase())) {
+    if (m[2]) {
+      a.textContent = title || route.split("/").pop().replace(/-/g, " ");
+      if (before) node.appendChild(doc.createTextNode(before));
+      node.appendChild(a);
+    } else if (title && before.toLowerCase().endsWith(title.toLowerCase())) {
       a.textContent = before.slice(before.length - title.length);
       before = before.slice(0, before.length - title.length);
       if (before) node.appendChild(doc.createTextNode(before));
@@ -683,5 +709,5 @@ function appendTextWithLinks(node, doc, text) {
  * @returns {string}
  */
 export function plainText(text) {
-  return splitMath(text).map((p) => ("text" in p ? p.text.replace(LINK_RE, "") : p.tex)).join("");
+  return splitMath(text).map((p) => ("text" in p ? p.text.replace(LINK_RE, (_, inParens, bare) => (bare ? LINK_TITLES.get(bare.slice(1)) || bare : "")) : p.tex)).join("");
 }
