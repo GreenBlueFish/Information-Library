@@ -49,7 +49,7 @@ const OPS = {
   leftrightarrow: "↔", Leftrightarrow: "⇔", mapsto: "↦", uparrow: "↑", downarrow: "↓",
   parallel: "∥", perp: "⊥", angle: "∠", deg: "°", prime: "′", ldots: "…", cdots: "⋯",
   dots: "…", vdots: "⋮", forall: "∀", exists: "∃", neg: "¬", wedge: "∧", vee: "∨",
-  oplus: "⊕", otimes: "⊗", langle: "⟨", rangle: "⟩", lfloor: "⌊", rfloor: "⌋",
+  oplus: "⊕", odot: "⊙", otimes: "⊗", langle: "⟨", rangle: "⟩", lfloor: "⌊", rfloor: "⌋",
   lceil: "⌈", rceil: "⌉", dagger: "†", dag: "†", lesssim: "≲", gtrsim: "≳", top: "⊤", succeq: "⪰", preceq: "⪯", succ: "≻", vert: "|", Vert: "‖", lvert: "|", rvert: "|", lVert: "‖", rVert: "‖", lbrace: "{", rbrace: "}",
   "{": "{", "}": "}", "|": "‖", "%": "%", "#": "#", "&": "&", "_": "_", "$": "$",
 };

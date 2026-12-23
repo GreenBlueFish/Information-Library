@@ -1,0 +1,231 @@
+{
+  "title": "Running Programs",
+  "intro": "Time to run something. We need no hardware for it. An emulator is a program that does by hand what the wires would do: fetch, decode, do, again.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The emulator"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def run(code, data=(), limit=100_000, trace=None):\n    reg, mem, pc, z, c, out = [0] * 8, list(data) + [0] * (256 - len(data)), 0, 0, 0, []\n    for step in range(limit):\n        w = code[pc]\n        op, d, a, b, imm = w >> 12, w >> 9 & 7, w >> 6 & 7, w >> 3 & 7, w & 255\n        if trace is not None: trace.append((pc, w, reg[:], z, c))\n        if op == 15: return out, step, reg, mem\n        pc = pc + 1 & 255\n        if op <= 5 or op == 7:\n            x, y = (reg[d], imm) if op == 7 else (reg[a], reg[b])\n            if op in (0, 7): t = x + y\n            elif op == 1:    t = x + (y ^ 255) + 1\n            elif op == 5:    t = x >> 1 | (x & 1) << 8\n            else:            t = [x & y, x | y, x ^ y][op - 2] | (x + y & 256)\n            reg[d], z, c = t & 255, int(t & 255 == 0), t >> 8\n        elif op == 6: reg[d] = imm\n        elif op == 8: reg[d] = mem[reg[a]]\n        elif op == 9:\n            mem[reg[a]] = reg[d]\n            if reg[a] == 255: out.append(reg[d])\n        elif op == 13: reg[d], pc = pc, imm\n        elif op == 14: pc = reg[a]\n        elif op == 10 or (op == 11 and z) or (op == 12 and c): pc = imm\n    raise RuntimeError(\"did not stop\")\n\nfib = \"6200 6401 6CFF 9380 0650 C009 3290 34D8 A003 9580 F000\"\nout, steps, reg, mem = run([int(w, 16) for w in fib.split()])\nprint(out)\nprint(steps, \"instructions\")"
+    },
+    {
+      "type": "prose",
+      "text": "It prints the Fibonacci numbers up to 233, after 79 instructions. The text of that program:"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "      LDI  r1, 0        ; two numbers in a row\n      LDI  r2, 1\n      LDI  r6, 255      ; the output address\nloop: ST   r1, r6       ; print\n      ADD  r3, r1, r2\n      JC   done         ; the sum no longer fits in 8 bits\n      OR   r1, r2, r2   ; r1 = r2\n      OR   r2, r3, r3   ; r2 = r3\n      JMP  loop\ndone: ST   r2, r6\n      HLT"
+    },
+    {
+      "type": "prose",
+      "text": "Look at JC done. The sum of 144 and 233 is 377, which does not fit into 8 bits. The carry says so, and the program ends by itself."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Watching the registers",
+        "params": [
+          {
+            "key": "prog",
+            "label": "program",
+            "control": "select",
+            "options": [
+              "Fibonacci",
+              "13 × 11",
+              "primes to 60",
+              "sort 8 numbers",
+              "squares by calling"
+            ],
+            "default": "Fibonacci"
+          },
+          {
+            "key": "show",
+            "label": "show",
+            "control": "select",
+            "options": [
+              "r1",
+              "r2",
+              "r3",
+              "r5",
+              "r7",
+              "program counter"
+            ],
+            "default": "r2"
+          },
+          {
+            "key": "from",
+            "label": "from step",
+            "control": "range",
+            "min": 0,
+            "max": 10000,
+            "step": 5,
+            "default": 0
+          },
+          {
+            "key": "n",
+            "label": "steps shown",
+            "control": "range",
+            "min": 20,
+            "max": 1000,
+            "step": 10,
+            "default": 80
+          }
+        ],
+        "config": {
+          "sim": "cpu-trace",
+          "xLabel": "instruction number",
+          "yLabel": "value"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Multiply"
+    },
+    {
+      "type": "prose",
+      "text": "There is no multiply instruction. Do it as on paper, in binary: go through the bits of one number, and add the other, doubled each time."
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "        LDI  r1, 13\n        LDI  r2, 11\n        LDI  r3, 0        ; the product\n        LDI  r6, 255\nnext:   SHR  r2, r2       ; lowest bit of r2 goes to C\n        JC   add\n        JMP  shift\nadd:    ADD  r3, r3, r1\nshift:  ADD  r1, r1, r1   ; double r1\n        OR   r0, r2, r2   ; is r2 zero yet?\n        JZ   done\n        JMP  next\ndone:   ST   r3, r6\n        HLT"
+    },
+    {
+      "type": "prose",
+      "text": "$13 \\times 11 = 143$ takes 32 instructions. The answer must stay under 256."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Primes"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "        LDI  r6, 255\n        LDI  r1, 2        ; candidate\n        LDI  r5, 60       ; stop here\ntry:    LDI  r2, 2        ; divisor\ntest:   SUB  r0, r2, r1\n        JZ   prime        ; no divisor found\n        OR   r3, r1, r1   ; r3 = remainder\nsub:    SUB  r3, r3, r2\n        JZ   next         ; divides exactly\n        JC   sub          ; still not negative\n        ADDI r2, 1\n        JMP  test\nprime:  ST   r1, r6\nnext:   ADDI r1, 1\n        SUB  r0, r1, r5\n        JC   end          ; r1 >= r5\n        JMP  try\nend:    HLT"
+    },
+    {
+      "type": "prose",
+      "text": "It divides by taking away again and again. The primes to 60 take about 10,000 instructions, a hundredth of a second at 1 MHz. A better program would stop at the square root. Can you write it?"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Calling and coming back"
+    },
+    {
+      "type": "prose",
+      "text": "A piece of code used from two places must know where to return to. JAL r7, square jumps and leaves the address of the next instruction in r7. JR r7 goes back."
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "        LDI  r6, 255\n        LDI  r1, 5\n        JAL  r7, square   ; r7 = where to come back\n        ST   r2, r6\n        LDI  r1, 12\n        JAL  r7, square\n        ST   r2, r6\n        HLT\nsquare: OR   r3, r1, r1   ; r2 = r1 * r1 by adding\n        LDI  r2, 0\nmore:   ADD  r2, r2, r1\n        ADDI r3, -1\n        JZ   back\n        JMP  more\nback:   JR   r7"
+    },
+    {
+      "type": "prose",
+      "text": "It prints 25 and 144. What if square itself wants to call something? Then r7 is overwritten and the way back is lost. The cure is to put it into memory first, one on top of the other. That is the stack, and it is all there is to nested calls: a register that points to the top, ST and count down, count up and LD."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When it does not work"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Sign",
+        "Often"
+      ],
+      "rows": [
+        [
+          "Never stops",
+          "A flag was changed between the test and the jump"
+        ],
+        [
+          "Off by one",
+          "JC after SUB means ≥, not >"
+        ],
+        [
+          "Strange numbers near 255",
+          "You went below zero"
+        ],
+        [
+          "Works once",
+          "A register was not set at the start"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "LDI and LD leave the flags alone. That is on purpose: you can load something between a test and its jump."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where to go from here"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Next step",
+        "Teaches"
+      ],
+      "rows": [
+        [
+          "Print the state after each step, stop at an address",
+          "How debuggers work"
+        ],
+        [
+          "Add interrupts: a wire that makes the machine jump",
+          "Keyboards, clocks, operating systems"
+        ],
+        [
+          "A compiler for a small language",
+          "How C becomes this"
+        ],
+        [
+          "Put it on an FPGA with lights on address 255",
+          "Real hardware"
+        ],
+        [
+          "Pipeline it",
+          "Speed, and hazards"
+        ],
+        [
+          "RV32I, the RISC-V base set",
+          "A machine that real compilers write for"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "How many steps?",
+      "text": "How many instructions does the countdown program from 5 on the last page run before it halts?",
+      "solution": [
+        "$2 + 4 \\times 4 + 3$"
+      ],
+      "hint": "Two to start. Each round has four, the last one has three.",
+      "answer": "21."
+    },
+    {
+      "type": "problem",
+      "title": "Sum of a list",
+      "text": "Write a program that adds the bytes at addresses 16 to 19.",
+      "solution": [],
+      "answer": "LDI r1, 16 / LDI r2, 0 / LDI r5, 20 / next: LD r3, r1 / ADD r2, r2, r3 / ADDI r1, 1 / SUB r0, r1, r5 / JZ end / JMP next / end: HLT. The sum is in r2."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Nisan, N. & Schocken, S. (2021), The Elements of Computing Systems, ch. 4 to 7; Patterson, D. A. & Hennessy, J. L. (2020), Computer Organization and Design, ch. 2; Knuth, D. E. (1997), The Art of Computer Programming, vol. 1, 3rd ed., Addison-Wesley, section 1.4."
+    }
+  ]
+}

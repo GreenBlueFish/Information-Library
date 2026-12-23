@@ -1,0 +1,222 @@
+{
+  "title": "Orbital Elements",
+  "intro": "To say where a satellite is and where it is going takes six numbers. You could give three for position and three for velocity, but they change every second. Better to give six of which five stay put.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The six"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/orbital-mechanics/elements.svg",
+      "alt": "An orbit drawn as a tilted ellipse crossing the plane of the equator. The angle between the planes is the inclination. The node, where it crosses going north, is measured from a fixed direction in the equator. The angle from the node to the closest point is marked along the orbit, and so is the angle from there to the satellite.",
+      "caption": "How an orbit sits in space."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Element",
+        "Symbol",
+        "Says"
+      ],
+      "rows": [
+        [
+          "Semi-major axis",
+          "$a$",
+          "Size, and so the period"
+        ],
+        [
+          "Eccentricity",
+          "$e$",
+          "Shape"
+        ],
+        [
+          "Inclination",
+          "$i$",
+          "Tilt against the equator"
+        ],
+        [
+          "Right ascension of the node",
+          "$\\Omega$",
+          "Which way the tilt faces"
+        ],
+        [
+          "Argument of perigee",
+          "$\\omega$",
+          "Where in the plane the closest point is"
+        ],
+        [
+          "True anomaly",
+          "$\\nu$",
+          "Where the satellite is now. The only one that runs"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "For a circle there is no perigee, and for an equatorial orbit no node. Then other angles are used."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "From position and velocity"
+    },
+    {
+      "type": "prose",
+      "text": "Both vectors at one moment give everything:"
+    },
+    {
+      "type": "math",
+      "tex": "\\mathbf{h} = \\mathbf{r} \\times \\mathbf{v}, \\qquad \\mathbf{e} = \\frac{\\mathbf{v} \\times \\mathbf{h}}{\\mu} - \\frac{\\mathbf{r}}{r}",
+      "caption": "h stands at right angles to the orbit. e points to perigee, and its length is the eccentricity."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nmu = 398600.44\nr = np.array([-6045.0, -3490.0, 2500.0])     # km\nv = np.array([-3.457, 6.618, 2.533])         # km/s\nh = np.cross(r, v)\nevec = np.cross(v, h) / mu - r / np.linalg.norm(r)\na = 1 / (2 / np.linalg.norm(r) - v @ v / mu)\nnode = np.cross([0, 0, 1], h)\ndeg = lambda x: np.degrees(x) % 360\nprint(\"a = %.0f km, e = %.4f, i = %.1f deg\" % (a, np.linalg.norm(evec), deg(np.arccos(h[2] / np.linalg.norm(h)))))\nprint(\"node = %.1f deg\" % deg(np.arctan2(node[1], node[0])))\nw = np.arccos(node @ evec / np.linalg.norm(node) / np.linalg.norm(evec))\nprint(\"argument of perigee = %.1f deg\" % deg(w if evec[2] >= 0 else -w))"
+    },
+    {
+      "type": "prose",
+      "text": "This is a well-known example of Curtis. It prints a = 8788 km, e = 0.1712, i = 153.2°, node 255.3° and 20.1°. An inclination over 90° means going round against the Earth's turning."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The path over the ground"
+    },
+    {
+      "type": "prose",
+      "text": "The orbit stays nearly fixed in space and the Earth turns beneath it. So each round passes further west."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Path over the ground",
+        "params": [
+          {
+            "key": "h",
+            "label": "height (km, on average)",
+            "control": "range",
+            "min": 300,
+            "max": 40000,
+            "step": 10,
+            "default": 420
+          },
+          {
+            "key": "i",
+            "label": "inclination (degrees)",
+            "control": "range",
+            "min": 0,
+            "max": 180,
+            "step": 0.1,
+            "default": 51.6
+          },
+          {
+            "key": "e",
+            "label": "eccentricity",
+            "control": "range",
+            "min": 0,
+            "max": 0.75,
+            "step": 0.01,
+            "default": 0
+          },
+          {
+            "key": "n",
+            "label": "rounds shown",
+            "control": "range",
+            "min": 1,
+            "max": 16,
+            "step": 1,
+            "default": 3
+          }
+        ],
+        "config": {
+          "sim": "ground-track",
+          "xLabel": "longitude (degrees)",
+          "yLabel": "latitude (degrees)",
+          "yMin": -90.0,
+          "yMax": 90.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The highest latitude reached equals the inclination. Set 35,790 km: the path closes on itself in a figure of eight, or shrinks to a point when $i = 0$. Set 20,230 km, $i = 63.4°$ and $e = 0.74$ for the northern loiterer of the last page."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Orbits and their uses"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Orbit",
+        "Numbers",
+        "Use"
+      ],
+      "rows": [
+        [
+          "Low Earth",
+          "200 to 2000 km",
+          "Space stations, photographs, Starlink"
+        ],
+        [
+          "Sun-synchronous",
+          "600 to 800 km, $i \\approx 98°$",
+          "Passes at the same local time each day: weather and mapping (#/physics/orbital-mechanics/perturbations)"
+        ],
+        [
+          "Medium",
+          "About 20,000 km, $i = 55°$",
+          "GPS and others"
+        ],
+        [
+          "Geostationary",
+          "35,786 km, $i = 0$",
+          "Television, weather. Stands still in the sky"
+        ],
+        [
+          "Molniya",
+          "12 h, $e = 0.74$, $i = 63.4°$",
+          "High latitudes"
+        ],
+        [
+          "Around L2",
+          "1.5 million km outward",
+          "Webb, Roman: cold and always dark behind them"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A rocket launched due east reaches an inclination equal to the latitude of its site. To get a lower one you must turn, and that is dear. This is why launch sites like to be near the equator."
+    },
+    {
+      "type": "prose",
+      "text": "In December 2026 about 17,000 working satellites were in orbit, and two in three belonged to Starlink. In 2019 there were about 2000."
+    },
+    {
+      "type": "problem",
+      "title": "Westward step",
+      "text": "How far west does the space station's path move with each round of 93 minutes?",
+      "solution": [
+        "The Earth turns $360° \\times 93/1436$"
+      ],
+      "answer": "23° of longitude."
+    },
+    {
+      "type": "problem",
+      "title": "Can you see it?",
+      "text": "The Hubble telescope has $i = 28.5°$ and flies at about 500 km. Can it pass overhead at Waterloo, 43.5° north?",
+      "solution": [],
+      "answer": "No. It never goes beyond 28.5° north. From Waterloo it stays below the horizon or just at it: the ground distance is at least 1670 km, and from 500 km one sees to about 2450 km, so it can just peek up in the south."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Curtis, H. D. (2020), Orbital Mechanics for Engineering Students, ch. 4 (example 4.3); Vallado, D. A. (2013), Fundamentals of Astrodynamics and Applications, ch. 2; McDowell, J., Jonathan's Space Report, satellite statistics (December 2026)."
+    }
+  ]
+}

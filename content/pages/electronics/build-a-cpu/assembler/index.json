@@ -1,0 +1,141 @@
+{
+  "title": "The Assembler",
+  "intro": "The machine wants 620D 640B 6600. You want to write LDI r1, 13. An assembler is the small program in between. The first ones were people with a table and a pencil.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it must do"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Job",
+        "Example"
+      ],
+      "rows": [
+        [
+          "Look up the name",
+          "LDI is operation 6"
+        ],
+        [
+          "Put the fields in place",
+          "Shift rd left by 9 bits"
+        ],
+        [
+          "Read numbers",
+          "13, −1, 0x1F"
+        ],
+        [
+          "Forget remarks",
+          "Everything after ;"
+        ],
+        [
+          "Replace labels",
+          "JMP loop needs the address of loop"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Only the last one is hard. When you meet JZ done near the top, done has not been seen yet. So go through the text twice: first count lines and note where each label is, then write the numbers."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The code"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "OPS = \"ADD SUB AND OR XOR SHR LDI ADDI LD ST JMP JZ JC JAL JR HLT\".split()\n\ndef assemble(text):\n    lines, labels = [], {}\n    for raw in text.splitlines():                 # pass 1: find the labels\n        line = raw.split(\";\")[0].strip()\n        while \":\" in line:\n            name, line = line.split(\":\", 1)\n            labels[name.strip()] = len(lines)\n            line = line.strip()\n        if line:\n            lines.append(line.replace(\",\", \" \").split())\n    def value(s):\n        if s in labels: return labels[s]\n        return int(s, 0) & 255\n    code = []\n    for name, *args in lines:                     # pass 2: make the numbers\n        op = OPS.index(name.upper())\n        r = [int(a[1:]) for a in args if a[0] == \"r\" and a[1:].isdigit()]\n        word = op << 12\n        if op <= 4:            word |= r[0] << 9 | r[1] << 6 | r[2] << 3\n        elif op in (5, 8, 9):  word |= r[0] << 9 | r[1] << 6\n        elif op in (6, 7, 13): word |= r[0] << 9 | value(args[1])\n        elif op in (10, 11, 12): word |= value(args[0])\n        elif op == 14:         word |= r[0] << 6\n        code.append(word)\n    return code\n\nprogram = \"\"\"\n        LDI  r1, 5        ; count down from 5\n        LDI  r6, 255      ; the address that prints\nloop:   ST   r1, r6\n        ADDI r1, -1\n        JZ   done\n        JMP  loop\ndone:   HLT\n\"\"\"\nprint(\" \".join(\"%04X\" % w for w in assemble(program)))"
+    },
+    {
+      "type": "prose",
+      "text": "It prints 6205 6CFF 9380 72FF B006 A002 F000. Follow the fourth word, 72FF: operation 7, register 1, number FF, which is −1."
+    },
+    {
+      "type": "prose",
+      "text": "How the shifts work. op << 12 moves the four operation bits to the top. r[0] << 9 puts rd below them. The bar | joins them, since the places do not overlap. & 255 keeps eight bits, so −1 becomes 255."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Labels are the first abstraction"
+    },
+    {
+      "type": "prose",
+      "text": "Without them, one new line at the top would shift every address, and you would have to correct each jump. With them you say where and leave what number to the machine. Higher languages go on in the same way: names for places, names for values, names for steps."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Level",
+        "You write"
+      ],
+      "rows": [
+        [
+          "Machine code",
+          "620D"
+        ],
+        [
+          "Assembly",
+          "LDI r1, 13"
+        ],
+        [
+          "C",
+          "x = 13;"
+        ],
+        [
+          "Then a compiler",
+          "Chooses registers and orders for you (Computing shelf)"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Improvements to try"
+    },
+    {
+      "type": "prose",
+      "text": "1. Say which line is wrong, not only that something is."
+    },
+    {
+      "type": "prose",
+      "text": "2. Accept MOV, NOT and DEC, and write the real instructions."
+    },
+    {
+      "type": "prose",
+      "text": "3. Allow data: .byte 3, 1, 4."
+    },
+    {
+      "type": "prose",
+      "text": "4. Warn if a program is longer than 256."
+    },
+    {
+      "type": "callout",
+      "text": "The first assembler that ran on a machine came with EDSAC in Cambridge in 1949. David Wheeler wrote its loader in some thirty orders. Kathleen Booth had described an assembly language in 1947."
+    },
+    {
+      "type": "problem",
+      "title": "By hand",
+      "text": "A program is LDI r2, 3 / top: ADDI r2, -1 / JZ end / JMP top / end: HLT. What address does each label get, and what are the words?",
+      "solution": [
+        "Lines 0 to 4: top = 1, end = 4"
+      ],
+      "answer": "6403 74FF B004 A001 F000."
+    },
+    {
+      "type": "problem",
+      "title": "One pass",
+      "text": "Can an assembler work in a single pass?",
+      "solution": [],
+      "answer": "Yes. When a label is not known yet, leave a gap and note it. Fill the gaps when the label turns up. This is called back-patching."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Wilkes, M. V., Wheeler, D. J. & Gill, S. (1951), The Preparation of Programs for an Electronic Digital Computer, Addison-Wesley; Booth, A. D. & Britten, K. H. V. (1947), Coding for A.R.C.; Nisan, N. & Schocken, S. (2021), The Elements of Computing Systems, ch. 6; Salomon, D. (1992), Assemblers and Loaders, Ellis Horwood."
+    }
+  ]
+}
