@@ -1,0 +1,180 @@
+{
+  "title": "Clock and Routing",
+  "intro": "One wire must reach every flip-flop on the chip at the same instant, a few billion times a second. Thousands of others must get where they are going without touching any other. These are the last two jobs of building.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The clock tree"
+    },
+    {
+      "type": "prose",
+      "text": "If one driver fed all flip-flops directly, near ones would hear the clock before far ones. The difference is called skew. So the clock goes through a tree of buffers with branches of equal length."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/chip-design-flow/clock-tree.png",
+      "alt": "A square with dots for flip-flops. One line enters from the edge to a buffer near the middle. From there lines go to eight more buffers, and from each of these to a group of flip-flops, drawn in its own colour.",
+      "caption": "Tiny's clock tree: one root, eight branches, 74 flip-flops. Lines show which feeds which, not the exact wires."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Tiny's clock",
+        "Value"
+      ],
+      "rows": [
+        [
+          "Buffers",
+          "9, in two levels"
+        ],
+        [
+          "Delay from pin to flip-flop",
+          "About 0.5 ns"
+        ],
+        [
+          "Share of all power",
+          "14%"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In large chips the clock takes a third of the power or more, since it is the one signal that changes twice in every tick. Clock gating switches it off for parts that have nothing to do."
+    },
+    {
+      "type": "prose",
+      "text": "A little skew is not always bad. Give a slow path a later clock and you lend it time from the next one. Tools do this on purpose."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Routing"
+    },
+    {
+      "type": "prose",
+      "text": "Metal comes in layers, five in SKY130 and up to about 15 to 20 in the newest processes. Each has a preferred direction, so that wires on one layer run beside each other and wires on the next cross over them. A via joins two layers."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Layer",
+        "Direction",
+        "Tiny's wires"
+      ],
+      "rows": [
+        [
+          "Local",
+          "–",
+          "Inside cells"
+        ],
+        [
+          "Metal 1",
+          "Across",
+          "6.5 mm"
+        ],
+        [
+          "Metal 2",
+          "Up and down",
+          "7.5 mm"
+        ],
+        [
+          "Metal 3",
+          "Across",
+          "2.2 mm"
+        ],
+        [
+          "Metal 4",
+          "Up and down",
+          "1.0 mm, and power"
+        ],
+        [
+          "Metal 5",
+          "Across",
+          "Power only"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "It is done in two steps. Global routing cuts the chip into tiles and decides which tiles each wire goes through, so that none is overfull. Detailed routing finds the exact tracks."
+    },
+    {
+      "type": "prose",
+      "text": "Behind it is a path search such as Lee's algorithm of 1961: spread out from the start like water until you reach the goal, then walk back."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from collections import deque\ngrid = [\"..........\",\n        \"..####....\",\n        \"..#..#.##.\",\n        \"S.#..#..#.\",\n        \"..#.....#G\",\n        \"......#...\"]\ncells = {(r, c): ch for r, row in enumerate(grid) for c, ch in enumerate(row)}\nstart = next(k for k, v in cells.items() if v == \"S\")\ngoal = next(k for k, v in cells.items() if v == \"G\")\ndist, queue = {start: 0}, deque([start])\nwhile queue:\n    r, c = queue.popleft()\n    for n in ((r+1, c), (r-1, c), (r, c+1), (r, c-1)):\n        if cells.get(n, \"#\") != \"#\" and n not in dist:\n            dist[n] = dist[r, c] + 1\n            queue.append(n)\npath, k = {goal}, goal\nwhile k != start:\n    k = next(n for n in ((k[0]+1, k[1]), (k[0]-1, k[1]), (k[0], k[1]+1), (k[0], k[1]-1)) if dist.get(n) == dist[k] - 1)\n    path.add(k)\nprint(\"length\", dist[goal])\nfor r, row in enumerate(grid):\n    print(\"\".join(\"*\" if (r, c) in path and ch == \".\" else ch for c, ch in enumerate(row)))"
+    },
+    {
+      "type": "prose",
+      "text": "It finds a shortest way, of length 14. A real router does this for every net, then finds that some collide, tears those out and tries again with a higher price for crowded places."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Trouble between wires"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Trouble",
+        "Cause",
+        "Cure"
+      ],
+      "rows": [
+        [
+          "Crosstalk",
+          "A neighbour changes and drags you along",
+          "More distance, a quiet wire between, stronger driver"
+        ],
+        [
+          "Antenna effect",
+          "During making, a long wire collects charge and pierces a thin gate",
+          "A jump to a higher layer, or a small diode"
+        ],
+        [
+          "Congestion",
+          "Too many wires want through one place",
+          "Spread the cells, or go round"
+        ],
+        [
+          "Electromigration",
+          "Too much current",
+          "Wider wire"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Measure again"
+    },
+    {
+      "type": "prose",
+      "text": "Only now are the wires real. Their resistance and capacitance, also to neighbours, are extracted from the drawing, and timing is done again. For Tiny the slack fell from 1.52 ns with estimated wires to 0.31 ns with the real ones. Had the goal been 150 MHz, it would be time to go back now. That is timing closure, and it can take a team weeks."
+    },
+    {
+      "type": "problem",
+      "title": "Skew",
+      "text": "Two flip-flops with only a wire between them. The clock reaches the second 0.4 ns later. From clock to output takes 0.3 ns, hold is 0.03 ns. Does it work?",
+      "solution": [
+        "Data arrives at 0.3. It must not arrive before $0.4 + 0.03$."
+      ],
+      "answer": "No. The hold time is missed by 0.13 ns. Add a delay of a bit more than that."
+    },
+    {
+      "type": "problem",
+      "title": "How long?",
+      "text": "A chip has 10 million nets of 30 µm on average. How much wire is that?",
+      "solution": [],
+      "answer": "300 m, on a chip the size of a fingernail. Large ones have several kilometres."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Lee, C. Y. (1961), An algorithm for path connections and its applications, IRE Transactions on Electronic Computers EC-10, 346; Kahng, A. B. et al. (2022), VLSI Physical Design, ch. 5 to 7; Kahng, A. B., Wang, L. & Xu, B. (2021), TritonRoute, IEEE Transactions on Computer-Aided Design 40, 547."
+    }
+  ]
+}

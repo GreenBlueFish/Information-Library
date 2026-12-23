@@ -1,0 +1,189 @@
+{
+  "title": "Combinational and Sequential",
+  "intro": "All digital hardware is two things: gates that work something out, and flip-flops that remember. Decide which one you are writing before each block. Most beginners' bugs come from mixing them up.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two patterns"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Write",
+        "Use"
+      ],
+      "rows": [
+        [
+          "Gates only",
+          "assign, or always @(*)",
+          "="
+        ],
+        [
+          "Flip-flops",
+          "always @(posedge clk)",
+          "<="
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Stick to this table and half of the classic mistakes cannot happen."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Gates in an always block"
+    },
+    {
+      "type": "prose",
+      "text": "Some logic is easier to write with if and case:"
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "module light_code (input [1:0] state, output reg [2:0] rgb);\n  always @(*)\n    case (state)\n      2'd0: rgb = 3'b100;\n      2'd1: rgb = 3'b110;\n      2'd2: rgb = 3'b010;\n      default: rgb = 3'b000;\n    endcase\nendmodule"
+    },
+    {
+      "type": "prose",
+      "text": "The star means: whenever anything that is read here changes. Note the word reg on the output. In Verilog it only says \"set inside an always block\". No flip-flop comes of it. SystemVerilog mended this with one word, logic, for both, and with always_comb and always_ff to say what you mean."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The latch you did not want"
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "module oops (input sel, input a, output reg y);\n  always @(*)\n    if (sel) y = a;\nendmodule"
+    },
+    {
+      "type": "prose",
+      "text": "What is y when sel is 0? Nothing was said, so it must keep its old value. To keep, it must remember. The tool builds a latch, a memory without a clock, and prints a warning. (Yosys says: Latch inferred.) It will pass a simple simulation and give trouble later."
+    },
+    {
+      "type": "prose",
+      "text": "The cure is to give every output a value in every case. The safest way is a default on the first line:"
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "  always @(*) begin\n    y = 0;\n    if (sel) y = a;\n  end"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "= and <="
+    },
+    {
+      "type": "prose",
+      "text": "With = a line is finished before the next begins. With <= all right-hand sides are read first, and all changes come together at the end. For flip-flops only the second is like the real thing."
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "always @(posedge clk) begin   // a chain of three\n  q1 <= d;\n  q2 <= q1;\n  q3 <= q2;\nend"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One pulse through three registers",
+        "params": [
+          {
+            "key": "kind",
+            "label": "written with",
+            "control": "select",
+            "options": [
+              "<= (right)",
+              "= (wrong)"
+            ],
+            "default": "<= (right)"
+          },
+          {
+            "key": "len",
+            "label": "length of the pulse (ticks)",
+            "control": "range",
+            "min": 1,
+            "max": 4,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "shift-assign",
+          "xLabel": "clock tick",
+          "yLabel": "signals, one above the other",
+          "yMin": -0.3,
+          "yMax": 8.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With = the pulse falls through all three at once, and two of the flip-flops vanish. Worse, between two always blocks the result with = depends on which the simulator happens to run first. The simulation may be right and the chip wrong."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Reset"
+    },
+    {
+      "type": "prose",
+      "text": "Flip-flops wake up at random. A reset puts those that matter into a known state."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Written",
+        "Note"
+      ],
+      "rows": [
+        [
+          "Synchronous",
+          "if (reset) inside posedge clk",
+          "Simple. Needs a running clock"
+        ],
+        [
+          "Asynchronous",
+          "always @(posedge clk or negedge rst_n)",
+          "Works at once. It must be let go in step with the clock, or parts wake up on different ticks"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Data that is written before it is read needs no reset, and leaving it out saves area."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Think in clock ticks"
+    },
+    {
+      "type": "prose",
+      "text": "How long a sum takes does not appear in the code, but the hardware feels it. Everything between two flip-flops must settle in one tick. If a line holds a multiplication and three additions, split it with a register in the middle. The answer comes one tick later and the clock can run faster. This is pipelining."
+    },
+    {
+      "type": "problem",
+      "title": "Which is it?",
+      "text": "What hardware is this: always @(posedge clk) if (en) q <= d; with 8-bit q and d?",
+      "solution": [],
+      "answer": "Eight flip-flops with an enable. No latch: inside a clocked block, \"keep the old value\" is what flip-flops do anyway."
+    },
+    {
+      "type": "problem",
+      "title": "Swap",
+      "text": "What do a <= b; b <= a; do at a clock edge? And with = instead?",
+      "solution": [],
+      "answer": "They swap. With =, a takes b's value first, and then b takes it back, so both end up with the old b."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Cummings, C. E. (2000), Nonblocking assignments in Verilog synthesis, coding styles that kill!, SNUG San Jose; Harris, S. L. & Harris, D. (2021), Digital Design and Computer Architecture, ch. 4; IEEE Std 1800-2023."
+    }
+  ]
+}

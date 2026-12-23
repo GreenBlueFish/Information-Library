@@ -1,0 +1,221 @@
+{
+  "title": "Why Serial",
+  "intro": "More wires should carry more bits. For forty years computers were built that way, with flat grey cables as wide as a hand. Then engineers threw out most of the wires and went faster.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What went wrong with many wires"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Eight wires side by side",
+        "params": [
+          {
+            "key": "rate",
+            "label": "bits a second on each wire (Mb/s)",
+            "control": "range",
+            "min": 50,
+            "max": 5000,
+            "step": 50,
+            "default": 1500
+          },
+          {
+            "key": "mis",
+            "label": "difference in length (cm)",
+            "control": "range",
+            "min": 0,
+            "max": 10,
+            "step": 0.1,
+            "default": 3
+          },
+          {
+            "key": "n",
+            "label": "wires",
+            "control": "range",
+            "min": 2,
+            "max": 12,
+            "step": 1,
+            "default": 8
+          }
+        ],
+        "config": {
+          "sim": "bus-skew",
+          "xLabel": "time (ns)",
+          "yLabel": "signals, one above the other",
+          "yMin": -0.5,
+          "yMax": 12.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Skew. Signals cover about 15 cm in a nanosecond on a board. If one wire is 3 cm longer, its bit comes 0.2 ns late. At 100 Mb/s nobody cares. At 5 Gb/s a whole bit fits into that time, and no single moment is right for all wires."
+    },
+    {
+      "type": "prose",
+      "text": "Pins. Each needs a contact on the chip and a path on the board. A large chip has a few thousand, and most are for power."
+    },
+    {
+      "type": "prose",
+      "text": "Noise. When 64 wires switch at once, the ground of the chip jumps."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Bus",
+        "Year",
+        "Wires for data",
+        "Rate for all"
+      ],
+      "rows": [
+        [
+          "PCI",
+          "1992",
+          "32",
+          "0.13 GB/s, shared"
+        ],
+        [
+          "PCI-X",
+          "1999",
+          "64",
+          "1 GB/s"
+        ],
+        [
+          "PCI Express 1, one lane",
+          "2003",
+          "2 pairs",
+          "0.25 GB/s each way"
+        ],
+        [
+          "PCI Express 7, one lane",
+          "2025",
+          "2 pairs",
+          "About 16 GB/s each way"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Parallel is not dead. Memory chips sit so close to the processor that it still works. Inside a package, thousands of short wires run at modest speed and use very little energy. The longer the way, the more serial wins."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two wires for one bit"
+    },
+    {
+      "type": "prose",
+      "text": "Fast links use a differential pair: one wire goes up while the other goes down. The receiver looks only at the difference."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Good",
+        "Why"
+      ],
+      "rows": [
+        [
+          "Noise that hits both wires cancels",
+          "Both move together, and the difference stays"
+        ],
+        [
+          "No ground needed as a reference",
+          "Each is the reference of the other"
+        ],
+        [
+          "Less radiation",
+          "The two fields nearly cancel"
+        ],
+        [
+          "Half the swing is enough",
+          "The difference is twice as large"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Both must be equally long, to a fraction of a bit. For PCI Express 5 that is some tenths of a millimetre."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where is the clock?"
+    },
+    {
+      "type": "prose",
+      "text": "A separate clock wire would have skew too. So the clock is left out, and the receiver finds it from the moments when the data changes (#/electronics/serdes/clock-recovery). But what if a file holds a thousand zeros in a row? Then nothing changes. So data is coded."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Code",
+        "How",
+        "Lost to coding"
+      ],
+      "rows": [
+        [
+          "8b/10b",
+          "Each byte becomes one of a set of ten-bit patterns that change often and hold as many ones as zeros",
+          "20%"
+        ],
+        [
+          "64b/66b, 128b/130b",
+          "Two bits mark each block, and the rest is scrambled",
+          "3%, 1.5%"
+        ],
+        [
+          "With error correction in larger frames",
+          "Scrambled, plus check symbols",
+          "About 5%"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A scrambler mixes the data with a sequence that looks random. The receiver makes the same sequence and takes it off:"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def scramble(bits, state=0x2A5F19C3B7D0E46):\n    out = []\n    for b in bits:                       # polynomial x^58 + x^39 + 1, as in Ethernet\n        s = b ^ (state >> 57 & 1) ^ (state >> 38 & 1)\n        state = (state << 1 | s) & (1 << 58) - 1\n        out.append(s)\n    return out\ndef descramble(bits, state=0x2A5F19C3B7D0E46):\n    out = []\n    for s in bits:\n        out.append(s ^ (state >> 57 & 1) ^ (state >> 38 & 1))\n        state = (state << 1 | s) & (1 << 58) - 1\n    return out\ndata = [0] * 2000\nline = scramble(data)\nruns = max(len(r) for r in \"\".join(map(str, line[200:])).replace(\"01\", \"0 1\").replace(\"10\", \"1 0\").split())\nprint(\"ones on the line: %.0f%%\" % (100 * sum(line[200:]) / 1800))\nprint(\"longest run of equal bits:\", runs)\nprint(\"got back:\", descramble(line) == data)"
+    },
+    {
+      "type": "prose",
+      "text": "Two thousand zeros go in. On the line about half the bits are ones, the longest run is short, and the zeros come back."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Turning many into one"
+    },
+    {
+      "type": "prose",
+      "text": "The logic runs at about 1 GHz with 64 or 128 bits side by side. A tree of two-to-one switches joins them, each stage twice as fast as the one before. The last switch is the fastest circuit on the chip."
+    },
+    {
+      "type": "problem",
+      "title": "Skew",
+      "text": "Two wires differ by 5 mm on a board where signals travel 15 cm per ns. At what rate is that a tenth of a bit?",
+      "solution": [
+        "5 mm is 33 ps. A bit of 330 ps"
+      ],
+      "answer": "3 Gb/s."
+    },
+    {
+      "type": "problem",
+      "title": "How much is left?",
+      "text": "A lane runs at 10 Gb/s with 8b/10b. How many bytes a second arrive?",
+      "solution": [
+        "$10 \\times 0.8 / 8$"
+      ],
+      "answer": "1 GB/s. With 128b/130b it would be 1.23."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Widmer, A. X. & Franaszek, P. A. (1983), A DC-balanced, partitioned-block, 8B/10B transmission code, IBM Journal of Research and Development 27, 440; Johnson, H. & Graham, M. (2003), High-Speed Signal Propagation, Prentice Hall; IEEE Std 802.3, clause 49 (64B/66B); PCI-SIG, PCI Express Base Specification."
+    }
+  ]
+}

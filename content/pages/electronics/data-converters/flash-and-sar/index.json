@@ -1,0 +1,223 @@
+{
+  "title": "Flash and SAR",
+  "intro": "Guess a number between 0 and 255. You can ask \"is it more than 1? more than 2?\" with 255 people at once, and know at a stroke. Or you ask \"more than 127?\" and halve what is left, eight times. The first is flash. The second is SAR.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Flash"
+    },
+    {
+      "type": "prose",
+      "text": "A ladder of resistors makes all the thresholds. Each has a comparator. All below the voltage say 1, all above say 0, like mercury in a thermometer."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/data-converters/flash.svg",
+      "alt": "A column of resistors between a reference and ground. At each joint a comparator compares with the input. The outputs, ones at the bottom and zeros at the top, go to an encoder that gives three bits.",
+      "caption": "A flash converter of three bits: seven comparators, one tick."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Bits",
+        "Comparators"
+      ],
+      "rows": [
+        [
+          "3",
+          "7"
+        ],
+        [
+          "6",
+          "63"
+        ],
+        [
+          "8",
+          "255"
+        ],
+        [
+          "10",
+          "1023"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Every bit doubles the number and halves the error each may have. So each costs far more than twice as much, and beyond 8 bits nobody does it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "SAR"
+    },
+    {
+      "type": "prose",
+      "text": "Successive approximation is a pair of scales with weights ½, ¼, ⅛ and so on. Put on the largest. Too heavy? Take it off. Go on with the next."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Weighing a voltage",
+        "params": [
+          {
+            "key": "v",
+            "label": "input voltage",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.005,
+            "default": 0.635
+          },
+          {
+            "key": "bits",
+            "label": "bits",
+            "control": "range",
+            "min": 2,
+            "max": 12,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "noise",
+            "label": "noise of the comparator (steps)",
+            "control": "range",
+            "min": 0,
+            "max": 3,
+            "step": 0.1,
+            "default": 0
+          },
+          {
+            "key": "settle",
+            "label": "time for the DAC to settle (time constants)",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 0.5,
+            "default": 10
+          }
+        ],
+        "config": {
+          "sim": "sar-steps",
+          "xLabel": "step",
+          "yLabel": "voltage (parts of the reference)",
+          "yMin": 0.0,
+          "yMax": 1.05
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Shorten the settling time: a wrong decision early on cannot be put right later. Many modern ones add an extra, overlapping step so that small early mistakes can be mended."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def sar(v, bits=8, ref=1.0):\n    code = 0\n    for i in reversed(range(bits)):\n        trial = code | 1 << i\n        if v >= ref * trial / 2**bits:\n            code = trial\n        print(\"try %3d -> %s\" % (trial, \"keep\" if code == trial else \"drop\"))\n    return code\ncode = sar(0.635)\nprint(\"result\", code, \"=\", code / 256)"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Charge does the work"
+    },
+    {
+      "type": "prose",
+      "text": "Inside is no resistor ladder but a set of capacitors: 128, 64, ... 1 and one more. They first catch the input, and then the same capacitors act as the DAC. Nothing but the comparator draws current when nothing is happening."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Why SAR has won so much ground",
+        "–"
+      ],
+      "rows": [
+        [
+          "Mostly switches and logic",
+          "Gets better with each generation of chips, which amplifiers do not"
+        ],
+        [
+          "Power falls with the rate",
+          "A sensor that is read once a second runs for years"
+        ],
+        [
+          "One comparator",
+          "Its offset only shifts everything"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Energy is compared by the Walden figure of merit:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{FoM} = \\frac{P}{2^{\\text{ENOB}} f_s}",
+      "caption": "Energy for one step. ENOB is the honest number of bits."
+    },
+    {
+      "type": "prose",
+      "text": "Around 2005 a good value was 1 pJ. Now under 10 fJ is good, and the best are below 1 fJ. The converter in your microcontroller is usually a SAR of 12 bits."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Taking turns"
+    },
+    {
+      "type": "prose",
+      "text": "To go faster, use many and let them take turns: time interleaving. Sixty-four SARs at 1 GS/s make 64 GS/s. The receivers of 200 Gb/s links do this (#/electronics/serdes/receiver)."
+    },
+    {
+      "type": "prose",
+      "text": "But all must be alike:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Difference",
+        "Gives"
+      ],
+      "rows": [
+        [
+          "Offset",
+          "Tones at fixed frequencies"
+        ],
+        [
+          "Gain",
+          "Copies of the signal at wrong places"
+        ],
+        [
+          "Moment of sampling",
+          "The same, and worse at high frequency"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "All this is measured and corrected in the background, all the time."
+    },
+    {
+      "type": "problem",
+      "title": "By hand",
+      "text": "A 4-bit SAR has a reference of 1.6 V and sees 1.05 V. Which steps does it take?",
+      "solution": [
+        "0.8: keep. 1.2: drop. 1.0: keep. 1.1: drop."
+      ],
+      "answer": "1010, which is 10 steps of 0.1 V: 1.0 V."
+    },
+    {
+      "type": "problem",
+      "title": "Merit",
+      "text": "An ADC takes 1 mW at 100 MS/s and has 10 honest bits. What is its figure of merit?",
+      "solution": [
+        "$10^{-3}/(1024 \\times 10^8)$"
+      ],
+      "answer": "9.8 fJ for each step. Good."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: McCreary, J. L. & Gray, P. R. (1975), All-MOS charge redistribution analog-to-digital conversion techniques, IEEE Journal of Solid-State Circuits 10, 371; Black, W. C. & Hodges, D. A. (1980), Time interleaved converter arrays, IEEE Journal of Solid-State Circuits 15, 1022; Walden, R. H. (1999), Analog-to-digital converter survey and analysis, IEEE Journal on Selected Areas in Communications 17, 539; Murmann, B., ADC Performance Survey 1997 to 2025."
+    }
+  ]
+}

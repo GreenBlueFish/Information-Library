@@ -1,0 +1,279 @@
+{
+  "title": "FPGA Basics",
+  "intro": "An FPGA is a chip full of small, unconnected parts. A file you load tells it how to join them. A second later it is your circuit, and tomorrow it can be another one.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is inside"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/verilog/fpga-cell.svg",
+      "alt": "Left: a grid of logic cells with wires and switches between them, input and output cells round the edge, and columns of memory blocks and multipliers. Right: one logic cell, with a table of sixteen bits read by four inputs, a flip-flop, and a switch to choose between them.",
+      "caption": "An FPGA, and one of its cells."
+    },
+    {
+      "type": "prose",
+      "text": "A lookup table (LUT) with four inputs is a memory of 16 bits. The inputs are the address. Fill it with the right bits and it is any gate of four inputs that you like. Behind each one sits a flip-flop."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Part",
+        "Does"
+      ],
+      "rows": [
+        [
+          "LUTs and flip-flops",
+          "All general logic"
+        ],
+        [
+          "Carry chains",
+          "Fast wires between neighbours for adders"
+        ],
+        [
+          "Block memory",
+          "Kilobytes with two doors"
+        ],
+        [
+          "DSP blocks",
+          "Ready-made multipliers"
+        ],
+        [
+          "PLL",
+          "Makes other clock rates from one"
+        ],
+        [
+          "Wires and switches",
+          "Most of the area, and most of the delay"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "FPGA, chip or processor?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Speed",
+        "Cost for one",
+        "Cost for a million",
+        "To change it"
+      ],
+      "rows": [
+        [
+          "Microcontroller",
+          "One thing at a time",
+          "5 dollars",
+          "Low",
+          "Minutes"
+        ],
+        [
+          "FPGA",
+          "Everything at once, 50 to 500 MHz",
+          "30 to 10,000 dollars",
+          "High",
+          "Minutes to hours"
+        ],
+        [
+          "Custom chip",
+          "Fastest, least power",
+          "Very high",
+          "Lowest",
+          "A year and new masks"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "FPGAs are used for prototypes of chips, radio, instruments, video, trading and space. A circuit in one takes some 10 to 40 times the area of the same in a custom chip of the same generation."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Build one"
+    },
+    {
+      "type": "prose",
+      "text": "This design says \"Hello\" on the serial port when a button is pressed, and blinks:"
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "module top (input CLK, input BTN_N, output LED, output TX);\n  // says \"Hello\" at 115,200 baud when the button is pressed (12 MHz clock)\n  reg [7:0] por = 0;                       // reset for the first 255 ticks\n  always @(posedge CLK) if (!(&por)) por <= por + 1;\n  wire reset = !(&por);\n\n  wire btn;\n  sync2 s (.clk(CLK), .async_in(~BTN_N), .out(btn));\n\n  reg [2:0] i;\n  reg sending;\n  reg [7:0] char;\n  wire busy;\n  always @(*)\n    case (i)\n      0: char = \"H\";\n      1: char = \"e\";\n      2, 3: char = \"l\";\n      4: char = \"o\";\n      default: char = 8'h0A;               // new line\n    endcase\n  wire go = sending & ~busy;\n  always @(posedge CLK)\n    if (reset) begin sending <= 0; i <= 0; end\n    else if (!sending) begin sending <= btn; i <= 0; end\n    else if (go) begin i <= i + 1; if (i == 5) sending <= 0; end\n\n  uart_tx #(.DIV(104)) tx0 (.clk(CLK), .reset(reset), .start(go), .data(char), .tx(TX), .busy(busy));\n  blink #(.N(24)) b (.clk(CLK), .led(LED));\nendmodule"
+    },
+    {
+      "type": "prose",
+      "text": "Which pin is which goes in a separate file. For the iCEBreaker board:"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "set_io CLK   35\nset_io BTN_N 10\nset_io LED   37\nset_io TX    9"
+    },
+    {
+      "type": "prose",
+      "text": "Then four commands:"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "yosys -p \"synth_ice40 -top top -json top.json\" blink.v uart_tx.v sync2.v top.v\nnextpnr-ice40 --up5k --package sg48 --json top.json --pcf board.pcf --asc top.asc --freq 12\nicepack top.asc top.bin\niceprog top.bin"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Step",
+        "Does",
+        "Result for this design"
+      ],
+      "rows": [
+        [
+          "Synthesis",
+          "Text to cells",
+          "94 LUTs, 67 flip-flops"
+        ],
+        [
+          "Place and route",
+          "A place and wires for each",
+          "108 of 5280 cells, 2%"
+        ],
+        [
+          "Timing",
+          "Slowest path",
+          "59 MHz possible, 12 needed"
+        ],
+        [
+          "Pack, load",
+          "Bits into the board",
+          "About a second"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The first three were run for this page. The board itself was not at hand, so the last was not."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Timing"
+    },
+    {
+      "type": "prose",
+      "text": "The clock must wait for the slowest path from flip-flop to flip-flop."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How fast can it run?",
+        "params": [
+          {
+            "key": "lut",
+            "label": "delay of a LUT (ns)",
+            "control": "range",
+            "min": 0.1,
+            "max": 1.5,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "wire",
+            "label": "delay of the wire to the next (ns)",
+            "control": "range",
+            "min": 0.1,
+            "max": 2,
+            "step": 0.05,
+            "default": 0.8
+          },
+          {
+            "key": "ff",
+            "label": "flip-flop, setup and clock (ns)",
+            "control": "range",
+            "min": 0.2,
+            "max": 2,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "want",
+            "label": "wanted (MHz)",
+            "control": "range",
+            "min": 10,
+            "max": 400,
+            "step": 10,
+            "default": 100
+          }
+        ],
+        "config": {
+          "sim": "fpga-timing",
+          "xLabel": "LUTs one after another",
+          "yLabel": "highest clock (MHz)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The wires often cost more than the logic. If the tool says that timing failed, find the path it names and put a register in it, or ask for less in one tick. A design that fails timing may still seem to work on your desk and break when it is warm."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Which board?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Board",
+        "Chip",
+        "Why"
+      ],
+      "rows": [
+        [
+          "iCEBreaker, or a Lattice iCE40 stick",
+          "iCE40, about 5000 cells",
+          "Free tools throughout, small, friendly"
+        ],
+        [
+          "ULX3S or OrangeCrab",
+          "ECP5, 12,000 to 85,000 cells",
+          "Free tools, room for a RISC-V computer"
+        ],
+        [
+          "Basys 3, Arty",
+          "AMD Artix-7",
+          "Switches and lights, used in many courses. Vendor's tool, tens of gigabytes"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Prices run from about 50 to 200 dollars."
+    },
+    {
+      "type": "problem",
+      "title": "Fill the table",
+      "text": "A LUT with inputs a (bit 0) and b (bit 1) and the two others at 0 shall be XOR. What are the first four bits?",
+      "solution": [
+        "ab = 00, 01, 10, 11 gives 0, 1, 1, 0"
+      ],
+      "answer": "0110, from address 0 upwards."
+    },
+    {
+      "type": "problem",
+      "title": "How many LUTs?",
+      "text": "How many four-input LUTs does an AND of 16 inputs need, and how many levels deep is it?",
+      "solution": [],
+      "answer": "Four for groups of four and one to join them: 5 LUTs in 2 levels."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Kuon, I. & Rose, J. (2007), Measuring the gap between FPGAs and ASICs, IEEE Transactions on Computer-Aided Design 26, 203; Lattice Semiconductor, iCE40 UltraPlus Family Data Sheet; Shah, D. et al. (2019), Yosys+nextpnr: an open source framework from Verilog to bitstream, FCCM; Trimberger, S. (2015), Three ages of FPGAs, Proceedings of the IEEE 103, 318."
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{
+  "title": "DAC Architectures",
+  "intro": "A number is a sum: 13 is 8 + 4 + 1. So make a voltage for each bit and add. The hard part is that the 8 must be exactly eight times the 1.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Four ways"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "How",
+        "Good",
+        "Bad"
+      ],
+      "rows": [
+        [
+          "String",
+          "A row of equal resistors, pick a tap",
+          "Never steps the wrong way",
+          "$2^N$ resistors"
+        ],
+        [
+          "R-2R ladder",
+          "Only two values of resistor",
+          "Few parts",
+          "Needs close matching"
+        ],
+        [
+          "Current",
+          "Switched currents into one resistor",
+          "Fast, up to many GS/s",
+          "Power"
+        ],
+        [
+          "PWM, sigma-delta",
+          "On and off quickly, then a filter",
+          "One pin, no matching",
+          "Slow"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The ladder"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/data-converters/r2r.svg",
+      "alt": "A row of resistors R. From each joint a resistor of 2R goes down to a switch that connects to the reference or to ground. The left end has another 2R to ground.",
+      "caption": "From every joint, looking left, you see 2R. So each bit counts half as much as the next."
+    },
+    {
+      "type": "math",
+      "tex": "V_{\\text{out}} = V_{\\text{ref}}\\,\\frac{D}{2^N}"
+    },
+    {
+      "type": "prose",
+      "text": "Try it with resistors of 10 kΩ and 20 kΩ on the pins of a microcontroller. With 1% parts, about 6 or 7 bits are honest."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The big step"
+    },
+    {
+      "type": "prose",
+      "text": "The worst moment is the middle: from 0111 to 1000 every bit changes, and one large part must equal the sum of all the small ones plus one. If it is a little too small, the output goes down when the number goes up."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What poor matching does",
+        "params": [
+          {
+            "key": "kind",
+            "label": "built from",
+            "control": "select",
+            "options": [
+              "binary weights",
+              "equal parts",
+              "both: top bits equal"
+            ],
+            "default": "binary weights"
+          },
+          {
+            "key": "bits",
+            "label": "bits",
+            "control": "range",
+            "min": 4,
+            "max": 10,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "sigma",
+            "label": "mismatch of one part (%)",
+            "control": "range",
+            "min": 0,
+            "max": 10,
+            "step": 0.1,
+            "default": 3
+          },
+          {
+            "key": "seed",
+            "label": "another chip",
+            "control": "range",
+            "min": 1,
+            "max": 30,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "dac-inl",
+          "xLabel": "number put in",
+          "yLabel": "error (steps)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Go through several \"chips\". Large jumps sit at the half and the quarters. Built from equal parts, the errors wander but never jump."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Error",
+        "Means"
+      ],
+      "rows": [
+        [
+          "DNL",
+          "How much one step differs from its proper size. Below −1 the output goes backwards"
+        ],
+        [
+          "INL",
+          "How far the whole curve is from a straight line"
+        ],
+        [
+          "Offset, gain",
+          "Shift and slope. Easy to correct afterwards"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Segmented. Real DACs mix: the top few bits are made of equal parts, the lower ones are binary. A 14-bit one may have 63 equal currents and 8 binary bits."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Matching"
+    },
+    {
+      "type": "prose",
+      "text": "Two transistors drawn alike are not alike. The spread shrinks with the root of the area:"
+    },
+    {
+      "type": "math",
+      "tex": "\\sigma\\left( \\frac{\\Delta I}{I} \\right) = \\frac{A}{\\sqrt{W L}}",
+      "caption": "Pelgrom's law. A is a constant of the process."
+    },
+    {
+      "type": "prose",
+      "text": "One bit more needs half the spread, so four times the area. The same law as with noise. Good layout helps too: set each part around a common centre, so that a slope across the chip cancels (#/electronics/analog-design/layout-and-packaging)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Glitches and stairs"
+    },
+    {
+      "type": "prose",
+      "text": "When several switches do not flip at the same moment, the output jumps to a wrong value for an instant. Good DACs hold the output still while they change."
+    },
+    {
+      "type": "prose",
+      "text": "The output is a staircase. In frequency it contains copies of the signal round each multiple of $f_s$, and a filter must remove them. It also droops: at $f_s/2$ the stairs have lost 3.9 dB, which is put right beforehand by arithmetic."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Just a pin"
+    },
+    {
+      "type": "prose",
+      "text": "A microcontroller without a DAC can switch a pin on and off so that it is on for 30% of the time, and smooth it with a resistor and a capacitor. That is PWM. For 8 bits at a clock of 16 MHz it repeats 62,500 times a second. Good for a lamp or a motor, and just about for sound."
+    },
+    {
+      "type": "problem",
+      "title": "Out",
+      "text": "An 8-bit DAC has a reference of 3.3 V. What comes out for 100?",
+      "solution": [
+        "$3.3 \\times 100/256$"
+      ],
+      "answer": "1.29 V."
+    },
+    {
+      "type": "problem",
+      "title": "Tight",
+      "text": "In a binary 10-bit DAC with one unit part for the smallest bit, each unit differs by 0.5% (rms). About how large is the error of the middle step?",
+      "solution": [
+        "$\\sqrt{1023} \\times 0.005$"
+      ],
+      "hint": "512 parts switch on and 511 off. Errors add as squares.",
+      "answer": "0.16 of a step, rms. Three sigma is about half a step: just good enough."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Pelgrom, M. J. M., Duinmaijer, A. C. J. & Welbers, A. P. G. (1989), Matching properties of MOS transistors, IEEE Journal of Solid-State Circuits 24, 1433; Lin, C.-H. & Bult, K. (1998), A 10-b, 500-MSample/s CMOS DAC in 0.6 mm², IEEE Journal of Solid-State Circuits 33, 1948; Pelgrom, M. (2022), Analog-to-Digital Conversion, ch. 7."
+    }
+  ]
+}

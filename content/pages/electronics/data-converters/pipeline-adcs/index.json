@@ -1,0 +1,171 @@
+{
+  "title": "Pipeline ADCs",
+  "intro": "You measure a table with a ruler that has only whole decimetres. Seven and a bit. Now put a magnifying glass on the bit and measure again. If each step is done by another person, you can begin a new table before the first is finished.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One stage"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/data-converters/pipeline.svg",
+      "alt": "Four stages in a row. One is drawn large: hold the voltage, a small ADC gives a rough answer, a small DAC turns it back into a voltage, it is subtracted, and the rest is multiplied by two and passed on. The bits of all stages go to a block that lines them up and adds them.",
+      "caption": "Each stage finds a bit or two and hands on what is left, magnified."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Step",
+        "Does"
+      ],
+      "rows": [
+        [
+          "Hold",
+          "Keep the voltage still"
+        ],
+        [
+          "Rough ADC",
+          "One or two bits"
+        ],
+        [
+          "DAC and subtract",
+          "What is left: the residue"
+        ],
+        [
+          "Amplify",
+          "So that the next stage has the full range again"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A new sample enters at every tick, though each takes a dozen ticks to come out. For video or radio this does not matter. In a control loop it can."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Forgiving mistakes"
+    },
+    {
+      "type": "prose",
+      "text": "Suppose the comparator is a little off and says 1 when it should say 0. The rest is then too large, leaves the range of the next stage, and the result is ruined. The remedy is lovely: use three answers where two would do, −1, 0 and +1, and amplify by two all the same."
+    },
+    {
+      "type": "math",
+      "tex": "V_{\\text{out}} = 2\\,V_{\\text{in}} - d\\,V_{\\text{ref}},\\quad d \\in \\{-1, 0, +1\\}"
+    },
+    {
+      "type": "prose",
+      "text": "This is called 1.5 bits. A wrong answer now still gives a rest within range, and the next stages make up for it."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What a stage hands on",
+        "params": [
+          {
+            "key": "kind",
+            "label": "decisions",
+            "control": "select",
+            "options": [
+              "1 bit",
+              "1.5 bits"
+            ],
+            "default": "1 bit"
+          },
+          {
+            "key": "off",
+            "label": "error of the comparators (% of the reference)",
+            "control": "range",
+            "min": -25,
+            "max": 25,
+            "step": 1,
+            "default": 0
+          },
+          {
+            "key": "gain",
+            "label": "gain of the amplifier",
+            "control": "range",
+            "min": 1.8,
+            "max": 2.1,
+            "step": 0.005,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "pipeline-residue",
+          "xLabel": "input (parts of the reference)",
+          "yLabel": "residue",
+          "yMin": -1.6,
+          "yMax": 1.6
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With 1 bit, any error pushes the curve over the edge at ±1. With 1.5 bits the comparators may be off by a quarter of the reference. That is 250 mV of 1 V. A comparator like that is tiny and cheap."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def convert(v, stages=10, offset=0.0, three=True):\n    total, weight = 0.0, 0.5\n    for _ in range(stages):\n        if three: d = 1 if v > 0.25 + offset else -1 if v < -0.25 + offset else 0\n        else:     d = 1 if v > offset else -1\n        total += d * weight\n        weight /= 2\n        v = max(-1, min(1, 2 * v - d))            # the next stage cannot take more than 1\n    return total\nfor name, three in ((\"1 bit\", False), (\"1.5 bits\", True)):\n    worst = max(abs(convert(i / 500, offset=0.1, three=three) - i / 500) for i in range(-450, 451))\n    print(\"%-8s with comparators 10%% off: worst error %.4f\" % (name, worst))"
+    },
+    {
+      "type": "prose",
+      "text": "The first is wrong by up to 0.10, a tenth of the reference. The second by a thousandth, just the rounding."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is not forgiven"
+    },
+    {
+      "type": "prose",
+      "text": "The amplifier. Its gain must be exactly 2, and it must settle in half a tick. The first stage needs the full accuracy, the second half of it, and so on. So stages are made smaller and smaller down the line, and the first takes most of the power."
+    },
+    {
+      "type": "prose",
+      "text": "For 12 bits an open-loop gain of over 10,000 is wanted. With transistors of the newest processes that is very hard. Two ways out:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Take a poor amplifier, measure its error, and put it right with arithmetic.",
+        "Use fewer stages with more bits each, made of small SARs: the pipelined SAR, now common."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where"
+    },
+    {
+      "type": "prose",
+      "text": "Mobile base stations, oscilloscopes, medical ultrasound, cable modems, and software radio (#/electronics/rf-and-sdr/software-defined-radio). The best take 12 to 14 bits billions of times a second, by interleaving, and use a few watts."
+    },
+    {
+      "type": "problem",
+      "title": "By hand",
+      "text": "The input is 0.3 of the reference. Go through three stages of 1.5 bits.",
+      "solution": [
+        "$0.3 > 0.25$: $d = 1$, rest $0.6 - 1 = -0.4$. Then $d = -1$, rest $-0.8 + 1 = 0.2$. Then $d = 0$, rest $0.4$."
+      ],
+      "answer": "$d$ = 1, −1, 0. The value is $0.5 - 0.25 + 0 = 0.25$, and the rest $0.4/8 = 0.05$ makes up 0.3."
+    },
+    {
+      "type": "problem",
+      "title": "Wait",
+      "text": "A pipeline of 12 stages at 250 MS/s takes half a tick for each stage and 2 more ticks to line up. How long from input to output?",
+      "solution": [
+        "$8 \\times 4$ ns"
+      ],
+      "answer": "32 ns."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Lewis, S. H. & Gray, P. R. (1987), A pipelined 5-Msample/s 9-bit analog-to-digital converter, IEEE Journal of Solid-State Circuits 22, 954; Lewis, S. H. et al. (1992), A 10-b 20-Msample/s analog-to-digital converter, IEEE Journal of Solid-State Circuits 27, 351; Murmann, B. & Boser, B. E. (2003), A 12-bit 75-MS/s pipelined ADC using open-loop residue amplification, IEEE Journal of Solid-State Circuits 38, 2040."
+    }
+  ]
+}

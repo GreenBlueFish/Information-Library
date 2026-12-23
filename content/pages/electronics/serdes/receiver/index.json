@@ -1,0 +1,253 @@
+{
+  "title": "The Receiver",
+  "intro": "What comes in looks like noise. The receiver has about ten picoseconds to say what it was. It has three tools, and each does something the others cannot.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tool one: lift the high notes"
+    },
+    {
+      "type": "prose",
+      "text": "A CTLE, continuous-time linear equaliser, is an amplifier that is weak at low frequencies and strong near the Nyquist frequency. It is the opposite of the line."
+    },
+    {
+      "type": "math",
+      "tex": "H(s) = A\\,\\frac{1 + s/\\omega_z}{(1 + s/\\omega_{p1})(1 + s/\\omega_{p2})}",
+      "caption": "One zero lifts, two poles bring it down again."
+    },
+    {
+      "type": "prose",
+      "text": "It is a differential pair with a resistor and a capacitor between the sources (#/electronics/analog-design/differential-amplifiers). Simple and fast. But it lifts noise and crosstalk as well as the signal."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tool two: subtract the tail"
+    },
+    {
+      "type": "prose",
+      "text": "A DFE, decision feedback equaliser, uses something clever. Once a bit has been decided, the receiver knows it exactly. It also knows what tail such a bit leaves. So it takes the tail off before it looks at the next:"
+    },
+    {
+      "type": "math",
+      "tex": "d_n = \\text{sign}\\left( r_n - \\sum_k w_k\\,d_{n-k} \\right)"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Good",
+        "Bad"
+      ],
+      "rows": [
+        [
+          "Adds no noise, since decisions are clean",
+          "A wrong decision makes the next ones wrong too"
+        ],
+        [
+          "Can remove echoes far behind",
+          "Cannot touch what runs ahead of the bit"
+        ],
+        [
+          "Takes few parts",
+          "The first correction must be ready within one symbol. That is the hardest loop on the chip"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One bit, before and after",
+        "params": [
+          {
+            "key": "loss",
+            "label": "loss at the Nyquist frequency (dB)",
+            "control": "range",
+            "min": 0,
+            "max": 30,
+            "step": 0.5,
+            "default": 14
+          },
+          {
+            "key": "boost",
+            "label": "CTLE boost (dB)",
+            "control": "range",
+            "min": 0,
+            "max": 20,
+            "step": 0.5,
+            "default": 0
+          },
+          {
+            "key": "taps",
+            "label": "DFE taps",
+            "control": "range",
+            "min": 0,
+            "max": 8,
+            "step": 1,
+            "default": 0
+          }
+        ],
+        "config": {
+          "sim": "rx-equaliser",
+          "xLabel": "time (symbols)",
+          "yLabel": "voltage",
+          "yMin": -0.3,
+          "yMax": 1.1
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The label gives the worst opening. First raise the boost. Then add taps. Too much boost makes the bit ring."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tool three: do it with numbers"
+    },
+    {
+      "type": "prose",
+      "text": "Above about 50 billion symbols a second most receivers turn the signal into numbers at once, with an analog-to-digital converter of 6 to 8 bits. Dozens of slower converters take turns (#/electronics/data-converters/flash-and-sar). After that all equalising is arithmetic: long filters, DFE, and methods that weigh whole sequences of symbols against each other. It costs more power, some 3 to 6 pJ for each bit in all, but it handles the worst lines."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Deciding"
+    },
+    {
+      "type": "prose",
+      "text": "The sampler is a latch with positive feedback. The clock wakes it, it feels a few millivolts, and falls to one side, like a pencil on its tip. How fast it falls grows exponentially with time. Too small a difference and it is not done before the next symbol comes."
+    },
+    {
+      "type": "prose",
+      "text": "Its offset, from transistors that are never quite equal, is trimmed out with a small DAC."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How many mistakes?"
+    },
+    {
+      "type": "prose",
+      "text": "Noise is a bell curve. With opening $V$ from the centre to the edge and noise $\\sigma$:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{BER} = \\frac{1}{2}\\,\\text{erfc}\\left( \\frac{V}{\\sigma\\sqrt{2}} \\right)"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "$V/\\sigma$",
+        "Bit error rate",
+        "At 10 Gb/s one error each"
+      ],
+      "rows": [
+        [
+          "3.5",
+          "$2 \\times 10^{-4}$",
+          "0.4 µs"
+        ],
+        [
+          "4.75",
+          "$10^{-6}$",
+          "0.1 ms"
+        ],
+        [
+          "7.0",
+          "$10^{-12}$",
+          "100 s"
+        ],
+        [
+          "7.9",
+          "$10^{-15}$",
+          "28 hours"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A little more opening makes a huge difference. That is true in time as well:"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Where to sample",
+        "params": [
+          {
+            "key": "rj",
+            "label": "random jitter (% of a symbol, rms)",
+            "control": "range",
+            "min": 0.3,
+            "max": 8,
+            "step": 0.1,
+            "default": 2
+          },
+          {
+            "key": "dj",
+            "label": "fixed jitter (% of a symbol)",
+            "control": "range",
+            "min": 0,
+            "max": 50,
+            "step": 1,
+            "default": 15
+          },
+          {
+            "key": "goal",
+            "label": "wanted error rate (power of ten)",
+            "control": "range",
+            "min": -15,
+            "max": -4,
+            "step": 1,
+            "default": -12
+          }
+        ],
+        "config": {
+          "sim": "bathtub",
+          "xLabel": "moment within the symbol",
+          "yLabel": "error rate (power of ten)",
+          "yMin": -18.0,
+          "yMax": 0.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "This is called a bathtub curve. In the lab nobody waits years for $10^{-15}$. One measures the walls at $10^{-6}$ and draws them on."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Testing"
+    },
+    {
+      "type": "prose",
+      "text": "Send a sequence that looks random but is known (PRBS). The receiver makes the same and counts differences. Most SerDes have this built in, and can draw their own eye."
+    },
+    {
+      "type": "problem",
+      "title": "Wait",
+      "text": "How long must you wait at 10 Gb/s to be 95% sure that the error rate is below $10^{-12}$, if you see no error?",
+      "solution": [
+        "$3 \\times 10^{12}/10^{10}$"
+      ],
+      "hint": "With no error, $e^{-N\\,\\text{BER}} = 0.05$, so $N = 3/\\text{BER}$.",
+      "answer": "300 s, five minutes."
+    },
+    {
+      "type": "problem",
+      "title": "DFE",
+      "text": "After the CTLE one bit gives samples 0.05 (before), 0.70 (main), 0.20 and 0.08 (after). What is the worst opening without a DFE, and with one of two taps?",
+      "solution": [
+        "$0.70 - 0.33 = 0.37$. With both tails gone: $0.70 - 0.05$"
+      ],
+      "answer": "0.37 and 0.65."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Austin, M. E. (1967), Decision-feedback equalization for digital communication over dispersive channels, MIT Lincoln Laboratory Technical Report 437; Razavi, B. (2012), Design of Integrated Circuits for Optical Communications; Gondi, S. & Razavi, B. (2007), Equalization and clock and data recovery techniques for 10-Gb/s CMOS serial-link receivers, IEEE Journal of Solid-State Circuits 42, 1999; Palermo, S., ECEN 720 lecture notes."
+    }
+  ]
+}

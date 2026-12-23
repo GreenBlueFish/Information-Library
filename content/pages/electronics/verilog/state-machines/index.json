@@ -1,0 +1,180 @@
+{
+  "title": "State Machines",
+  "intro": "A clocked circuit does everything at once, all the time. To do one thing after another it must remember where it is. That memory, with rules for moving on, is a state machine. Almost every controller is one.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The job"
+    },
+    {
+      "type": "prose",
+      "text": "Send a byte along one wire, as serial ports have done since the 1960s. The line rests at 1. Then comes a start bit, 0, then eight data bits, lowest first, then a stop bit, 1. Each lasts the same time. At 115,200 bits a second and a clock of 12 MHz that is $12{,}000{,}000/115{,}200 = 104$ ticks."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/verilog/uart-fsm.svg",
+      "alt": "Four circles for idle, start, data and stop, joined in a ring by arrows. The arrow from idle is labelled start. The others are labelled bit done. The data state has an arrow to itself labelled fewer than eight bits sent.",
+      "caption": "The transmitter as a diagram. Draw this first, then write code."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The code"
+    },
+    {
+      "type": "code",
+      "lang": "verilog",
+      "source": "module uart_tx #(parameter DIV = 104) (\n  input clk, input reset,\n  input start, input [7:0] data,\n  output reg tx, output busy);\n\n  localparam IDLE = 2'd0, START = 2'd1, DATA = 2'd2, STOP = 2'd3;\n  reg [1:0] state;\n  reg [15:0] timer;              // counts clock ticks within one bit\n  reg [2:0] index;               // which data bit\n  reg [7:0] shift;\n  wire bit_done = (timer == DIV - 1);\n\n  assign busy = (state != IDLE);\n\n  always @(posedge clk)\n    if (reset) begin\n      state <= IDLE;\n      tx <= 1;\n    end else begin\n      timer <= (state == IDLE || bit_done) ? 0 : timer + 1;\n      case (state)\n        IDLE:  if (start) begin\n                 shift <= data;\n                 tx <= 0;               // the start bit\n                 state <= START;\n               end\n        START: if (bit_done) begin\n                 tx <= shift[0];\n                 index <= 0;\n                 state <= DATA;\n               end\n        DATA:  if (bit_done) begin\n                 if (index == 7) begin\n                   tx <= 1;             // the stop bit\n                   state <= STOP;\n                 end else begin\n                   tx <= shift[1];\n                   shift <= shift >> 1;\n                   index <= index + 1;\n                 end\n               end\n        STOP:  if (bit_done) state <= IDLE;\n      endcase\n    end\nendmodule"
+    },
+    {
+      "type": "prose",
+      "text": "Look for these parts, which every state machine has:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Part",
+        "Here"
+      ],
+      "rows": [
+        [
+          "Names for the states",
+          "localparam IDLE, START, DATA, STOP"
+        ],
+        [
+          "A register for the present state",
+          "state"
+        ],
+        [
+          "Rules for moving on",
+          "case (state)"
+        ],
+        [
+          "What it does in each",
+          "tx, busy"
+        ],
+        [
+          "Helpers: counters and stores",
+          "timer, index, shift"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Reset sets only the state and the line. The other registers are always loaded before they are used."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The other end"
+    },
+    {
+      "type": "prose",
+      "text": "A receiver has no clock wire. It waits for the line to fall, then waits one and a half bits to land in the middle of the first data bit, and then samples once per bit. The two clocks need not agree well, since each start bit begins afresh:"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One byte on the wire",
+        "params": [
+          {
+            "key": "byte",
+            "label": "byte sent",
+            "control": "range",
+            "min": 0,
+            "max": 255,
+            "step": 1,
+            "default": 75
+          },
+          {
+            "key": "err",
+            "label": "receiver's clock error (%)",
+            "control": "range",
+            "min": -8,
+            "max": 8,
+            "step": 0.1,
+            "default": 0
+          }
+        ],
+        "config": {
+          "sim": "uart-frame",
+          "xLabel": "time (bits)",
+          "yLabel": "line, and where the receiver looks",
+          "yMin": -0.4,
+          "yMax": 1.6
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "At the ninth bit the error has added up nine and a half times. It must stay under half a bit. So both clocks together may be off by about 5%, and in practice one asks for 2%. Our 104 instead of 104.17 is off by 0.16%."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Styles"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Style",
+        "Next state worked out",
+        "For"
+      ],
+      "rows": [
+        [
+          "One block",
+          "In the clocked block, as here",
+          "Small machines. Outputs are clean, straight from flip-flops"
+        ],
+        [
+          "Two blocks",
+          "In a separate always @(*)",
+          "Larger ones. The rules stand apart from the memory"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "How to number the states. Two bits for four states is compact. One bit for each state (one-hot) is faster on FPGAs, which have flip-flops to spare. The tool often picks for you."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Mistakes"
+    },
+    {
+      "type": "list",
+      "items": [
+        "No way out of a state. Ask of each one: what if the event never comes?",
+        "Off by one in a counter: 0 to DIV − 1 is DIV ticks.",
+        "Taking start again while busy. Here it is looked at only in IDLE.",
+        "An input from outside used directly. It needs a synchroniser (#/electronics/verilog/clock-domains)."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "How long?",
+      "text": "How long does one byte take at 115,200 bits a second, and how many bytes a second is that?",
+      "solution": [
+        "10 bits: $10/115{,}200$"
+      ],
+      "answer": "87 µs, so 11,520 bytes a second."
+    },
+    {
+      "type": "problem",
+      "title": "Traffic",
+      "text": "A state machine for a pedestrian light stays in WAIT until a button is pressed, then WALK for 5 s, then back. Which registers does it need with a clock of 1 kHz?",
+      "solution": [
+        "WALK lasts 5000 ticks, and $2^{13} = 8192$."
+      ],
+      "answer": "One bit for the state and a 13-bit counter. And two flip-flops to synchronise the button."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Harris, S. L. & Harris, D. (2021), Digital Design and Computer Architecture, ch. 3 and 4; Cummings, C. E. (2003), Synthesizable finite state machine design techniques, SNUG; Gisselquist, D., ZipCPU, tutorials on the serial port."
+    }
+  ]
+}

@@ -1,0 +1,274 @@
+{
+  "title": "Software-Defined Radio",
+  "intro": "For a hundred years a radio was what its parts made it. Now the parts only deliver numbers, two million a second. What they mean, whether music, aircraft or satellites, is decided by a program.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What the stick does"
+    },
+    {
+      "type": "prose",
+      "text": "In about 2010 people found that cheap television sticks with an RTL2832U chip can hand over raw samples. A hobby was born."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/rf-and-sdr/sdr-chain.svg",
+      "alt": "A chain: antenna, tuner chip, converter, USB, and then in the computer: shift, filter, take fewer samples, demodulate, loudspeaker.",
+      "caption": "Left of the USB cable it is hardware. Right of it you are free."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Hardware",
+        "Range",
+        "Wide (MHz)",
+        "Bits",
+        "Sends?"
+      ],
+      "rows": [
+        [
+          "RTL-SDR type sticks",
+          "About 24 to 1766 MHz",
+          "2.4",
+          "8",
+          "No"
+        ],
+        [
+          "Airspy, SDRplay",
+          "Up to 1.7 or 2 GHz",
+          "6 to 10",
+          "12 to 14",
+          "No"
+        ],
+        [
+          "HackRF",
+          "1 MHz to 6 GHz",
+          "20",
+          "8",
+          "Yes: licence needed"
+        ],
+        [
+          "ADALM-Pluto",
+          "325 MHz to 3.8 GHz",
+          "20",
+          "12",
+          "Yes: licence needed"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In 2026 the much praised RTL-SDR Blog V4 went out of production, since its tuner chip is no longer made. The V3, or the Nooelec NESDR SMArt, are good first sticks at about 35 to 45 dollars. Beware of copies."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The numbers"
+    },
+    {
+      "type": "prose",
+      "text": "Each sample is a complex number, I + jQ. Its size is the strength, its angle the phase. If you tune to 98 MHz at 2.4 million samples a second, you have all from 96.8 to 99.2 MHz, several stations at once."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "An FM radio in software"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Step",
+        "Does",
+        "Code"
+      ],
+      "rows": [
+        [
+          "Shift",
+          "Bring the station to zero",
+          "Multiply by a turning wave"
+        ],
+        [
+          "Filter",
+          "Remove the neighbours",
+          "A weighted average"
+        ],
+        [
+          "Fewer samples",
+          "240,000 are plenty",
+          "Take each tenth"
+        ],
+        [
+          "Demodulate",
+          "FM is the speed of turning",
+          "Angle from each sample to the next"
+        ],
+        [
+          "Sound",
+          "48,000 a second",
+          "Filter, take each fifth"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Here it is, with an invented station instead of a stick:"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nfs, rng = 2_400_000, np.random.default_rng(0)\nt = np.arange(fs // 10) / fs                                   # a tenth of a second\nsound = 0.6 * np.sin(2 * np.pi * 1000 * t) + 0.4 * np.sin(2 * np.pi * 2500 * t)\nstation = np.exp(1j * (2 * np.pi * 400e3 * t + 2 * np.pi * 75e3 * np.cumsum(sound) / fs))\nother = 3 * np.exp(2j * np.pi * -500e3 * t)                    # a stronger neighbour\niq = station + other + (rng.normal(size=t.size) + 1j * rng.normal(size=t.size)) * 0.7\ndef lowpass(x, cut, rate, n=101):\n    k = np.arange(n) - n // 2\n    h = np.sinc(2 * cut / rate * k) * np.hamming(n)\n    return np.convolve(x, h / h.sum(), \"same\")\nx = iq * np.exp(-2j * np.pi * 400e3 * t)                       # shift\nx = lowpass(x, 100e3, fs)[::10]                                # filter, 240 kS/s\naudio = np.angle(x[1:] * np.conj(x[:-1])) * 240e3 / (2 * np.pi * 75e3)\naudio = lowpass(audio, 15e3, 240e3)[::5]                       # 48 kS/s\ns = np.abs(np.fft.rfft(audio[200:4600] * np.hanning(4400)))\nf = np.fft.rfftfreq(4400, 1 / 48000)\nnear = lambda a: s[abs(f - a) < 40].max()\npeaks = [i for i in range(1, len(s) - 1) if s[i] > s.max() / 2 and s[i - 1] < s[i] >= s[i + 1]]\nprint(\"tones found at\", [round(float(f[i]), -2) for i in peaks], \"Hz\")\nprint(\"2500 Hz against 1000 Hz: %.2f (sent: 0.67)\" % (near(2500) / near(1000)))"
+    },
+    {
+      "type": "prose",
+      "text": "The one line with angle is the whole demodulator. A neighbour three times as strong was simply filtered away. To hear a real one, read samples from the stick with the pyrtlsdr library in place of the first lines."
+    },
+    {
+      "type": "prose",
+      "text": "Filtering also makes things better. From 2.4 MHz to 200 kHz, noise falls by a factor of 12, 10.8 dB. So eight bits become nearly ten."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Things to find"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "What",
+        "Where",
+        "With"
+      ],
+      "rows": [
+        [
+          "FM radio, and the station's name in the RDS data",
+          "88 to 108 MHz",
+          "Any program"
+        ],
+        [
+          "Aircraft",
+          "1090 MHz",
+          "dump1090, readsb"
+        ],
+        [
+          "Ships",
+          "162 MHz",
+          "AIS-catcher"
+        ],
+        [
+          "Weather sensors, tyres",
+          "315, 433.9, 868, 915 MHz",
+          "rtl_433"
+        ],
+        [
+          "Airports, talking",
+          "118 to 137 MHz, AM",
+          "Any program. Check your law"
+        ],
+        [
+          "Meteor satellites, pictures",
+          "About 137.9 MHz",
+          "SatDump"
+        ],
+        [
+          "The hydrogen of the Milky Way",
+          "1420.4 MHz",
+          "A dish or horn, a low-noise amplifier, an hour of averaging"
+        ],
+        [
+          "Short-wave stations, WWV's time signal",
+          "Below 30 MHz",
+          "A stick with direct sampling, or an upconverter, and a long wire"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The hydrogen line is the best first project in radio astronomy: you see the arms of the Galaxy move."
+    },
+    {
+      "type": "prose",
+      "text": "Many old guides send you to stations that are gone: the NOAA satellites (2025), Canada's weather radio (March 2026) and its time signal CHU (June 2026). If you hear nothing, check first whether it is still there."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Going on"
+    },
+    {
+      "type": "list",
+      "items": [
+        "PySDR, a free book online, explains all this with Python and pictures.",
+        "GNU Radio lets you join blocks with the mouse and watch each step.",
+        "To send, get an amateur licence first. Test into a dummy load, a resistor instead of an antenna."
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "From all to one",
+        "params": [
+          {
+            "key": "shift",
+            "label": "move the band by (kHz)",
+            "control": "range",
+            "min": -1000,
+            "max": 1000,
+            "step": 25,
+            "default": 0
+          },
+          {
+            "key": "cut",
+            "label": "filter: keep up to (kHz)",
+            "control": "range",
+            "min": 20,
+            "max": 1200,
+            "step": 10,
+            "default": 1200
+          },
+          {
+            "key": "dec",
+            "label": "keep each ... sample",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "sdr-tuning",
+          "xLabel": "frequency (kHz from the centre)",
+          "yLabel": "power (dB)",
+          "yMin": -20.0,
+          "yMax": 60.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Move a station to zero, close the filter round it, then take fewer samples. If you do the last without the filter, neighbours fold in."
+    },
+    {
+      "type": "problem",
+      "title": "How much data?",
+      "text": "A stick gives 2.4 million samples a second, each with 8 bits for I and 8 for Q. How much is an hour?",
+      "solution": [
+        "$2.4 \\times 10^6 \\times 2 \\times 3600$"
+      ],
+      "answer": "17 GB."
+    },
+    {
+      "type": "problem",
+      "title": "Which way?",
+      "text": "In an AM signal, what do you compute from I and Q to get the sound?",
+      "solution": [],
+      "answer": "The size, $\\sqrt{I^2 + Q^2}$, less its average."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Lichtman, M., PySDR: A Guide to SDR and DSP using Python; Mitola, J. (1995), The software radio architecture, IEEE Communications Magazine 33 (5), 26; GNU Radio project documentation; RTL-SDR Blog, announcements (2026); Government of Canada, Weatheradio Canada and CHU closure notices (2026)."
+    }
+  ]
+}

@@ -1,0 +1,195 @@
+{
+  "title": "The Transmitter and Equalisation",
+  "intro": "If you know that the hall will swallow your consonants, you pronounce them more sharply. A transmitter does the same: it makes every change stronger than it should be, and what comes out at the far end is about right.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A filter with a few taps"
+    },
+    {
+      "type": "prose",
+      "text": "The output is a weighted sum of the present symbol and its neighbours:"
+    },
+    {
+      "type": "math",
+      "tex": "y_n = c_{-1}x_{n+1} + c_0x_n + c_1x_{n-1}",
+      "caption": "x is ±1. The neighbours get small negative weights."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Tap",
+        "Name",
+        "Fights"
+      ],
+      "rows": [
+        [
+          "$c_{-1}$",
+          "Pre-cursor",
+          "Smear that runs ahead of the main peak"
+        ],
+        [
+          "$c_0$",
+          "Main",
+          "–"
+        ],
+        [
+          "$c_1$",
+          "Post-cursor",
+          "The tail behind"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What one bit looks like",
+        "params": [
+          {
+            "key": "pre",
+            "label": "pre-cursor (%)",
+            "control": "range",
+            "min": 0,
+            "max": 25,
+            "step": 0.5,
+            "default": 0
+          },
+          {
+            "key": "post",
+            "label": "post-cursor (%)",
+            "control": "range",
+            "min": 0,
+            "max": 40,
+            "step": 0.5,
+            "default": 0
+          },
+          {
+            "key": "loss",
+            "label": "loss at the Nyquist frequency (dB)",
+            "control": "range",
+            "min": 0,
+            "max": 20,
+            "step": 0.5,
+            "default": 10
+          },
+          {
+            "key": "show",
+            "label": "show",
+            "control": "select",
+            "options": [
+              "at the receiver",
+              "at the transmitter"
+            ],
+            "default": "at the receiver"
+          }
+        ],
+        "config": {
+          "sim": "ffe-taps",
+          "xLabel": "time (symbols)",
+          "yLabel": "voltage",
+          "yMin": -0.8,
+          "yMax": 1.1
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The crosses are the moments when the receiver looks. Only the one in the middle should be large. Try post-cursor 20% and pre-cursor 5%."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Nothing is free"
+    },
+    {
+      "type": "prose",
+      "text": "The driver has a fixed largest swing. So $|c_{-1}| + |c_0| + |c_1| = 1$, and what goes to the neighbours is taken from the main tap. The filter does not lift high frequencies. It lowers the low ones until all arrive equally weak. For long lines too little is left, and the receiver must do the rest."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nh = np.array([0.08, 0.62, 0.24, 0.10, 0.05, 0.02])    # one bit after the line, sampled each symbol\ndef eye(taps, main):\n    p = np.convolve(h, taps)\n    return p[main] - (np.abs(p).sum() - abs(p[main])), p\nbest = max(((eye([-a, 1 - a - b, -b], 2)[0], a, b) for a in np.arange(0, .3, .01) for b in np.arange(0, .4, .01)))\nprint(\"no filter: worst opening %.2f\" % eye([0, 1, 0], 2)[0])\nprint(\"best filter: %.2f with pre %.0f%%, post %.0f%%\" % (best[0], 100 * best[1], 100 * best[2]))"
+    },
+    {
+      "type": "prose",
+      "text": "The worst opening is the main sample less the sum of all others: all of them could be against you at once. It prints 0.13 without the filter and 0.35 with 7% and 25%."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The driver"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "How",
+        "For"
+      ],
+      "rows": [
+        [
+          "Current mode",
+          "A fixed current is switched from side to side over 50 Ω",
+          "Robust, more power"
+        ],
+        [
+          "Voltage mode",
+          "Switches to the supply through 50 Ω",
+          "As little as a quarter of the current, needs tuning"
+        ],
+        [
+          "DAC",
+          "A fast digital-to-analog converter of 6 to 8 bits, fed by digital filters",
+          "All of the newest, with four levels"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Both ends must match the 100 Ω of the pair, or echoes run to and fro."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding the right setting"
+    },
+    {
+      "type": "prose",
+      "text": "Each board is different. So links train. When they start, the receiver looks at its eye and asks the transmitter on the way back: a bit more post-cursor, please. This takes milliseconds. PCI Express and Ethernet both do it. When a cable works in one slot and not in another, failed training is a good suspect."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The clock"
+    },
+    {
+      "type": "prose",
+      "text": "Everything hangs on a clean clock. A PLL multiplies a crystal of 100 MHz or so (#/electronics/analog-design/phase-locked-loops). Its jitter eats directly into the width of the eye. For 100 Gb/s lanes one asks for well under 0.2 ps."
+    },
+    {
+      "type": "problem",
+      "title": "Swing",
+      "text": "A driver gives 1 V at most, difference from peak to peak. With pre 5% and post 20%, how large is a long run of ones?",
+      "solution": [
+        "$0.75 - 0.20 - 0.05 = 0.5$"
+      ],
+      "hint": "For a long run all taps see the same bit: $c_0 - |c_1| - |c_{-1}|$.",
+      "answer": "Half the swing. The first bit after a change is nearly full."
+    },
+    {
+      "type": "problem",
+      "title": "In decibels",
+      "text": "How much lower than a fast 1010 pattern is that long run?",
+      "solution": [
+        "For 1010 all taps add: 1.0. $20\\log_{10}(1.0/0.5)$"
+      ],
+      "answer": "6 dB. The filter makes up for 6 dB of loss."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Dally, W. J. & Poulton, J. (1997), Transmitter equalization for 4-Gbps signaling, IEEE Micro 17 (1), 48; Palermo, S., ECEN 720 lecture notes; Razavi, B. (2012), Design of Integrated Circuits for Optical Communications, ch. 8."
+    }
+  ]
+}

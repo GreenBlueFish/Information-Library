@@ -1,0 +1,242 @@
+{
+  "title": "Sigma-Delta",
+  "intro": "How can a converter that knows only yes and no measure to one part in a million? By asking very often, and by never forgetting how much it has been wrong so far.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The loop"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/data-converters/sigma-delta.svg",
+      "alt": "A loop. The input enters a subtraction. The difference is added up in an integrator. A comparator turns the sum into one bit. The bit is the output, and through a one-bit DAC it goes back to the subtraction.",
+      "caption": "Sigma for the sum, delta for the difference."
+    },
+    {
+      "type": "prose",
+      "text": "Subtract the last answer from the input. Add the difference to what has gathered. If the sum is positive, say 1, else −1. The loop keeps the sum near zero, so on average the answers must equal the input."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def modulate(v, n):\n    total, bits = 0.0, []\n    for _ in range(n):\n        bit = 1 if total >= 0 else -1\n        bits.append(bit)\n        total += v - bit\n    return bits\nprint(\"\".join(\"+\" if b > 0 else \"-\" for b in modulate(0.3, 40)))\nfor n in (10, 100, 1000, 10000):\n    print(n, \"bits: average %.4f\" % (sum(modulate(0.3, n)) / n))"
+    },
+    {
+      "type": "prose",
+      "text": "For 0.3 it gives about 65% plus and 35% minus. The average is right to 1 part in $n$, much better than chance, which gives only $1/\\sqrt{n}$."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One bit at work",
+        "params": [
+          {
+            "key": "amp",
+            "label": "size of the wave",
+            "control": "range",
+            "min": 0,
+            "max": 0.9,
+            "step": 0.05,
+            "default": 0.6
+          },
+          {
+            "key": "per",
+            "label": "samples in one period",
+            "control": "range",
+            "min": 50,
+            "max": 400,
+            "step": 10,
+            "default": 200
+          },
+          {
+            "key": "order",
+            "label": "order of the loop",
+            "control": "select",
+            "options": [
+              "1",
+              "2"
+            ],
+            "default": "1"
+          },
+          {
+            "key": "win",
+            "label": "average over (samples)",
+            "control": "range",
+            "min": 2,
+            "max": 40,
+            "step": 1,
+            "default": 16
+          }
+        ],
+        "config": {
+          "sim": "sigma-delta",
+          "xLabel": "time (samples)",
+          "yLabel": "input, bits and their average",
+          "yMin": -1.2,
+          "yMax": 1.2
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Pushing the noise away"
+    },
+    {
+      "type": "prose",
+      "text": "One bit has a huge rounding error. But the loop reacts to slow errors and corrects them. Only fast ones get through. So the noise is shaped: little at low frequencies, much at high ones."
+    },
+    {
+      "type": "math",
+      "tex": "Y(z) = X(z) + (1 - z^{-1})^L\\,E(z)",
+      "caption": "X is the signal, E the rounding error, L the order: how many integrators."
+    },
+    {
+      "type": "prose",
+      "text": "Then a digital filter removes everything above the band you want, and with it nearly all the noise."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/data-converters/noise-shaping.png",
+      "alt": "A spectrum on logarithmic axes. A tall line is the signal. The noise is very low at the left and rises steeply to the right. The band of interest at the left is shaded.",
+      "caption": "Computed: a second-order loop with one bit. In the shaded band all noise together is 71 dB below the signal, a wave of half the full size."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Order",
+        "For twice the rate you gain",
+        "At OSR 64",
+        "At OSR 256"
+      ],
+      "rows": [
+        [
+          "0: only averaging",
+          "3 dB, half a bit",
+          "26 dB",
+          "32 dB"
+        ],
+        [
+          "1",
+          "9 dB, 1.5 bits",
+          "57 dB",
+          "75 dB"
+        ],
+        [
+          "2",
+          "15 dB, 2.5 bits",
+          "85 dB",
+          "115 dB"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The table is the ideal, for a full wave and one bit. Real loops stay some dB below, since they cannot take a full wave."
+    },
+    {
+      "type": "prose",
+      "text": "From third order up, a loop can run away: the sums grow without end. Designers tame them by making the noise push gentler, or by using more than one bit."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why it is loved"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Good",
+        "Why"
+      ],
+      "rows": [
+        [
+          "Hardly any matching needed",
+          "One bit has two levels, and two points always lie on a line"
+        ],
+        [
+          "The filter in front can be simple",
+          "The sampling rate is so high that aliases are far away"
+        ],
+        [
+          "Most of it is digital",
+          "Cheap, small"
+        ],
+        [
+          "Bad",
+          "Why"
+        ],
+        [
+          "Slow, and delayed",
+          "The filter needs many samples"
+        ],
+        [
+          "Tones",
+          "With a steady input the bits fall into a pattern. Dither helps"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Use",
+        "Bits"
+      ],
+      "rows": [
+        [
+          "Sound, in and out",
+          "16 to 24"
+        ],
+        [
+          "Scales, temperature, pressure",
+          "24, a few times a second"
+        ],
+        [
+          "Phones: radio receivers",
+          "12 to 14 over tens of MHz"
+        ],
+        [
+          "MEMS microphones",
+          "They send the one-bit stream itself (PDM)"
+        ],
+        [
+          "Fractional PLLs",
+          "The same loop picks the divider (#/electronics/analog-design/pll-building-blocks)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A warning about 24 bits. The number is the length of the word. Noise leaves perhaps 20 or 21 of them in good parts at slow rates, and 16 or 17 in cheap ones."
+    },
+    {
+      "type": "problem",
+      "title": "Share",
+      "text": "A first-order loop with levels ±1 V has an input of 0.5 V. What share of the bits is 1?",
+      "solution": [
+        "$p - (1 - p) = 0.5$"
+      ],
+      "answer": "75%."
+    },
+    {
+      "type": "problem",
+      "title": "How fast?",
+      "text": "You want 16 bits (98 dB) for sound up to 20 kHz with a second-order loop of one bit. By the table, is OSR 64 enough? And 128?",
+      "solution": [
+        "64 gives 85 dB. Doubling adds 15."
+      ],
+      "answer": "64 is not. With 128 you get 100 dB, at $128 \\times 40$ kHz = 5.1 MHz, with nothing to spare. In practice take a higher order or more levels."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Inose, H., Yasuda, Y. & Murakami, J. (1962), A telemetering system by code modulation: Δ-Σ modulation, IRE Transactions on Space Electronics and Telemetry SET-8, 204; Candy, J. C. (1985), A use of double integration in sigma delta modulation, IEEE Transactions on Communications 33, 249; Pavan, S., Schreier, R. & Temes, G. C. (2017), Understanding Delta-Sigma Data Converters, ch. 1 to 4."
+    }
+  ]
+}

@@ -1,0 +1,247 @@
+{
+  "title": "Converter Metrics",
+  "intro": "The large number on the first page is the length of the word. It tells you how many wires come out. How much of it is true stands further back, in tables and small print.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Honest bits"
+    },
+    {
+      "type": "prose",
+      "text": "Feed in a clean sine, take a few thousand samples, and look at the spectrum. Everything that is not the sine is noise or distortion."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Name",
+        "Compares the signal with"
+      ],
+      "rows": [
+        [
+          "SNR",
+          "Noise only"
+        ],
+        [
+          "THD",
+          "The harmonics: 2, 3, 4 ... times the frequency"
+        ],
+        [
+          "SINAD (SNDR)",
+          "Everything"
+        ],
+        [
+          "SFDR",
+          "The largest single wrong line"
+        ],
+        [
+          "ENOB",
+          "SINAD turned into bits"
+        ]
+      ]
+    },
+    {
+      "type": "math",
+      "tex": "\\text{ENOB} = \\frac{\\text{SINAD} - 1.76}{6.02}",
+      "caption": "The effective number of bits."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nn, k = 4096, 401                                 # 401 whole periods in 4096 samples\nrng = np.random.default_rng(1)\nx = 0.98 * np.sin(2 * np.pi * k * np.arange(n) / n)\nx = x + 0.0004 * x**2 - 0.0006 * x**3 + rng.normal(0, 0.0002, n)    # a slightly bent, slightly noisy circuit\ny = np.round(x * 2048) / 2048                    # 12 bits\np = np.abs(np.fft.rfft(y))**2\np[0] = 0\nsig = p[k]\nharm = sum(p[abs((h * k + n // 2) % n - n // 2)] for h in range(2, 8))\ndb = lambda a, b: 10 * np.log10(a / b)\nrest = p.sum() - sig\nprint(\"SNR   %.1f dB\" % db(sig, rest - harm))\nprint(\"THD   %.1f dB\" % db(harm, sig))\nprint(\"SINAD %.1f dB\" % db(sig, rest))\nprint(\"ENOB  %.1f bits of 12\" % ((db(sig, rest) - 1.76) / 6.02))"
+    },
+    {
+      "type": "prose",
+      "text": "Note the 401 whole periods. With a broken number of periods the sine smears over the spectrum and hides everything. If you cannot arrange it, use a window (#/math/fourier-transform/sampling-and-dft)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Jitter"
+    },
+    {
+      "type": "prose",
+      "text": "If you look a moment too late, the wave has moved on. The faster it changes, the worse:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{SNR} = -20\\log_{10}(2\\pi f\\,\\sigma_t)",
+      "caption": "σ is the rms error of the sampling moment. The number of bits does not appear."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What the clock allows",
+        "params": [
+          {
+            "key": "bits",
+            "label": "bits of the converter",
+            "control": "range",
+            "min": 6,
+            "max": 18,
+            "step": 1,
+            "default": 14
+          },
+          {
+            "key": "jit",
+            "label": "jitter of the clock (fs)",
+            "control": "range",
+            "min": 10,
+            "max": 10000,
+            "step": 10,
+            "default": 1000
+          }
+        ],
+        "config": {
+          "sim": "jitter-snr",
+          "xLabel": "frequency of the signal (MHz, power of ten)",
+          "yLabel": "SNR (dB)",
+          "yMin": 20.0,
+          "yMax": 110.0
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Signal",
+        "Jitter for 10 bits",
+        "For 14 bits"
+      ],
+      "rows": [
+        [
+          "1 MHz",
+          "127 ps",
+          "7.9 ps"
+        ],
+        [
+          "100 MHz",
+          "1.3 ps",
+          "79 fs"
+        ],
+        [
+          "1 GHz",
+          "0.13 ps",
+          "8 fs"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "For fast converters the clock is as important as the converter. Do not feed one from a pin of an FPGA."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Other lines in the table"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Line",
+        "Ask"
+      ],
+      "rows": [
+        [
+          "INL, DNL",
+          "Is it straight? \"No missing codes\" means every number can occur"
+        ],
+        [
+          "Input range and bandwidth",
+          "Does the bandwidth suit? It may be higher than half the rate"
+        ],
+        [
+          "Input drive",
+          "The capacitor inside pulls a jolt of charge. Is a driver needed?"
+        ],
+        [
+          "Reference",
+          "All is measured against it. A 1% reference makes a 1% instrument"
+        ],
+        [
+          "Latency",
+          "Counts in control loops"
+        ],
+        [
+          "Noise-free bits",
+          "About 2.7 less than the rms figure: the digits that stand still on a display"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "You want",
+        "Take"
+      ],
+      "rows": [
+        [
+          "A potentiometer or battery voltage",
+          "The one in the microcontroller"
+        ],
+        [
+          "A scale, a thermocouple",
+          "24-bit sigma-delta with built-in amplifier"
+        ],
+        [
+          "Sound",
+          "An audio codec"
+        ],
+        [
+          "Many sensors in turn",
+          "SAR with a switch in front"
+        ],
+        [
+          "Radio, video",
+          "Pipeline, or interleaved"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "And three habits save most boards: a clean reference with its capacitor right beside the pin, a small RC at the input, and a solid ground."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two figures of merit"
+    },
+    {
+      "type": "prose",
+      "text": "Walden's counts $2^{\\text{ENOB}}$. But when heat noise sets the limit, one bit costs four times the power. For such parts Schreier's is fairer:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{FoM}_S = \\text{SNDR} + 10\\log_{10}\\frac{f_s/2}{P}",
+      "caption": "The best reported lie around 185 dB."
+    },
+    {
+      "type": "problem",
+      "title": "Honest",
+      "text": "A 16-bit ADC has a SINAD of 86 dB. How many bits are true?",
+      "solution": [
+        "$(86 - 1.76)/6.02$"
+      ],
+      "answer": "14.0."
+    },
+    {
+      "type": "problem",
+      "title": "Clock",
+      "text": "You want 12 honest bits (74 dB) at 70 MHz. How much jitter may the clock have, if it were the only error?",
+      "solution": [
+        "$10^{-74/20}/(2\\pi \\times 7 \\times 10^7)$"
+      ],
+      "answer": "0.45 ps. Since it is not the only error, ask for 0.2."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: IEEE Std 1241-2023, Terminology and Test Methods for Analog-to-Digital Converters; Kester, W., Analog Devices tutorials MT-001 to MT-007; Murmann, B., ADC Performance Survey 1997 to 2025; Walden, R. H. (1999), Analog-to-digital converter survey and analysis, IEEE Journal on Selected Areas in Communications 17, 539."
+    }
+  ]
+}
