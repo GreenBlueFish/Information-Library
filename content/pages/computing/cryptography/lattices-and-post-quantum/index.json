@@ -1,0 +1,211 @@
+{
+  "title": "Lattices and Post-Quantum Cryptography",
+  "intro": "A large enough quantum computer would break RSA, Diffie-Hellman and elliptic curves completely. None exists yet, but traffic recorded today could be read later, so the replacements are already being rolled out. The leading family hides secrets in noisy linear algebra.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What quantum computers change"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Target",
+        "Algorithm",
+        "Effect"
+      ],
+      "rows": [
+        [
+          "Factoring, discrete logs, elliptic curves",
+          "Shor (1994)",
+          "Broken outright"
+        ],
+        [
+          "Symmetric ciphers and hash preimages",
+          "Grover (1996)",
+          "Security bits at most halved. AES-256 stays safe"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Lattices"
+    },
+    {
+      "type": "prose",
+      "text": "Take a few independent vectors and all their whole-number combinations: a regular grid of points called a lattice (compare span on #/math/linear-algebra/vectors-and-spaces, where any numbers are allowed). The same lattice has many bases. A good one has short, nearly perpendicular vectors. A bad one has long vectors pointing almost the same way."
+    },
+    {
+      "type": "prose",
+      "text": "In two dimensions, finding the shortest vector is easy. In several hundred, given only a bad basis, no efficient method is known, classical or quantum. LLL and its stronger relative BKZ improve a basis step by step, and the cost of running BKZ well enough is how key sizes are chosen."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Learning with errors"
+    },
+    {
+      "type": "prose",
+      "text": "Solving $b = As \\pmod q$ for $s$ is ordinary elimination. Oded Regev (2005) asked what happens if you add a little noise:"
+    },
+    {
+      "type": "math",
+      "tex": "b = A s + e \\pmod q",
+      "caption": "A is public and random, s is secret, e is small and random."
+    },
+    {
+      "type": "prose",
+      "text": "Elimination multiplies and adds equations, so the small errors grow until they drown everything. Regev proved that solving random instances is at least as hard as solving the worst cases of certain lattice problems with a quantum computer. That link from worst case to average case is rare and valuable."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Encrypting a bit"
+    },
+    {
+      "type": "prose",
+      "text": "To encrypt a bit, add up a random selection of the rows of $(A, b)$ and add $q/2$ if the bit is 1:"
+    },
+    {
+      "type": "math",
+      "tex": "u = A^T r, \\qquad v = b \\cdot r + \\text{bit} \\cdot \\lfloor q/2 \\rfloor, \\qquad v - s \\cdot u = e \\cdot r + \\text{bit} \\cdot \\lfloor q/2 \\rfloor"
+    },
+    {
+      "type": "prose",
+      "text": "The receiver, who knows $s$, is left with a small error plus either 0 or $q/2$, and rounds. If the noise is too large, rounding fails. If it is too small, the secret can be found."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Decryption values for 0 and 1",
+        "params": [
+          {
+            "key": "sigma",
+            "label": "noise size σ",
+            "control": "range",
+            "min": 0.5,
+            "max": 12,
+            "step": 0.5,
+            "default": 3
+          },
+          {
+            "key": "rows",
+            "label": "rows added together",
+            "control": "range",
+            "min": 10,
+            "max": 200,
+            "step": 10,
+            "default": 60
+          },
+          {
+            "key": "q",
+            "label": "modulus q",
+            "control": "select",
+            "options": [
+              "3329",
+              "769",
+              "257"
+            ],
+            "default": "769"
+          }
+        ],
+        "config": {
+          "sim": "lwe-noise",
+          "xLabel": "decrypted value v − s·u (mod q)",
+          "yLabel": "how often"
+        }
+      }
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nrng = np.random.default_rng(1)\nq, n, m = 769, 16, 60\nA = rng.integers(0, q, (m, n)); s = rng.integers(0, q, n)\ne = np.rint(rng.normal(0, 2, m)).astype(int); b = (A @ s + e) % q\ndef enc(bit):\n    r = rng.integers(0, 2, m)\n    return A.T @ r % q, (b @ r + bit * (q // 2)) % q\ndef dec(u, v):\n    x = (v - s @ u) % q\n    return int(q // 4 < x < 3 * q // 4)\nbits = rng.integers(0, 2, 200)\nprint(\"errors:\", sum(dec(*enc(t)) != t for t in bits))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "From LWE to ML-KEM"
+    },
+    {
+      "type": "prose",
+      "text": "Plain LWE needs large keys. Replacing numbers by polynomials modulo $x^{256} + 1$ packs 256 equations into one and allows fast multiplication with a relative of the FFT. Module-LWE uses small matrices of such polynomials. ML-KEM, formerly Kyber, works with $q = 3329$. It also re-encrypts during decryption and compares, which defeats attackers who send deliberately damaged ciphertexts."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Standard",
+        "Name",
+        "Based on",
+        "Public key (bytes)",
+        "Ciphertext or signature (bytes)"
+      ],
+      "rows": [
+        [
+          "FIPS 203",
+          "ML-KEM-768",
+          "Module lattices",
+          "1184",
+          "1088"
+        ],
+        [
+          "FIPS 204",
+          "ML-DSA-65",
+          "Module lattices",
+          "1952",
+          "3309"
+        ],
+        [
+          "FIPS 205",
+          "SLH-DSA-128s",
+          "Hash functions only",
+          "32",
+          "7856"
+        ],
+        [
+          "For comparison",
+          "X25519",
+          "Elliptic curve",
+          "32",
+          "32"
+        ],
+        [
+          "For comparison",
+          "Ed25519",
+          "Elliptic curve",
+          "32",
+          "64"
+        ]
+      ],
+      "caption": "NIST published the first three in August 2024. A second lattice signature, FN-DSA (Falcon), was still being finalised as FIPS 206 in December 2026, and the code-based HQC was chosen in March 2025 as a backup to ML-KEM."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Moving over"
+    },
+    {
+      "type": "prose",
+      "text": "Because the new schemes are young, most deployments are hybrid: they combine X25519 with ML-KEM so that an attacker must break both. Major browsers and messaging apps already do this for key exchange. Signatures are less urgent, since a forgery needs the quantum computer to exist at the time, but certificates and firmware keys take years to replace."
+    },
+    {
+      "type": "prose",
+      "text": "Not every new idea survives. SIKE, based on maps between elliptic curves, reached the fourth round of the NIST process and was broken in 2022 in about an hour on one processor core. That is the case for hybrids."
+    },
+    {
+      "type": "problem",
+      "title": "Noise budget",
+      "text": "In the scheme above with $q = 769$, 60 rows and about half of them chosen, the noise has $\\sigma = 3$. Is decryption reliable?",
+      "solution": [
+        "The s.d. is about $3\\sqrt{30} = 16.4$. The limit is $q/4 = 192$, nearly 12 standard deviations away."
+      ],
+      "hint": "The error is a sum of about 30 terms. Compare its spread with $q/4$.",
+      "answer": "Yes"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Regev, O. (2005), On lattices, learning with errors, random linear codes, and cryptography, STOC 2005; NIST (2024), FIPS 203, FIPS 204 and FIPS 205; NIST Computer Security Resource Center, Post-Quantum Cryptography project page (consulted December 2026); Castryck, W. & Decru, T. (2023), An efficient key recovery attack on SIDH, EUROCRYPT 2023; Peikert, C. (2016), A decade of lattice cryptography, Foundations and Trends in Theoretical Computer Science 10, 283."
+    }
+  ]
+}

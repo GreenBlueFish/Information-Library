@@ -1,0 +1,122 @@
+{
+  "title": "Public-Key Cryptography",
+  "intro": "Until the 1970s two people had to share a secret before they could keep one. Then came a way to agree on a secret while an eavesdropper listens to every word.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Diffie-Hellman"
+    },
+    {
+      "type": "prose",
+      "text": "Alice and Bob publicly agree on a prime $p$ and a number $g$. Alice picks a secret $a$ and sends $g^a$. Bob picks a secret $b$ and sends $g^b$. Each raises what they receive to their own secret:"
+    },
+    {
+      "type": "math",
+      "tex": "(g^b)^a = (g^a)^b = g^{ab} \\bmod p"
+    },
+    {
+      "type": "prose",
+      "text": "Eve sees $g$, $p$, $g^a$ and $g^b$, and to combine them she would need a discrete logarithm. Whitfield Diffie and Martin Hellman published this in 1976. British intelligence had found the same idea a few years earlier and kept it secret."
+    },
+    {
+      "type": "prose",
+      "text": "On its own it does not say who you are talking to. Mallory can sit in the middle and run one exchange with Alice and another with Bob. The cure is to sign the messages."
+    },
+    {
+      "type": "prose",
+      "text": "Make fresh secrets for every conversation and throw them away afterwards. Then stealing a long-term key later does not unlock old recordings. This is forward secrecy."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "RSA"
+    },
+    {
+      "type": "prose",
+      "text": "Pick two large primes and multiply them: $n = pq$. Choose $e$, usually 65537, and compute $d = e^{-1} \\bmod \\varphi(n)$. Publish $(n, e)$ and keep $d$."
+    },
+    {
+      "type": "math",
+      "tex": "c = m^e \\bmod n, \\qquad m = c^d \\bmod n",
+      "caption": "Works because m raised to the power ed gives back m, by Euler's theorem."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "p, q, e = 61, 53, 17\nn, phi = p * q, (p - 1) * (q - 1)\nd = pow(e, -1, phi)\nc = pow(65, e, n)\nprint(n, d, c, pow(c, d, n))        # 3233 2753 2790 65"
+    },
+    {
+      "type": "prose",
+      "text": "Textbook RSA like this is not secure. The same message always gives the same ciphertext, small messages with small $e$ can be recovered by an ordinary root, and ciphertexts can be multiplied: $\\text{Enc}(a)\\,\\text{Enc}(b) = \\text{Enc}(ab)$. Real RSA first pads the message with randomness (OAEP). In 1998 Daniel Bleichenbacher showed that a server which merely reveals whether padding was valid can be used to decrypt, and versions of that attack kept working on real servers for twenty years."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Hybrid encryption"
+    },
+    {
+      "type": "prose",
+      "text": "Public-key operations are slow, so they are used only to agree on a key. A fast cipher such as AES-GCM then handles the data. The modern form is a key encapsulation mechanism (KEM): it takes a public key and returns a random secret together with a ciphertext of that secret."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/cryptography/hybrid.svg",
+      "alt": "Four boxes: agree on a key, derive keys, encrypt data, and prove who. Arrows run from the first to the third, and an arrow from prove who points back to agree on a key.",
+      "caption": "How the pieces fit in a modern secure connection."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Signatures"
+    },
+    {
+      "type": "prose",
+      "text": "A signature is made with the private key and checked with the public one. Anyone can check, only the owner can sign. Always sign a hash of the message with a padding scheme designed for it (RSA-PSS), or use Ed25519 (#/computing/cryptography/elliptic-curves)."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Need",
+        "Use"
+      ],
+      "rows": [
+        [
+          "Agree on a key",
+          "X25519, moving to a hybrid with ML-KEM"
+        ],
+        [
+          "Sign",
+          "Ed25519, or RSA-PSS with at least 2048 bits"
+        ],
+        [
+          "Encrypt to a public key",
+          "A KEM plus AEAD, as in HPKE"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Whose key is it?"
+    },
+    {
+      "type": "prose",
+      "text": "A public key is just a number. Certificates tie it to a name: a certificate authority signs a statement that this key belongs to this web site, and your browser ships with a list of authorities it trusts. SSH instead remembers the key it saw the first time. Signal lets two people compare a short safety number."
+    },
+    {
+      "type": "problem",
+      "title": "Small Diffie-Hellman",
+      "text": "$p = 23$, $g = 5$, Alice's secret is 6 and Bob's is 15. Find what each sends and the shared key.",
+      "solution": [
+        "Alice: $5^6 = 5^4 \\cdot 5^2 = 8$. Bob: $5^{15} = 5^8 \\cdot 5^4 \\cdot 5^2 \\cdot 5 = 16 \\cdot 4 \\cdot 2 \\cdot 5 = 640 \\equiv 19$. Alice computes $19^6 \\equiv 2$."
+      ],
+      "hint": "$5^2 = 2$, $5^4 = 4$, $5^8 = 16 \\pmod{23}$.",
+      "answer": "8, 19, and the shared key 2"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Diffie, W. & Hellman, M. (1976), New directions in cryptography, IEEE Transactions on Information Theory 22, 644; Rivest, R., Shamir, A. & Adleman, L. (1978), A method for obtaining digital signatures and public-key cryptosystems, Communications of the ACM 21, 120; Bleichenbacher, D. (1998), Chosen ciphertext attacks against protocols based on PKCS #1, CRYPTO '98; Böck, H., Somorovsky, J. & Young, C. (2018), Return of Bleichenbacher's Oracle Threat (ROBOT), USENIX Security."
+    }
+  ]
+}

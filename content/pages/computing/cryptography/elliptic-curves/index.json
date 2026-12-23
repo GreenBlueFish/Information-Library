@@ -1,0 +1,119 @@
+{
+  "title": "Elliptic Curves",
+  "intro": "Elliptic curves give the same tricks as modular powers with much shorter keys: 256 bits instead of 3072. They do it by replacing multiplication with a strange way of adding points.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The curve"
+    },
+    {
+      "type": "math",
+      "tex": "y^2 = x^3 + ax + b \\pmod p"
+    },
+    {
+      "type": "prose",
+      "text": "To add points $P$ and $Q$, draw the line through them. It meets the curve at one more point. Reflect that point across the x-axis to get $P + Q$. To double a point, use the tangent. An extra \"point at infinity\" acts as zero. This is a proper addition: order does not matter, grouping does not matter, and every point has a negative."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/cryptography/elliptic-addition.svg",
+      "alt": "An elliptic curve with a straight line through points P and Q that meets the curve at a third point. A dashed vertical line reflects that point to P plus Q below the axis.",
+      "caption": "Adding two points: draw the line, find the third crossing, reflect it across the x-axis."
+    },
+    {
+      "type": "prose",
+      "text": "The same formulas work with whole numbers modulo $p$, where the picture turns into a scatter of dots:"
+    },
+    {
+      "type": "math",
+      "tex": "s = \\frac{y_2 - y_1}{x_2 - x_1}\\;\\text{ or }\\;\\frac{3x_1^2 + a}{2y_1}, \\qquad x_3 = s^2 - x_1 - x_2, \\qquad y_3 = s(x_1 - x_3) - y_1"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "p, a, b = 97, 2, 3                        # y^2 = x^3 + 2x + 3 mod 97\ndef add(P, Q):\n    if P is None: return Q\n    if Q is None: return P\n    (x1, y1), (x2, y2) = P, Q\n    if x1 == x2 and (y1 + y2) % p == 0: return None\n    s = (3*x1*x1 + a) * pow(2*y1, -1, p) if P == Q else (y2 - y1) * pow(x2 - x1, -1, p)\n    x3 = (s*s - x1 - x2) % p\n    return x3, (s * (x1 - x3) - y1) % p\ndef mul(k, P):\n    R = None\n    while k:\n        if k & 1: R = add(R, P)\n        P = add(P, P); k >>= 1\n    return R\nG = (3, 6)\nA, B = mul(4, G), mul(3, G)               # public points for secrets 4 and 3\nprint(A, B, mul(4, B) == mul(3, A))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The hard problem"
+    },
+    {
+      "type": "prose",
+      "text": "Given $G$ and $kG$, finding $k$ is the elliptic curve discrete logarithm problem. The sieve methods that weaken ordinary discrete logs do not carry over. The best known attack on a good curve takes about the square root of the group size, so a 256-bit curve gives 128-bit security. Diffie-Hellman works as before, with $a(bG) = b(aG)$."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Security (bits)",
+        "RSA or DH modulus",
+        "Curve"
+      ],
+      "rows": [
+        [
+          "112",
+          "2048",
+          "224"
+        ],
+        [
+          "128",
+          "3072",
+          "256"
+        ],
+        [
+          "192",
+          "7680",
+          "384"
+        ],
+        [
+          "256",
+          "15360",
+          "512"
+        ]
+      ],
+      "caption": "NIST's comparison (SP 800-57). Shor's algorithm breaks every entry in the last two columns."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Signatures and the nonce trap"
+    },
+    {
+      "type": "prose",
+      "text": "ECDSA picks a fresh secret number $k$ for each signature. Use the same $k$ twice and anyone can solve two linear equations for the private key. Sony did this on the PlayStation 3, and the signing key was recovered in 2010. In 2013 a faulty random generator on Android led to stolen bitcoin the same way. Even a few leaked bits of each $k$ are enough, by a lattice attack. Ed25519 avoids the problem by deriving $k$ from a hash of the key and the message, so no randomness is needed when signing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Which curve?"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Curve25519 (X25519 for key exchange, Ed25519 for signatures): designed so that simple code is also safe code. The usual first choice.",
+        "P-256: the NIST standard, everywhere in certificates and hardware. Sound, but easier to implement badly, and its constants were never fully explained.",
+        "secp256k1: used by Bitcoin and Ethereum.",
+        "BLS12-381: supports pairings, which allow signatures to be merged and compact zero-knowledge proofs."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "An implementation must check that points it receives are really on the curve. Skipping that check has leaked private keys."
+    },
+    {
+      "type": "problem",
+      "title": "Double a point",
+      "text": "On $y^2 = x^3 + 2x + 3 \\pmod{97}$, find $2G$ for $G = (3, 6)$.",
+      "solution": [
+        "$s = 29 \\cdot 89 = 2581 \\equiv 59$. $x_3 = 59^2 - 6 = 3475 \\equiv 80$. $y_3 = 59(3 - 80) - 6 = -4549 \\equiv 10$."
+      ],
+      "hint": "$s = (3 \\cdot 9 + 2)/12$, and the inverse of 12 modulo 97 is 89.",
+      "answer": "$(80, 10)$"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Koblitz, N. (1987), Elliptic curve cryptosystems, Mathematics of Computation 48, 203; Miller, V. (1985), Use of elliptic curves in cryptography, CRYPTO '85; Bernstein, D. J. (2006), Curve25519: new Diffie-Hellman speed records, PKC 2006; NIST (2020), SP 800-57 Part 1 Rev. 5: Recommendation for Key Management."
+    }
+  ]
+}

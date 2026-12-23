@@ -1,0 +1,134 @@
+{
+  "title": "Numerical Linear Algebra",
+  "intro": "On paper a matrix is singular or it is not. On a computer every number is rounded, and the useful question becomes: how much could the answer have moved? This page is about getting answers you can trust, quickly.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rounding"
+    },
+    {
+      "type": "prose",
+      "text": "A double keeps about 16 significant digits (relative error up to $1.1 \\times 10^{-16}$), a single about 7. One rounding is harmless. Trouble comes from subtracting nearly equal numbers, which cancels the good digits and leaves the rounding."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Conditioning belongs to the problem"
+    },
+    {
+      "type": "prose",
+      "text": "The condition number bounds how much relative errors in $b$ can grow in $x$:"
+    },
+    {
+      "type": "math",
+      "tex": "\\frac{\\lVert \\delta x \\rVert}{\\lVert x \\rVert} \\le \\kappa(A)\\,\\frac{\\lVert \\delta b \\rVert}{\\lVert b \\rVert}, \\qquad \\kappa(A) = \\lVert A \\rVert\\,\\lVert A^{-1} \\rVert = \\frac{\\sigma_1}{\\sigma_n}"
+    },
+    {
+      "type": "prose",
+      "text": "Rule of thumb: you lose about $\\log_{10}\\kappa$ digits. With $\\kappa = 10^{10}$ in double precision, expect about six good digits. No algorithm can do better, because the data itself does not determine more."
+    },
+    {
+      "type": "prose",
+      "text": "Forming $A^TA$ squares the condition number. That is why libraries solve least squares by QR or the SVD and not by the normal equations."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Stability belongs to the algorithm"
+    },
+    {
+      "type": "prose",
+      "text": "A method is backward stable if its answer is the exact answer to a slightly different problem. Elimination without row swaps is not: a tiny pivot creates huge multipliers that swamp the data. Partial pivoting, choosing the largest available pivot in the column, fixes this in practice."
+    },
+    {
+      "type": "math",
+      "tex": "\\begin{pmatrix} 10^{-20} & 1 \\\\ 1 & 1 \\end{pmatrix} \\begin{pmatrix} x \\\\ y \\end{pmatrix} = \\begin{pmatrix} 1 \\\\ 2 \\end{pmatrix}"
+    },
+    {
+      "type": "prose",
+      "text": "The true answer is very close to $(1, 1)$. Without swapping rows, double precision gives $(0, 1)$."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choose the routine"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Problem",
+        "Method",
+        "NumPy or SciPy"
+      ],
+      "rows": [
+        [
+          "General square system",
+          "LU with pivoting",
+          "np.linalg.solve"
+        ],
+        [
+          "Symmetric positive definite",
+          "Cholesky, half the work",
+          "scipy.linalg.cho_solve"
+        ],
+        [
+          "Least squares",
+          "QR or SVD",
+          "np.linalg.lstsq"
+        ],
+        [
+          "Rank, nearly singular data",
+          "SVD",
+          "np.linalg.svd"
+        ],
+        [
+          "Symmetric eigenvalues",
+          "Tridiagonal reduction then QR or divide and conquer",
+          "np.linalg.eigh"
+        ],
+        [
+          "Huge and sparse",
+          "Sparse LU, conjugate gradient, GMRES",
+          "scipy.sparse.linalg"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Do not compute an inverse to solve a system. It is slower and less accurate than solving directly."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nn = 12\nH = np.array([[1 / (i + j + 1) for j in range(n)] for i in range(n)])  # Hilbert matrix\nx = np.ones(n)\nb = H @ x\nprint(f\"condition number {np.linalg.cond(H):.1e}\")\nprint(\"largest error, solve:\", np.abs(np.linalg.solve(H, b) - x).max())"
+    },
+    {
+      "type": "prose",
+      "text": "The Hilbert matrix looks harmless, but its condition number at $n = 12$ is about $10^{16}$, so hardly a digit of the answer survives."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sparse and iterative"
+    },
+    {
+      "type": "prose",
+      "text": "Matrices from circuits, meshes and networks are mostly zeros. Storing only the nonzeros turns $n^2$ memory into a few $n$. Iterative methods only ever multiply by $A$, and build the answer from $b, Ab, A^2b, \\ldots$ (a Krylov space). Conjugate gradient handles symmetric positive matrices and needs a number of steps that grows like $\\sqrt{\\kappa}$, so preconditioning, multiplying by a cheap rough inverse, often matters more than the solver."
+    },
+    {
+      "type": "problem",
+      "title": "Digits left",
+      "text": "A system has $\\kappa = 10^5$ and is solved in single precision. About how many digits can you trust?",
+      "solution": [
+        "$7 - 5 = 2$."
+      ],
+      "hint": "Single precision has about 7.",
+      "answer": "About two"
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Trefethen, L. N. & Bau, D. (1997), Numerical Linear Algebra; Higham, N. J. (2002), Accuracy and Stability of Numerical Algorithms, 2nd ed., SIAM; Golub, G. H. & Van Loan, C. F. (2013), Matrix Computations, 4th ed., Johns Hopkins University Press."
+    }
+  ]
+}

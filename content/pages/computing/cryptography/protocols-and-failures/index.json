@@ -1,0 +1,152 @@
+{
+  "title": "Protocols and Failures",
+  "intro": "Good parts do not make a good system by themselves. Most real breaks happen in the joints: a repeated nonce, a helpful error message, a random number that was not random. This page puts the parts together and looks at how they come apart.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What happens when you open a web page"
+    },
+    {
+      "type": "prose",
+      "text": "TLS 1.3 needs one round trip before data can flow:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "The browser sends the ciphers it supports and a fresh key-exchange share.",
+        "The server replies with its own share. Both can now compute a shared secret, and everything after this is encrypted.",
+        "The server sends its certificate, a signature over the whole conversation so far, and a check value.",
+        "The browser verifies the certificate chain, the name and the signature, then answers with its own check value."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A key derivation function (HKDF) turns the shared secret into separate keys for each direction and purpose. Signing the whole conversation stops anyone from quietly removing the strong options. Version 1.3 also removed the old choices that attacks had used: static RSA, CBC modes, RC4 and SHA-1."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Messaging"
+    },
+    {
+      "type": "prose",
+      "text": "Signal's protocol goes further. Its double ratchet derives a new key for every message and mixes in a new Diffie-Hellman exchange whenever the conversation changes direction. Steal the keys today and you cannot read yesterday's messages (forward secrecy), and after a few exchanges you can no longer read new ones either (post-compromise security)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How systems really fail"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Failure",
+        "What happened"
+      ],
+      "rows": [
+        [
+          "Bad randomness",
+          "In 2006 a patch to Debian's OpenSSL left only about 32,768 possible SSH keys of each type and size"
+        ],
+        [
+          "Shared factors",
+          "In 2012 researchers scanning the internet computed private keys for about 0.5% of TLS hosts, because devices had made RSA primes before gathering enough randomness"
+        ],
+        [
+          "Missing bounds check",
+          "Heartbleed (2014): a server could be asked to return up to 64 KB of its own memory, keys included"
+        ],
+        [
+          "Reused nonce",
+          "PlayStation 3 signing (2010), Wi-Fi's KRACK (2017)"
+        ],
+        [
+          "Chatty errors",
+          "Padding oracles: Vaudenay (2002), POODLE (2014)"
+        ],
+        [
+          "Broken hash kept too long",
+          "The Flame malware (2012) forged a Microsoft certificate using an MD5 collision"
+        ],
+        [
+          "Homemade design",
+          "WEP Wi-Fi (1999): 24-bit nonces and a weak key schedule. Later attacks took under a minute"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "None of these broke AES or the mathematics of RSA."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Side channels"
+    },
+    {
+      "type": "prose",
+      "text": "A computation leaks through time, power use, radio emission and the cache. In 1996 Paul Kocher recovered RSA keys by timing. A few hundred to a few thousand power traces can reveal an AES key from an unprotected smart card, by checking which guess of a key byte best predicts the power used. Defences include constant-time code (no branches or table lookups that depend on secrets), masking (splitting secrets into random shares) and shielding."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Randomness"
+    },
+    {
+      "type": "prose",
+      "text": "Take random bytes from the operating system: os.urandom or the secrets module in Python, getrandom on Linux. Never from random.random, whose entire future can be predicted after seeing 624 outputs."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Proving without revealing"
+    },
+    {
+      "type": "prose",
+      "text": "A zero-knowledge proof convinces you that a statement is true and tells you nothing else. In Schnorr's protocol, to prove knowledge of $x$ where $y = g^x$: send $t = g^r$ for a random $r$, receive a random challenge $c$, answer $z = r + cx$. The verifier checks $g^z = t\\,y^c$. Someone who can answer two different challenges for the same $t$ must know $x$. Yet a transcript could have been made up by anyone who chose $c$ first, so it reveals nothing. Hash the transcript to get the challenge and you have a signature."
+    },
+    {
+      "type": "prose",
+      "text": "Modern versions (SNARKs and STARKs) prove that an entire program ran correctly, with a proof that is quick to check."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rules to work by"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Use a high-level library and its defaults.",
+        "Never design your own cipher or protocol for real use. Do it to learn, then try to break it.",
+        "Use one key for one purpose.",
+        "Reject bad input without saying why.",
+        "Plan how to replace every key and every algorithm."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Find the flaw",
+      "text": "An app encrypts each record with AES-GCM. The nonce is the record's number, and every device in the shop uses the same key and counts from 1. What goes wrong?",
+      "solution": [
+        "Both use the same key and nonce, so the keystream repeats: XORing the two ciphertexts gives the XOR of the records. In GCM it also gives away the authentication key, so records can be forged."
+      ],
+      "hint": "Think of record 7 on two devices.",
+      "answer": "Nonce reuse across devices. Give each device its own key, or include a unique device number in the nonce."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where to go next"
+    },
+    {
+      "type": "prose",
+      "text": "Work through the Cryptopals challenges, which have you break many of the systems above in code. Then read the first half of Boneh and Shoup."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Rescorla, E. (2018), RFC 8446: TLS 1.3; Perrin, T. & Marlinspike, M. (2016), The Double Ratchet Algorithm, Signal; Heninger, N. et al. (2012), Mining your Ps and Qs, USENIX Security; Kocher, P. (1996), Timing attacks on implementations of Diffie-Hellman, RSA, DSS, and other systems, CRYPTO '96; Vaudenay, S. (2002), Security flaws induced by CBC padding, EUROCRYPT 2002; Schnorr, C. P. (1991), Efficient signature generation by smart cards, Journal of Cryptology 4, 161; Cryptopals (cryptopals.com)."
+    }
+  ]
+}

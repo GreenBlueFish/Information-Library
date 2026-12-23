@@ -50,7 +50,7 @@ const OPS = {
   parallel: "∥", perp: "⊥", angle: "∠", deg: "°", prime: "′", ldots: "…", cdots: "⋯",
   dots: "…", vdots: "⋮", forall: "∀", exists: "∃", neg: "¬", wedge: "∧", vee: "∨",
   oplus: "⊕", otimes: "⊗", langle: "⟨", rangle: "⟩", lfloor: "⌊", rfloor: "⌋",
-  lceil: "⌈", rceil: "⌉", dagger: "†", dag: "†", lesssim: "≲", gtrsim: "≳", top: "⊤", succeq: "⪰", preceq: "⪯", succ: "≻", vert: "|", Vert: "‖", lbrace: "{", rbrace: "}",
+  lceil: "⌈", rceil: "⌉", dagger: "†", dag: "†", lesssim: "≲", gtrsim: "≳", top: "⊤", succeq: "⪰", preceq: "⪯", succ: "≻", vert: "|", Vert: "‖", lvert: "|", rvert: "|", lVert: "‖", rVert: "‖", lbrace: "{", rbrace: "}",
   "{": "{", "}": "}", "|": "‖", "%": "%", "#": "#", "&": "&", "_": "_", "$": "$",
 };
 
@@ -307,11 +307,18 @@ function parseCommand(p) {
   if (name in SPACES) return { t: "space", w: SPACES[name] };
   if (name === "\\") throw new TexError("line breaks (\\\\) are not supported; use separate formulas");
   if (name in IDENT) return { t: "mi", v: IDENT[name], variant: UPRIGHT_IDENT.has(name) ? "normal" : undefined };
+  if (/^[lr][vV]ert$/.test(name)) return { t: "mo", v: OPS[name], stretchy: false }; // norm bars keep their size
   if (name in OPS) return { t: "mo", v: OPS[name] };
   if (name in BIG_OPS) return { t: "mo", v: BIG_OPS[name], big: true, limits: name !== "int" && name !== "iint" && name !== "oint" };
   if (FUNCS.has(name)) return { t: "mi", v: name, variant: "normal", fn: true, limits: LIMIT_FUNCS.has(name) };
 
   switch (name) {
+    case "bmod": // a \bmod n: a spaced, upright "mod" between two numbers
+      return { t: "row", c: [{ t: "space", w: 0.2222 }, { t: "mtext", v: "mod" }, { t: "space", w: 0.2222 }] };
+    case "pmod": { // a \equiv b \pmod n: "(mod n)" set off to the right
+      const n = parseArg(p);
+      return { t: "row", c: [{ t: "space", w: 0.5 }, { t: "mo", v: "(", stretchy: false }, { t: "mtext", v: "mod" }, { t: "space", w: 0.2222 }, n, { t: "mo", v: ")", stretchy: false }] };
+    }
     case "frac": case "dfrac": case "tfrac": {
       const n = parseArg(p);
       const d = parseArg(p);
@@ -397,7 +404,8 @@ function build(doc, n, variant) {
       if (n.big && n.limits) attrs.movablelimits = "true";
       return mml(doc, "mo", n.v, attrs);
     }
-    case "mtext": return mml(doc, "mtext", n.v, n.variant ? { mathvariant: n.variant } : undefined);
+    // MathML drops spaces at the ends of <mtext>; no-break spaces keep "\\text{ mV}" apart.
+    case "mtext": return mml(doc, "mtext", n.v.replace(/^ +| +$/g, (m) => "\u00a0".repeat(m.length)), n.variant ? { mathvariant: n.variant } : undefined);
     case "space": return mml(doc, "mspace", null, { width: `${n.w}em` });
     case "row": return buildRow(doc, n.c, variant);
     case "font": {

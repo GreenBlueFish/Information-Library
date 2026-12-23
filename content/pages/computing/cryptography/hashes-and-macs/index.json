@@ -1,0 +1,150 @@
+{
+  "title": "Hashes and MACs",
+  "intro": "A cryptographic hash turns any amount of data into a short fingerprint, 256 bits for SHA-256. Change one letter and the fingerprint changes completely. Nobody can find two inputs with the same one, though they certainly exist.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three promises"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Preimage resistance: given a hash, you cannot find an input that gives it. Cost about $2^n$ for an $n$-bit hash.",
+        "Second preimage resistance: given one input, you cannot find another with the same hash. Also about $2^n$.",
+        "Collision resistance: you cannot find any two inputs with the same hash. Only about $2^{n/2}$."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The birthday attack"
+    },
+    {
+      "type": "prose",
+      "text": "In a room of 23 people the chance that two share a birthday is just over half, because there are 253 pairs. In the same way, collisions in an $n$-bit hash appear after about $1.2 \\times 2^{n/2}$ tries."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Chance of a collision",
+        "params": [
+          {
+            "key": "bits",
+            "label": "hash length (bits)",
+            "control": "range",
+            "min": 16,
+            "max": 256,
+            "step": 8,
+            "default": 64
+          }
+        ],
+        "config": {
+          "sim": "birthday",
+          "xLabel": "log₂ of the number of inputs hashed",
+          "yLabel": "probability",
+          "yMin": 0.0,
+          "yMax": 1.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "So 128-bit collision safety needs a 256-bit hash."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How they are built"
+    },
+    {
+      "type": "prose",
+      "text": "SHA-256 uses the Merkle-Damgård design: split the message into blocks and feed them one at a time into a compression function that updates a 256-bit state. SHA-3 (2015) uses a sponge: a 1600-bit state absorbs the message piece by piece and then squeezes out as much output as you like."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Hash",
+        "Output",
+        "Status"
+      ],
+      "rows": [
+        [
+          "MD5",
+          "128 bits",
+          "Broken. Collisions take seconds on a laptop"
+        ],
+        [
+          "SHA-1",
+          "160 bits",
+          "Broken. First public collision in 2017"
+        ],
+        [
+          "SHA-256, SHA-512",
+          "256, 512",
+          "Fine"
+        ],
+        [
+          "SHA-3, BLAKE2, BLAKE3",
+          "256 and others",
+          "Fine"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "MACs"
+    },
+    {
+      "type": "prose",
+      "text": "A message authentication code is a hash with a secret key: only someone who holds the key can make or check it. The obvious design, hashing key followed by message, fails for SHA-256. The output is the internal state, so an attacker can carry on hashing and extend the message without the key. HMAC avoids this by hashing twice:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{HMAC}(k, m) = H\\big( (k \\oplus \\text{opad}) \\parallel H( (k \\oplus \\text{ipad}) \\parallel m ) \\big)"
+    },
+    {
+      "type": "prose",
+      "text": "Compare tags in constant time. A comparison that stops at the first wrong byte tells an attacker, through timing, how many bytes were right."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Merkle trees"
+    },
+    {
+      "type": "prose",
+      "text": "Hash each piece of a file, then hash the hashes in pairs until one is left. That root fixes the whole file, and proving that one piece belongs takes only $\\log_2 n$ hashes. Git, BitTorrent, Certificate Transparency and Bitcoin all use this."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Passwords are different"
+    },
+    {
+      "type": "prose",
+      "text": "A graphics card can try many billions of SHA-256 hashes per second, and human passwords are guessable. Password hashing must therefore be slow and hungry for memory. Use Argon2id, scrypt or bcrypt, with a random salt for each user so that equal passwords look different and tables cannot be prepared in advance. Never store passwords encrypted or plainly hashed."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hashlib, hmac, os\nprint(hashlib.sha256(b\"library\").hexdigest()[:16], hashlib.sha256(b\"Library\").hexdigest()[:16])\nkey = os.urandom(32)\ntag = hmac.new(key, b\"message\", \"sha256\").digest()\nprint(hmac.compare_digest(tag, hmac.new(key, b\"message\", \"sha256\").digest()))\nsalt = os.urandom(16)\nstored = hashlib.scrypt(b\"correct horse battery staple\", salt=salt, n=2**14, r=8, p=1)"
+    },
+    {
+      "type": "problem",
+      "title": "Hash size",
+      "text": "You hash $2^{40}$ files. Roughly what is the chance of any accidental collision with a 128-bit hash?",
+      "solution": [
+        "Pairs: $2^{80}/2 = 2^{79}$. Then $2^{79 - 128} = 2^{-49}$."
+      ],
+      "hint": "About (number of pairs) / $2^{128}$.",
+      "answer": "About $2 \\times 10^{-15}$. Accidents are not the worry. Deliberate collisions are."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: NIST (2015), FIPS 180-4: Secure Hash Standard, and FIPS 202: SHA-3 Standard; Stevens, M. et al. (2017), The first collision for full SHA-1, CRYPTO 2017; Krawczyk, H., Bellare, M. & Canetti, R. (1997), RFC 2104: HMAC; Biryukov, A. et al. (2021), RFC 9106: Argon2."
+    }
+  ]
+}

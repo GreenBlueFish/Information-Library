@@ -25,8 +25,23 @@ import * as quantum from "./quantum.js";
 import * as probability from "./probability.js";
 import * as calculus from "./calculus.js";
 import * as gameTheory from "./game-theory.js";
+import * as general from "./general.js";
 
 export const SIMS = {
+  "least-squares-line": general.leastSquaresLine,
+  "svd-spectrum": general.svdSpectrum,
+  "dipole-potential": general.dipolePotential,
+  "skin-depth": general.skinDepth,
+  "line-step": general.lineStep,
+  "adder-delay": general.adderDelay,
+  "cache-amat": general.cacheAmat,
+  amdahl: general.amdahl,
+  avalanche: general.avalanche,
+  birthday: general.birthday,
+  "lwe-noise": general.lweNoise,
+  "hip-distance": general.hipDistance,
+  "fall-force": general.fallForce,
+  "anchor-angle": general.anchorAngle,
   "limit-band": calculus.limitBand,
   secant: calculus.secant,
   riemann: calculus.riemann,
