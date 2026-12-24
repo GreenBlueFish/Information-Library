@@ -57,9 +57,9 @@ function allPageFiles(dir = join(repoRoot, "content", "pages"), rel = "content/p
 }
 
 describe("communication-protocols content", () => {
-  it("is a topic on its shelf whose only subtopic is VGA", () => {
+  it("is a topic on its shelf with VGA and seven other protocols", () => {
     expect(topic === undefined).toBe(false);
-    expect((topic.children ?? []).map((c) => c.slug)).toEqual(["vga"]);
+    expect((topic.children ?? []).map((c) => c.slug)).toEqual(["vga", "uart", "spi", "i2c", "usb", "ethernet", "pcie", "can"]);
   });
 
   it("every node has a page that parses, resolves and names its sources", () => {

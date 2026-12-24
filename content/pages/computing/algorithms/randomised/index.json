@@ -1,0 +1,232 @@
+{
+  "title": "Randomised Algorithms",
+  "intro": "A method that tosses coins sounds careless. But a fixed method has a fixed worst case, and someone may know it or stumble on it every day. If you decide by chance, no input is bad. Only the coins can be, and they are your own.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two kinds"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Always right?",
+        "Always fast?",
+        "Example"
+      ],
+      "rows": [
+        [
+          "Las Vegas",
+          "Yes",
+          "Only in expectation",
+          "Quicksort with random pivots"
+        ],
+        [
+          "Monte Carlo",
+          "With high chance",
+          "Yes",
+          "Testing whether a number is prime"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Do not confuse this with average-case analysis. There one hopes that the input is random. Here the input may be the worst possible, chosen by an enemy who knows your program but not your coins."
+    },
+    {
+      "type": "prose",
+      "text": "A small error is nothing to fear. Repeat a test with error 1/4 for 50 rounds, and it fails with chance $2^{-100}$. The chance that a cosmic ray flips a bit meanwhile is far larger."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Making the odds good"
+    },
+    {
+      "type": "prose",
+      "text": "Suppose a method gives a yes or no that is right with chance 0.6. Run it $k$ times and take the majority. By Chernoff's bound the chance of a wrong majority falls exponentially:"
+    },
+    {
+      "type": "math",
+      "tex": "P(\\text{wrong}) \\le e^{-2k\\,(0.6 - 0.5)^2} = e^{-k/50}"
+    },
+    {
+      "type": "prose",
+      "text": "Three tools do most of the work in this subject: the expected value of a sum is the sum of the expected values, even when things depend on each other. Markov: a value that is never negative is above $t$ times its mean with chance at most $1/t$. Chernoff: sums of independent things stay close to their mean."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The power of two choices"
+    },
+    {
+      "type": "prose",
+      "text": "Throw $n$ balls into $n$ bins at random. How full is the fullest?"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The fullest bin",
+        "params": [
+          {
+            "key": "d",
+            "label": "look at this many bins, take the emptiest",
+            "control": "range",
+            "min": 1,
+            "max": 5,
+            "step": 1,
+            "default": 2
+          },
+          {
+            "key": "seed",
+            "label": "other throws",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "two-choices",
+          "xLabel": "balls and bins (power of two)",
+          "yLabel": "balls in the fullest",
+          "yMin": 0.0,
+          "yMax": 12.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With one random choice it is about $\\ln n / \\ln\\ln n$. Look at two random bins and take the emptier: $\\ln\\ln n / \\ln 2$, plus a constant (Azar, Broder, Karlin and Upfal 1994). One extra look makes the maximum fall from a slowly growing number to one that practically does not grow. A third look adds little. Servers share out work like this. Asking all servers which is free would cost too much, asking two is enough."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing the k-th"
+    },
+    {
+      "type": "prose",
+      "text": "Quickselect finds the $k$-th smallest: split around a random pivot and go on with the side that holds it. At least half the time the pivot falls into the middle half, and then at most three quarters remain. So the expected cost is at most"
+    },
+    {
+      "type": "math",
+      "tex": "2n\\left(1 + \\tfrac34 + \\left(\\tfrac34\\right)^2 + \\dots\\right) = 8n"
+    },
+    {
+      "type": "prose",
+      "text": "by this simple argument, and 3.39n at most by exact counting. A method without chance exists too, in linear time (Blum, Floyd, Pratt, Rivest and Tarjan 1973), with a larger constant."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A sample from a stream"
+    },
+    {
+      "type": "prose",
+      "text": "Items pass by, you do not know how many. Keep $k$ of them so that each has the same chance."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random, collections\ndef reservoir(stream, k):\n    kept = []\n    for i, x in enumerate(stream):\n        if i < k: kept.append(x)\n        elif (j := random.randrange(i + 1)) < k: kept[j] = x\n    return kept\nrandom.seed(1)\ncount = collections.Counter(x for _ in range(20000) for x in reservoir(range(10), 3))\nprint(\"each should come about 6000 times:\", [count[i] for i in range(10)])"
+    },
+    {
+      "type": "prose",
+      "text": "Proof for one item: number $i$ enters with chance $k/i$. It survives the arrival of number $j$ with chance $1 - \\frac{k}{j}\\cdot\\frac1k = \\frac{j-1}{j}$. The product telescopes to $k/n$."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Counting what does not fit"
+    },
+    {
+      "type": "prose",
+      "text": "How many different visitors did a site have? A set of all names may not fit. Hash each name to a random-looking number. Remember only the largest number of leading zeros. If you have seen ten zeros in a row, there were probably about $2^{10}$ different names, and repeats change nothing. One such witness is noisy, so use $m$ of them and average in a suitable way. This is HyperLogLog."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hashlib, math\ndef distinct(items, p=10):\n    m = 1 << p; reg = [0] * m\n    for x in items:\n        h = int.from_bytes(hashlib.sha256(str(x).encode()).digest()[:8], \"big\")\n        j, rest = h >> 64 - p, h & (1 << 64 - p) - 1\n        reg[j] = max(reg[j], 64 - p - rest.bit_length() + 1)\n    est = 0.7213 / (1 + 1.079 / m) * m * m / sum(2.0 ** -r for r in reg)\n    empty = reg.count(0)\n    return m * math.log(m / empty) if est < 2.5 * m and empty else est\nfor n in (100, 10000, 300000):\n    print(\"%6d different, seen three times: estimate %.0f\" % (n, distinct(list(range(n)) * (3 if n < 1e5 else 1))))"
+    },
+    {
+      "type": "prose",
+      "text": "The error is about $1.04/\\sqrt m$: 3% with 1024 small counters, less than a kilobyte. Its cousin, the count-min sketch, finds the most frequent items."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Checking instead of computing"
+    },
+    {
+      "type": "prose",
+      "text": "Someone claims that $A B = C$ for large matrices. Checking by multiplying is expensive. Freivalds (1977): take a random vector $r$ of zeros and ones and compare $A(Br)$ with $Cr$. This costs only $n^2$. If $C$ is wrong, the test notices with chance at least one half. For $D = AB - C$ has a nonzero entry, say in column $j$. Fix all other entries of $r$. Of the two values for $r_j$ at most one makes that row of $Dr$ zero."
+    },
+    {
+      "type": "prose",
+      "text": "The same idea in greater dress: two polynomials of degree $d$ that differ agree in at most $d$ points. So compare them at one random point out of many. Much of modern cryptography rests on it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Is it prime?"
+    },
+    {
+      "type": "prose",
+      "text": "Fermat: if $n$ is prime, then $a^{n-1} = 1$ modulo $n$. The Miller-Rabin test looks more closely, at the square roots of 1 on the way. If $n$ is not prime, at least three quarters of all $a$ give it away."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\ndef probably_prime(n, rounds=40):\n    if n < 4: return n in (2, 3)\n    if n % 2 == 0: return False\n    d, s = n - 1, 0\n    while d % 2 == 0: d //= 2; s += 1\n    for _ in range(rounds):\n        x = pow(random.randrange(2, n - 1), d, n)\n        if x in (1, n - 1): continue\n        for _ in range(s - 1):\n            x = x * x % n\n            if x == n - 1: break\n        else: return False\n    return True\nprint(\"561 passes Fermat for a = 2:\", pow(2, 560, 561) == 1, \" Miller-Rabin says prime:\", probably_prime(561))\nn = random.getrandbits(1024) | 1\ntries = 1\nwhile not probably_prime(n): n += 2; tries += 1\nprint(\"a prime with\", n.bit_length(), \"bits after\", tries, \"tries (about 355 expected)\" )"
+    },
+    {
+      "type": "prose",
+      "text": "Since 2002 there is a method without chance in polynomial time (Agrawal, Kayal and Saxena), but it is far slower, so everyone still tosses coins. Each secure connection on the web needs such primes or their relatives (#/computing/cryptography/public-key)."
+    },
+    {
+      "type": "prose",
+      "text": "Does chance really help? Most experts believe that whatever can be done fast with coins can be done fast without (P = BPP). Nobody has proved it."
+    },
+    {
+      "type": "problem",
+      "title": "Cards",
+      "text": "How do you shuffle an array so that each order is equally likely?",
+      "solution": [
+        "For $i$ from the last to the second, swap item $i$ with a random one from 1 to $i$, including itself."
+      ],
+      "answer": "$n!$ equally likely ways, one for each order. Swapping each with a random one from all $n$ gives $n^n$ ways, and $n!$ does not divide that for $n > 2$, so it cannot be fair."
+    },
+    {
+      "type": "problem",
+      "title": "Birthday",
+      "text": "How many random 64-bit numbers can you draw before the chance of a double reaches one half?",
+      "solution": [
+        "About $1.18\\sqrt{2^{64}}$."
+      ],
+      "answer": "Five billion."
+    },
+    {
+      "type": "problem",
+      "title": "Coupons",
+      "text": "Each cereal box holds one of $n$ pictures. How many boxes until you have all?",
+      "solution": [
+        "With $k$ missing, the next new one takes $n/k$ boxes on average. Add up."
+      ],
+      "answer": "$n H_n \\approx n \\ln n + 0.58n$. For 50 pictures, 225."
+    },
+    {
+      "type": "problem",
+      "title": "A biased coin",
+      "text": "You have a coin that shows heads with unknown chance $p$. How do you get a fair toss?",
+      "solution": [],
+      "answer": "Toss twice. Heads-tails counts as heads, tails-heads as tails, else repeat. Both have chance $p(1-p)$. This is von Neumann's trick."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Motwani, R. & Raghavan, P. (1995), Randomized Algorithms; Mitzenmacher, M. & Upfal, E. (2017), Probability and Computing, 2nd ed.; Azar, Y. et al. (1999), Balanced allocations, SIAM J. Comput. 29, 180; Flajolet, P. et al. (2007), HyperLogLog, AofA '07; Freivalds, R. (1977), Probabilistic machines can use less running time, IFIP; Rabin, M. O. (1980), Probabilistic algorithm for testing primality, J. Number Theory 12, 128; Agrawal, M., Kayal, N. & Saxena, N. (2004), PRIMES is in P, Annals of Mathematics 160, 781; Vitter, J. S. (1985), Random sampling with a reservoir, ACM TOMS 11, 37."
+    }
+  ]
+}

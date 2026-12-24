@@ -1,0 +1,288 @@
+{
+  "title": "SPI",
+  "intro": "Suppose you want to move bits between two chips on the same board, fast, and do not mind a few extra wires. Then send a clock along. The receiver need not guess anything. That is SPI, and its hardware fits in a few dozen gates.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Four wires"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/communication-protocols/spi.svg",
+      "alt": "A controller on the left with four outputs and inputs. Clock, data out and data in run to three devices on the right. A separate select wire goes from the controller to each device.",
+      "caption": "Three wires are shared. Each device has its own select wire."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Wire",
+        "Old name",
+        "Direction",
+        "Job"
+      ],
+      "rows": [
+        [
+          "SCLK",
+          "",
+          "From the controller",
+          "The clock"
+        ],
+        [
+          "COPI",
+          "MOSI",
+          "From the controller",
+          "Data out"
+        ],
+        [
+          "CIPO",
+          "MISO",
+          "To the controller",
+          "Data in"
+        ],
+        [
+          "CS",
+          "SS",
+          "From the controller",
+          "Low means: I am talking to you"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A device that is not selected must let go of the data line, so that another can use it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two registers in a ring"
+    },
+    {
+      "type": "prose",
+      "text": "Each side has a shift register of eight bits. On each clock tick both push out one bit and take one in. After eight ticks they have swapped their bytes. So every transfer goes both ways at once, wanted or not. To read, you send something meaningless and keep what comes back."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def swap(controller, device):\n    \"\"\"Eight ticks of SPI, highest bit first.\"\"\"\n    for _ in range(8):\n        out_c, out_d = controller >> 7 & 1, device >> 7 & 1\n        controller = (controller << 1 & 0xFF) | out_d\n        device = (device << 1 & 0xFF) | out_c\n    return controller, device\nprint(\"before: 0x9F and 0x42\")\nprint(\"after:  0x%02X and 0x%02X\" % swap(0x9F, 0x42))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Four modes"
+    },
+    {
+      "type": "prose",
+      "text": "There are two free choices: does the clock rest low or high, and is the data read on the first edge or the second? That makes four modes, and both sides must use the same."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One byte in each mode",
+        "params": [
+          {
+            "key": "mode",
+            "label": "mode",
+            "control": "select",
+            "options": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ],
+            "default": "0"
+          },
+          {
+            "key": "byte",
+            "label": "the byte (0 to 255)",
+            "control": "range",
+            "min": 0,
+            "max": 255,
+            "step": 1,
+            "default": 166
+          }
+        ],
+        "config": {
+          "sim": "spi-modes",
+          "xLabel": "time (clock ticks)",
+          "yLabel": "clock above, data below",
+          "yMin": -0.3,
+          "yMax": 3.4
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Mode",
+        "Clock rests",
+        "Data is read on"
+      ],
+      "rows": [
+        [
+          "0",
+          "Low",
+          "The rising edge, which comes first"
+        ],
+        [
+          "1",
+          "Low",
+          "The falling edge, second"
+        ],
+        [
+          "2",
+          "High",
+          "The falling edge, first"
+        ],
+        [
+          "3",
+          "High",
+          "The rising edge, second"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The crosses mark the moments of reading. The data changes on the other edge, half a tick earlier, so it is steady when read. Most chips want mode 0, and many accept 0 or 3. If everything you read is shifted by one bit, the mode is wrong."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How fast?"
+    },
+    {
+      "type": "prose",
+      "text": "There is no fixed limit. Flash chips take 50 to 133 MHz, sensors often 1 to 10 MHz. The trouble at high speed is reading: the clock must travel to the device, the device must react, and the answer must travel back, all within half a tick."
+    },
+    {
+      "type": "math",
+      "tex": "f_{max} = \\frac{1}{2\\,(t_{out} + t_{device} + t_{back} + t_{setup})}"
+    },
+    {
+      "type": "prose",
+      "text": "With 6 ns in the device and 4 ns for all the rest, that is 50 MHz. Writing does not have this problem, since clock and data travel together."
+    },
+    {
+      "type": "prose",
+      "text": "For more speed use more wires. Quad SPI moves four bits a tick, and the flash chip of your computer's firmware works like that. Eight wires with both edges, called octal or OPI, reach about 400 MB/s."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Reading a flash chip"
+    },
+    {
+      "type": "prose",
+      "text": "Each chip has its own little language on top. Nearly all serial flash chips share this part:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "You send",
+        "You get"
+      ],
+      "rows": [
+        [
+          "9F",
+          "Three bytes: who made it, which type, how large"
+        ],
+        [
+          "03, then three bytes of address",
+          "Data, for as long as you keep clocking"
+        ],
+        [
+          "06",
+          "Nothing. It allows one write"
+        ],
+        [
+          "20, then three bytes of address",
+          "Nothing. It erases 4096 bytes to FF"
+        ],
+        [
+          "05",
+          "The status. Its lowest bit is 1 while the chip is busy"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Flash can only turn ones into zeros. To write a one you must erase a whole block first. That is why firmware updates are dangerous when the power fails."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Flash:\n    \"\"\"A tiny model of a serial flash chip: just enough to be talked to.\"\"\"\n    def __init__(self, data): self.mem = bytearray(data)\n    def transfer(self, sent):\n        cmd, reply = sent[0], bytearray(len(sent))\n        if cmd == 0x9F: reply[1:4] = bytes([0xEF, 0x40, 0x18])\n        if cmd == 0x03:\n            at = int.from_bytes(sent[1:4], \"big\")\n            reply[4:] = self.mem[at:at + len(sent) - 4]\n        return bytes(reply)\nchip = Flash(b\"\\xff\" * 256 + b\"hello from address 256\")\nwho = chip.transfer(bytes([0x9F, 0, 0, 0]))[1:]\nprint(\"ID:\", who.hex(), \"size: %d MB\" % (2 ** who[2] / 2 ** 20))\nprint(chip.transfer(bytes([0x03, 0, 1, 0]) + bytes(22))[4:].decode())"
+    },
+    {
+      "type": "prose",
+      "text": "EF is the number of the maker Winbond, and 18 (hexadecimal, so 24) means $2^{24}$ bytes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "SPI or I²C?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "SPI",
+        "I²C"
+      ],
+      "rows": [
+        [
+          "Wires for five devices",
+          "8",
+          "2"
+        ],
+        [
+          "Speed",
+          "Tens of MHz",
+          "0.1 to 1 MHz"
+        ],
+        [
+          "Who may start",
+          "Only the controller",
+          "Any controller on the bus"
+        ],
+        [
+          "Does the receiver confirm?",
+          "No. An unplugged chip looks like all ones or zeros",
+          "Yes, after each byte"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Wires",
+      "text": "One controller drives six SPI devices. How many wires leave it, without power?",
+      "solution": [
+        "Three are shared: clock and two data wires. Six are for selection."
+      ],
+      "answer": "9."
+    },
+    {
+      "type": "problem",
+      "title": "A screen",
+      "text": "A display has 320 × 240 pixels of 16 bits. How often a second can you fill it at 40 MHz?",
+      "solution": [
+        "One picture has 320 · 240 · 16 = 1,228,800 bits.",
+        "40,000,000 / 1,228,800 = 32.6."
+      ],
+      "answer": "About 32 times a second, not counting commands."
+    },
+    {
+      "type": "problem",
+      "title": "No chip",
+      "text": "You ask a flash chip for its ID and get FF FF FF. What are the likely causes?",
+      "solution": [],
+      "hint": "What does a wire do when nobody drives it and there is a pull-up?",
+      "answer": "Nobody is driving the line. The select wire is wrong or missing, the chip has no power, data in and out are swapped, or the chip still sleeps."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Motorola (2003), SPI Block Guide V03.06; Winbond, W25Q128JV data sheet; Horowitz, P. & Hill, W. (2015), The Art of Electronics, 3rd ed., ch. 14; Open Source Hardware Association (2020), A Resolution to Redefine SPI Signal Names; JEDEC JESD251 (xSPI)."
+    }
+  ]
+}

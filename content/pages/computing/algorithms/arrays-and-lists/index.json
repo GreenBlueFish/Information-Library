@@ -1,0 +1,303 @@
+{
+  "title": "Arrays and Lists",
+  "intro": "Textbooks say that you can insert into the middle of a linked list in constant time and into an array only in linear time. Both are true. Yet in real programs the array usually wins, even at inserting. Seeing why teaches more about computers than either fact.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two ways to lie in memory"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/algorithms/array-list.svg",
+      "alt": "Above, an array: eight boxes side by side with addresses that grow by 8. Below, a linked list: the same values scattered over memory, each with an arrow to the next.",
+      "caption": "An array and a linked list with the same content."
+    },
+    {
+      "type": "prose",
+      "text": "An array is one block. Element $i$ is at address start $+\\, i \\cdot$ size, so any element costs one multiplication, one addition and one access. A linked list is a chain of nodes that can lie anywhere, each holding the address of the next. To reach element $i$ you must walk."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Operation",
+        "Array",
+        "Linked list"
+      ],
+      "rows": [
+        [
+          "Read element $i$",
+          "$1$",
+          "$i$"
+        ],
+        [
+          "Append",
+          "$1$ amortised",
+          "$1$"
+        ],
+        [
+          "Insert at the front",
+          "$n$",
+          "$1$"
+        ],
+        [
+          "Insert at a known node",
+          "$n$",
+          "$1$"
+        ],
+        [
+          "Find the place first",
+          "$n$, or $\\log n$ if sorted",
+          "$n$"
+        ],
+        [
+          "Memory for a million 8-byte numbers",
+          "8 MB",
+          "24 to 32 MB"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Now the machine. Memory is fetched in lines of 64 bytes, and the processor guesses that you will want the next line. Walking an array costs well under a nanosecond for each number. Walking a scattered list costs a trip to main memory for each: a hundred times more, or worse. And to insert in the middle of a list you have to walk there first."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One step through n numbers",
+        "params": [
+          {
+            "key": "kind",
+            "label": "compare the array with",
+            "control": "select",
+            "options": [
+              "list, nodes scattered",
+              "list, nodes in order"
+            ],
+            "default": "list, nodes scattered"
+          },
+          {
+            "key": "node",
+            "label": "bytes in a node",
+            "control": "range",
+            "min": 16,
+            "max": 128,
+            "step": 8,
+            "default": 24
+          },
+          {
+            "key": "mem",
+            "label": "trip to main memory (ns)",
+            "control": "range",
+            "min": 40,
+            "max": 200,
+            "step": 10,
+            "default": 90
+          }
+        ],
+        "config": {
+          "sim": "cache-walk",
+          "xLabel": "size of the data (bytes, power of ten)",
+          "yLabel": "time for each (ns, power of ten)",
+          "yMin": -1.5,
+          "yMax": 2.6
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "This is a simple model of three caches and main memory. The steps are the ends of the caches."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "An array that grows"
+    },
+    {
+      "type": "prose",
+      "text": "A dynamic array (list in Python, vector in C++) keeps some free places. When they are used up it takes a block larger by a fixed factor and copies."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Appending one by one",
+        "params": [
+          {
+            "key": "g",
+            "label": "growth factor",
+            "control": "range",
+            "min": 1.05,
+            "max": 3,
+            "step": 0.05,
+            "default": 2
+          },
+          {
+            "key": "n",
+            "label": "appends",
+            "control": "range",
+            "min": 20,
+            "max": 400,
+            "step": 10,
+            "default": 100
+          },
+          {
+            "key": "show",
+            "label": "show",
+            "control": "select",
+            "options": [
+              "all copies so far, per append",
+              "each single append"
+            ],
+            "default": "all copies so far, per append"
+          }
+        ],
+        "config": {
+          "sim": "amortised-array",
+          "xLabel": "appends",
+          "yLabel": "copies for each append",
+          "yMin": 0.0,
+          "yMax": 20.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With factor $g$ the copies add up to a geometric series, at most $n \\cdot \\frac{g}{g-1}$ in all. A large factor copies less and wastes more: up to a share $1 - 1/g$ of the block is empty. CPython grows by about 1/8, many C++ libraries by 1.5 or 2."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import sys\ndef copies(n, grow):\n    size, cap, total = 0, 1, 0\n    for _ in range(n):\n        if size == cap:\n            total += size\n            cap = max(cap + 1, int(cap * grow))\n        size += 1\n    return total / n\nfor g in (1.125, 1.5, 2, 3):\n    print(\"grow by %.3f: %.2f copies for each append (bound %.2f)\" % (g, copies(100000, g), g / (g - 1)))\nv, sizes = [], []\nfor i in range(60):\n    v.append(i)\n    if not sizes or sys.getsizeof(v) != sizes[-1]: sizes.append(sys.getsizeof(v))\nprint(\"a Python list was enlarged\", len(sizes), \"times during 60 appends\")"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Stack and queue"
+    },
+    {
+      "type": "prose",
+      "text": "A stack gives back the newest first, a queue the oldest. Both are arrays with rules."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Structure",
+        "Operations",
+        "Used for"
+      ],
+      "rows": [
+        [
+          "Stack",
+          "push, pop at one end",
+          "Function calls, undo, matching brackets, going deep in a search"
+        ],
+        [
+          "Queue",
+          "put at one end, take at the other",
+          "Waiting lines, going wide in a search"
+        ],
+        [
+          "Deque",
+          "Both at both ends",
+          "Sliding windows"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A queue in an array should not move everything forward when the first leaves. Let two indices run round in a ring: $i \\to (i + 1) \\bmod \\text{cap}$. In Python use collections.deque. Taking from the front of a list, with pop(0), costs $n$ each time, a common reason for programs that are slow for no visible cause."
+    },
+    {
+      "type": "prose",
+      "text": "Two stacks make a queue, with amortised constant cost: push on one, pop from the other, and when the second is empty, tip the first into it. Each item is moved just once."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Binary search"
+    },
+    {
+      "type": "prose",
+      "text": "In a sorted array, look in the middle and throw half away. The idea is from 1946. The first versions in print that were right for all sizes appeared only in the early 1960s. Even the version in Java's library had a bug until 2006: it computed (low + high) / 2, which overflows for huge arrays."
+    },
+    {
+      "type": "prose",
+      "text": "The way to get it right is an invariant: a statement that is true before, during and after the loop."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import bisect, random\ndef first_true(lo, hi, test):\n    \"\"\"Smallest i in [lo, hi) with test(i), or hi. test must be False ... False True ... True.\"\"\"\n    # invariant: everything below lo is False, everything from hi on is True\n    while lo < hi:\n        mid = lo + (hi - lo) // 2\n        if test(mid): hi = mid\n        else: lo = mid + 1\n    return lo\nrandom.seed(4)\nok = True\nfor _ in range(2000):\n    v = sorted(random.choices(range(30), k=random.randint(0, 12)))\n    x = random.randint(-1, 31)\n    ok &= first_true(0, len(v), lambda i: v[i] >= x) == bisect.bisect_left(v, x)\nprint(\"same as the library in 2000 cases:\", ok)\n# the same function finds answers, not only items\nweights, days = [3, 1, 4, 1, 5, 9, 2, 6], 4\ndef enough(cap):\n    used, load = 1, 0\n    for w in weights:\n        if w > cap: return False\n        if load + w > cap: used, load = used + 1, 0\n        load += w\n    return used <= days\nprint(\"smallest truck for 4 days:\", first_true(1, sum(weights) + 1, enough))"
+    },
+    {
+      "type": "prose",
+      "text": "Each time round, the range shrinks by at least half, so at most $\\lfloor \\log_2 n \\rfloor + 1$ tests. When the loop ends, lo equals hi, and the invariant says that this is the border. The second use matters more: whenever you can test a candidate, and larger is always easier, you can search for the best answer itself."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two pointers"
+    },
+    {
+      "type": "prose",
+      "text": "Many problems on arrays that seem to need two nested loops need only two indices that never move back."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def pair_with_sum(v, target):\n    v = sorted(v); i, j = 0, len(v) - 1\n    while i < j:\n        s = v[i] + v[j]\n        if s == target: return v[i], v[j]\n        if s < target: i += 1\n        else: j -= 1\ndef longest_without_repeat(s):\n    last, start, best = {}, 0, 0\n    for i, ch in enumerate(s):\n        if last.get(ch, -1) >= start: start = last[ch] + 1\n        last[ch] = i; best = max(best, i - start + 1)\n    return best\nprint(pair_with_sum([8, 3, 14, 7, 1, 11], 18), longest_without_repeat(\"abracadabra\"))"
+    },
+    {
+      "type": "prose",
+      "text": "Why may the first throw v[i] away when the sum is too small? Because v[j] is the largest partner still left. If even that is not enough, nothing is."
+    },
+    {
+      "type": "prose",
+      "text": "Three numbers with sum zero can be found the same way in $n^2$: fix one, then use two pointers. For decades it was believed that this cannot be beaten by any fixed power, and the belief was used to argue that dozens of other problems are hard too. In October 2026 Alman and Vassilevska Williams published an algorithm, found by the AI model Claude, that needs $n^{1.9992}$. It is of no practical use and a great surprise."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When a linked list is right"
+    },
+    {
+      "type": "prose",
+      "text": "When you hold the address of a node anyway and must unlink it at once. A cache that throws out what was unused the longest keeps a hash table that points into a doubly linked list. Each use moves a node to the front, in constant time. Operating systems are full of such lists, with the links inside the objects themselves."
+    },
+    {
+      "type": "problem",
+      "title": "Rotating",
+      "text": "Rotate an array by $k$ places with constant extra memory, in linear time.",
+      "solution": [
+        "Reverse the first $k$, reverse the rest, then reverse the whole."
+      ],
+      "hint": "Reversing is easy to do in place.",
+      "answer": "Three reversals, $2n$ writes at most."
+    },
+    {
+      "type": "problem",
+      "title": "A loop in a list",
+      "text": "How can you find out whether a linked list runs in a circle, with only two pointers?",
+      "solution": [
+        "Let one go one step at a time, the other two. If there is a circle, the fast one gains one step each round."
+      ],
+      "answer": "They meet within one trip round the circle. If the fast one falls off the end, there is none. The idea is ascribed to Floyd."
+    },
+    {
+      "type": "problem",
+      "title": "Growth factor",
+      "text": "Why do some libraries choose a factor below $\\phi = 1.618$?",
+      "solution": [
+        "The freed blocks sum to $1 + g + \\dots + g^{k-1}$ (without the one still in use), and the next needed is $g^{k+1}$. This can only fit for large $k$ if $g^2 - g - 1 < 0$."
+      ],
+      "hint": "Can the blocks freed earlier, side by side, ever be large enough for the next block?",
+      "answer": "Below the golden ratio the memory freed before can be used again. With factor 2 the next block is always larger than all earlier ones together."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bentley, J. (2000), Programming Pearls, 2nd ed.; Bloch, J. (2006), Nearly all binary searches and mergesorts are broken, Google Research Blog; Knuth, D. E. (1998), The Art of Computer Programming, vol. 3, 2nd ed., §6.2.1; Drepper, U. (2007), What Every Programmer Should Know About Memory; Alman, J. & Vassilevska Williams, V. (2026), arXiv:2610.06783 (preprint)."
+    }
+  ]
+}

@@ -1,0 +1,346 @@
+{
+  "title": "Guitar Pedals",
+  "intro": "A distortion pedal is an amplifier that has been set up to fail in a pleasant way. Most famous pedals hold fewer than thirty parts, and their circuits have been drawn up and argued over for fifty years. There is no better first project.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Distortion"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/audio-electronics/clipper.svg",
+      "alt": "Two circuits side by side. Left: an amplifier, a resistor, and two diodes in opposite directions from the signal to ground. Right: an amplifier with two opposite diodes across its feedback resistor.",
+      "caption": "Left, hard clipping. Right, soft clipping."
+    },
+    {
+      "type": "prose",
+      "text": "A silicon diode starts to conduct at about 0.6 V. Two of them, back to back from the signal to ground, let nothing pass beyond that. That is hard clipping, in pedals sold as distortion. Put the same two diodes across the feedback resistor instead, and the gain only drops once the signal grows: soft clipping, sold as overdrive. A fuzz drives a pair of transistors until the wave is almost square."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The new tones",
+        "params": [
+          {
+            "key": "drive",
+            "label": "gain (dB)",
+            "control": "range",
+            "min": 0,
+            "max": 40,
+            "step": 1,
+            "default": 18
+          },
+          {
+            "key": "kind",
+            "label": "how it clips",
+            "control": "select",
+            "options": [
+              "hard",
+              "soft",
+              "one side"
+            ],
+            "default": "hard"
+          },
+          {
+            "key": "asym",
+            "label": "upper limit (V)",
+            "control": "range",
+            "min": 0.2,
+            "max": 2,
+            "step": 0.1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "clip-harmonics",
+          "xLabel": "number of the harmonic",
+          "yLabel": "strength (dB)",
+          "yMin": -70.0,
+          "yMax": 5.0
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Clipping",
+        "New tones",
+        "Heard as"
+      ],
+      "rows": [
+        [
+          "Both sides alike",
+          "Odd only: 3, 5, 7",
+          "Hollow, hard"
+        ],
+        [
+          "One side more",
+          "Even ones too: 2, 4, 6",
+          "Fuller. The second is just the octave"
+        ],
+        [
+          "Harder edges",
+          "More high ones",
+          "Buzzing"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Now play two notes at once. Clipping also makes sums and differences of their frequencies. For a fifth, with the ratio 3 to 2, all of them fall on one harmonic series, so it sounds huge. For a third most do not, and it turns to mud. That is why rock guitarists play power chords."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\ndef tones(f1, f2, drive=20, fs=48000):\n    t = np.arange(fs) / fs                              # one second, so bins are whole hertz\n    x = np.clip(drive * (np.sin(2 * np.pi * f1 * t) + np.sin(2 * np.pi * f2 * t)) / 2, -1, 1)\n    s = np.abs(np.fft.rfft(x))\n    top = [int(k) for k in np.argsort(s)[::-1][:9]]\n    return sorted(k for k in top if s[k] > 0.03 * s.max())\nprint(\"fifth 200 and 300:\", tones(200, 300))\nprint(\"third 200 and 252:\", tones(200, 252))"
+    },
+    {
+      "type": "prose",
+      "text": "The first list holds only multiples of 100. The second is a crowd that shares no root you could hear."
+    },
+    {
+      "type": "prose",
+      "text": "Clipping also evens out loudness: soft notes get lifted to the same ceiling. This is where the long singing sustain comes from."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Filters"
+    },
+    {
+      "type": "prose",
+      "text": "A tone control is one resistor and one capacitor: it lets lows pass and weakens the highs above"
+    },
+    {
+      "type": "math",
+      "tex": "f = \\frac{1}{2\\pi R C}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Simple filters",
+        "params": [
+          {
+            "key": "kind",
+            "label": "filter",
+            "control": "select",
+            "options": [
+              "low pass",
+              "high pass",
+              "both",
+              "wah"
+            ],
+            "default": "low pass"
+          },
+          {
+            "key": "r",
+            "label": "resistor (kΩ)",
+            "control": "range",
+            "min": 0.5,
+            "max": 100,
+            "step": 0.5,
+            "default": 10
+          },
+          {
+            "key": "c",
+            "label": "capacitor (nF)",
+            "control": "range",
+            "min": 0.5,
+            "max": 200,
+            "step": 0.5,
+            "default": 10
+          },
+          {
+            "key": "q",
+            "label": "wah: sharpness",
+            "control": "range",
+            "min": 1,
+            "max": 12,
+            "step": 0.5,
+            "default": 6
+          }
+        ],
+        "config": {
+          "sim": "tone-filter",
+          "xLabel": "frequency (Hz, power of ten)",
+          "yLabel": "strength (dB)",
+          "yMin": -40.0,
+          "yMax": 25.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "A wah is a sharp peak that you move with your foot, from about 450 Hz to 1600 Hz. That is where vowels live, so the guitar seems to say wah."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Echoes and copies"
+    },
+    {
+      "type": "prose",
+      "text": "Add a late copy of the sound to itself. How late decides what it is called."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Delay",
+        "Name",
+        "Heard as"
+      ],
+      "rows": [
+        [
+          "0.5 to 10 ms, slowly changing",
+          "Flanger",
+          "A jet plane passing"
+        ],
+        [
+          "10 to 30 ms, slowly changing",
+          "Chorus",
+          "Two players"
+        ],
+        [
+          "80 to 800 ms",
+          "Delay",
+          "Echoes"
+        ],
+        [
+          "Thousands of copies",
+          "Reverb",
+          "A room"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A copy, a little late",
+        "params": [
+          {
+            "key": "ms",
+            "label": "delay (ms)",
+            "control": "range",
+            "min": 0.1,
+            "max": 10,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "mix",
+            "label": "strength of the copy (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 90
+          },
+          {
+            "key": "fb",
+            "label": "fed back (%)",
+            "control": "range",
+            "min": -90,
+            "max": 90,
+            "step": 5,
+            "default": 0
+          }
+        ],
+        "config": {
+          "sim": "comb-delay",
+          "xLabel": "frequency (Hz)",
+          "yLabel": "strength (dB)",
+          "yMin": -40.0,
+          "yMax": 25.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With one copy, some frequencies arrive in step and grow, others arrive opposite and vanish: a comb. A flanger moves the teeth."
+    },
+    {
+      "type": "prose",
+      "text": "How do you delay a voltage without a computer? In 1969 two engineers at Philips built a chip with a long row of capacitors. On each tick every one hands its charge to the next, like firemen with buckets. With 4096 stages, and one stage passed on each half of a clock of 10 kHz, the sound needs 205 ms. But it is then sampled only 10,000 times a second, so nothing above 5 kHz survives. That dullness is the loved sound of old echoes. New pedals use memory chips."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Loudness"
+    },
+    {
+      "type": "prose",
+      "text": "A compressor makes the loud parts softer and then lifts everything. Notes ring longer and are more even. A tremolo turns the volume up and down a few times a second."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "In what order?"
+    },
+    {
+      "type": "prose",
+      "text": "Pedals do not commute. Echo then distortion gives a smeared wall. Distortion then echo gives clean repeats of a distorted note. The usual order: tuner, wah, compressor, distortion, chorus, delay, reverb. It is a habit, not a law."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Practical matters"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Thing",
+        "Usual"
+      ],
+      "rows": [
+        [
+          "Supply",
+          "9 V. The outer ring of the plug is plus, the centre minus. Most other gadgets are the other way round, so check"
+        ],
+        [
+          "Input",
+          "At least 500 kΩ, or the guitar gets dull"
+        ],
+        [
+          "Half-way voltage",
+          "Two equal resistors make 4.5 V, around which the signal swings"
+        ],
+        [
+          "Switch",
+          "True bypass: a switch with nine contacts that takes the circuit fully out of the way"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Cut-off",
+      "text": "A tone control has 10 kΩ and 22 nF. Above which frequency does it cut?",
+      "solution": [],
+      "answer": "723 Hz."
+    },
+    {
+      "type": "problem",
+      "title": "Clip point",
+      "text": "A guitar gives 0.2 V at the peak. The diodes conduct at 0.6 V. From which gain on does the pedal clip?",
+      "solution": [],
+      "answer": "From 3, that is 9.5 dB. Most give up to 100 times and more."
+    },
+    {
+      "type": "problem",
+      "title": "Buckets",
+      "text": "You want 40 ms from a chip with 1024 stages. Which clock, and what is the highest tone that can pass?",
+      "solution": [
+        "f = 1024 / (2 · 0.04) = 12,800 Hz."
+      ],
+      "hint": "The delay is the number of stages divided by twice the clock.",
+      "answer": "12.8 kHz, and at most half of it, 6.4 kHz."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Electrosmash (2013 to 2020), circuit analyses of classic pedals; Sangster, F. L. J. & Teer, K. (1969), Bucket-brigade electronics, IEEE J. Solid-State Circuits 4, 131; Zölzer, U. (ed.) (2011), DAFX: Digital Audio Effects, 2nd ed., Wiley; Boscorelli, N. (1999), The Stomp Box Cookbook, 2nd ed."
+    }
+  ]
+}

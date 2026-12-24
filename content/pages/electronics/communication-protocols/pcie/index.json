@@ -1,0 +1,248 @@
+{
+  "title": "PCI Express",
+  "intro": "Inside a computer, the graphics card, the disk and the network card all need to reach memory, fast. They look as if they sat on one shared bus, and software still thinks so. In truth each has its own private link, built from pairs of wires and packets. It is more a network than a bus.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Lanes"
+    },
+    {
+      "type": "prose",
+      "text": "A lane is two pairs of wires: one to send, one to receive. A link has 1, 2, 4, 8 or 16 of them, written ×1 to ×16. A longer slot only means more lanes. A ×1 card works in a ×16 slot, since both ends agree at the start on what they share."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Version",
+        "Year",
+        "Raw rate of a lane (GT/s)",
+        "Coding",
+        "One lane, one way (GB/s)",
+        "×16 (GB/s)"
+      ],
+      "rows": [
+        [
+          "1",
+          "2003",
+          "2.5",
+          "8b/10b",
+          "0.25",
+          "4"
+        ],
+        [
+          "2",
+          "2007",
+          "5",
+          "8b/10b",
+          "0.5",
+          "8"
+        ],
+        [
+          "3",
+          "2010",
+          "8",
+          "128b/130b",
+          "0.98",
+          "16"
+        ],
+        [
+          "4",
+          "2017",
+          "16",
+          "128b/130b",
+          "1.97",
+          "32"
+        ],
+        [
+          "5",
+          "2019",
+          "32",
+          "128b/130b",
+          "3.94",
+          "63"
+        ],
+        [
+          "6",
+          "2022",
+          "64",
+          "Four levels, fixed blocks",
+          "About 7.5",
+          "About 120"
+        ],
+        [
+          "7",
+          "2025",
+          "128",
+          "The same",
+          "About 15",
+          "About 240"
+        ],
+        [
+          "8",
+          "Planned for 2028",
+          "256",
+          "The same",
+          "About 30",
+          "About 480"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "GT/s means billions of transfers a second: bits on the wire, before coding is taken off. For version 8 a first full draft came out in May 2026. Product boxes often add up both directions, which doubles the number. How such speeds are possible is told in SerDes (#/electronics/serdes)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A tree"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/communication-protocols/pcie-tree.svg",
+      "alt": "At the top the processor with memory, called the root complex. From it links run to a graphics card with 16 lanes, a fast disk with 4 lanes and a switch. From the switch run links to a network card and a sound card.",
+      "caption": "Every line is a link of its own."
+    },
+    {
+      "type": "prose",
+      "text": "At start the processor walks through the tree and asks each place: is anyone there? The answer is two numbers, maker and model. Then it asks how much address space the device needs, and gives it a window. From then on, writing to that window is talking to the device. On Linux the command lspci shows the result."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Packets"
+    },
+    {
+      "type": "prose",
+      "text": "Each read or write is a packet with a header, up to some hundred bytes of data, and a check. Three layers share the work:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Layer",
+        "Job"
+      ],
+      "rows": [
+        [
+          "Transaction",
+          "Read this address, write these bytes, here is your answer"
+        ],
+        [
+          "Data link",
+          "Numbers each packet, checks it, and asks for it again if broken"
+        ],
+        [
+          "Physical",
+          "Lanes, coding, equalisation, finding the clock"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What is left after headers",
+        "params": [
+          {
+            "key": "gen",
+            "label": "version",
+            "control": "select",
+            "options": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5"
+            ],
+            "default": "4"
+          },
+          {
+            "key": "lanes",
+            "label": "lanes",
+            "control": "select",
+            "options": [
+              "1",
+              "2",
+              "4",
+              "8",
+              "16"
+            ],
+            "default": "4"
+          },
+          {
+            "key": "size",
+            "label": "your packets (bytes, power of two)",
+            "control": "range",
+            "min": 2,
+            "max": 12,
+            "step": 1,
+            "default": 8
+          }
+        ],
+        "config": {
+          "sim": "pcie-share",
+          "xLabel": "data in each packet (bytes, power of two)",
+          "yLabel": "useful rate (GB/s)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Set the packets to 4 bytes ($2^2$): most of the link is headers. So nobody moves data in small bites. Most computers use packets of 256 or 512 bytes."
+    },
+    {
+      "type": "prose",
+      "text": "A write is sent and forgotten. A read must wait for the answer, often half a microsecond or more. In that time a fast link could have moved thousands of bytes. So good devices keep many reads under way at once."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def reads(bytes_each, in_flight, round_trip_us, link_gbps):\n    by_waiting = in_flight * bytes_each / (round_trip_us * 1e-6) / 1e9\n    return min(by_waiting, link_gbps)\nfor n in (1, 8, 32, 64):\n    print(\"%2d reads of 512 bytes at once: %.2f GB/s\" % (n, reads(512, n, 1.0, 7.2)))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Direct memory access"
+    },
+    {
+      "type": "prose",
+      "text": "The best trick is that a device may read and write main memory itself. To fetch a file, the processor writes a note in memory: these blocks, to that place. Then it rings a bell, by one small write to the device. The disk does the rest, and at the end sends a message that makes the processor look up. In the meantime the processor worked on something else."
+    },
+    {
+      "type": "prose",
+      "text": "This also makes an open slot a danger: a hostile device could read all of memory. So modern computers place a guard between, a table that says which device may touch what (the IOMMU)."
+    },
+    {
+      "type": "problem",
+      "title": "A disk",
+      "text": "A fast disk has four lanes of version 4. What is the most it can read, with 256-byte packets and 24 bytes of overhead each?",
+      "solution": [
+        "4 · 1.97 = 7.88 GB/s raw.",
+        "256 / 280 = 91%."
+      ],
+      "answer": "About 7.2 GB/s."
+    },
+    {
+      "type": "problem",
+      "title": "Coding",
+      "text": "How much of the raw rate is lost to 8b/10b, and to 128b/130b?",
+      "solution": [
+        "2 of 10, and 2 of 130."
+      ],
+      "answer": "20% and 1.5%."
+    },
+    {
+      "type": "problem",
+      "title": "Waiting",
+      "text": "A read of 64 bytes takes 0.8 µs. How many must be under way to fill 3.9 GB/s?",
+      "solution": [
+        "In 0.8 µs the link moves 3.9 · 10⁹ · 0.8 · 10⁻⁶ = 3120 bytes."
+      ],
+      "answer": "49 at once."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: PCI-SIG (2025), PCI Express Base Specification 7.0; PCI-SIG (2026), PCI Express 8.0 draft 0.5 (announcement); Jackson, M. & Budruk, R. (2012), PCI Express Technology 3.0, MindShare; Neugebauer, R. et al. (2018), Understanding PCIe performance for end host networking, SIGCOMM 2018."
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "title": "I²C",
+  "intro": "A modern phone has dozens of small chips that need to say little: a temperature, a battery level, a tilt. Giving each its own wires would fill the board. Philips had the same problem with television sets, and in 1982 found a neat way to hang everything on two wires.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Nobody pushes, everybody may pull"
+    },
+    {
+      "type": "prose",
+      "text": "On this bus no chip ever drives a wire high. A resistor pulls each wire up. A chip can only pull it down, or let go. So the wire is high only if everyone lets go."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/communication-protocols/i2c-bus.svg",
+      "alt": "Two horizontal wires, SDA and SCL, each joined to the supply by a resistor. Four chips hang on both wires. Inside one of them a transistor can connect the wire to ground.",
+      "caption": "Two chips can pull at once and nothing burns."
+    },
+    {
+      "type": "prose",
+      "text": "This gives three things for free. Two chips can never fight with a short circuit. A slow chip can hold the clock down to say wait, which is called clock stretching. And if two controllers start at the same time, the one that lets go while the other pulls sees that the wire is low, knows it has lost, and stops."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One conversation"
+    },
+    {
+      "type": "prose",
+      "text": "Data may only change while the clock is low. Two exceptions mark the ends: data falling while the clock is high means start, data rising while it is high means stop."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/communication-protocols/i2c-read.svg",
+      "alt": "A row of boxes: start, address 7 bits, write, acknowledge, register number, acknowledge, start again, address, read, acknowledge, first byte, acknowledge, second byte, no acknowledge, stop. Boxes sent by the controller are blue, those sent by the sensor green.",
+      "caption": "Reading two bytes from a sensor. Blue is sent by the controller, green by the sensor."
+    },
+    {
+      "type": "prose",
+      "text": "After every eight bits comes a ninth, in which the receiver pulls the wire down: acknowledge. If nobody pulls, nobody is there. So you can find out what is on a bus by calling every address and listening. That is what the i2cdetect tool on Linux does."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "present = {0x3C: \"small display\", 0x48: \"temperature sensor\", 0x68: \"clock or motion sensor\"}\ndef call(address):\n    \"\"\"Send start, address and a write bit; the wire is low if anyone answers.\"\"\"\n    pulls = [address == a for a in present]\n    return \"ACK\" if any(pulls) else \"NACK\"\nfound = [a for a in range(0x08, 0x78) if call(a) == \"ACK\"]\nfor a in found: print(\"0x%02X\" % a, present[a])\nprint(\"addresses tried:\", 0x78 - 0x08)"
+    },
+    {
+      "type": "prose",
+      "text": "Of the 128 possible addresses, 16 are reserved, so 112 remain. Chips come with fixed addresses, often with one or two pins to choose between a few. Two equal chips with the same address cannot share a bus without a switch between them."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing the resistor"
+    },
+    {
+      "type": "prose",
+      "text": "The wire and all its chips form a capacitor. When a chip lets go, the resistor must fill it, and that takes time."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "When a chip lets go",
+        "params": [
+          {
+            "key": "r",
+            "label": "resistor (kΩ)",
+            "control": "range",
+            "min": 0.5,
+            "max": 20,
+            "step": 0.1,
+            "default": 4.7
+          },
+          {
+            "key": "c",
+            "label": "wires and chips (pF)",
+            "control": "range",
+            "min": 10,
+            "max": 400,
+            "step": 10,
+            "default": 100
+          },
+          {
+            "key": "mode",
+            "label": "bus speed",
+            "control": "select",
+            "options": [
+              "100 kHz",
+              "400 kHz",
+              "1 MHz"
+            ],
+            "default": "400 kHz"
+          }
+        ],
+        "config": {
+          "sim": "i2c-rise",
+          "xLabel": "time (ns)",
+          "yLabel": "voltage (share of the supply)",
+          "yMin": 0.0,
+          "yMax": 1.1
+        }
+      }
+    },
+    {
+      "type": "math",
+      "tex": "t_{rise} = 0.85\\,R\\,C",
+      "caption": "From 30% to 70% of the supply."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Mode",
+        "Clock",
+        "Longest rise"
+      ],
+      "rows": [
+        [
+          "Standard",
+          "100 kHz",
+          "1000 ns"
+        ],
+        [
+          "Fast",
+          "400 kHz",
+          "300 ns"
+        ],
+        [
+          "Fast plus",
+          "1 MHz",
+          "120 ns"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Too large a resistor and the wire rises too slowly. Too small, and a chip cannot pull it down: it need only sink 3 mA. At 3.3 V, with 0.4 V left over, that gives a least value of 2.9 V / 3 mA ≈ 970 Ω. Usual are 2.2 to 4.7 kΩ. Watch out when you join many little boards: each brings its own resistors, and in parallel they add up to a small one."
+    },
+    {
+      "type": "callout",
+      "text": "When a bus hangs with the data wire low, a chip was cut off in the middle of a byte and is waiting for clock ticks to finish it. Give it up to nine ticks and then a stop. This saves many a switch-off."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Relatives"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Name",
+        "What"
+      ],
+      "rows": [
+        [
+          "SMBus",
+          "The same idea with stricter times, for batteries and fans in computers"
+        ],
+        [
+          "I3C",
+          "The successor. Pushes and pulls for speed, 12.5 MHz, gives out addresses by itself, and lets a chip ask for attention. Old chips may share the bus"
+        ],
+        [
+          "DDC",
+          "The two wires in VGA, DVI and HDMI cables by which a screen says what it can show (#/electronics/communication-protocols/vga)"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Rise",
+      "text": "A bus with 200 pF shall run at 400 kHz. What is the largest resistor?",
+      "solution": [
+        "300 ns = 0.85 · R · 200 pF."
+      ],
+      "answer": "About 1.8 kΩ."
+    },
+    {
+      "type": "problem",
+      "title": "How long?",
+      "text": "How long does reading two bytes take at 100 kHz, as in the figure? Count nine ticks for each byte sent.",
+      "solution": [
+        "5 bytes of 9 ticks are 45 ticks, plus about three for start, start again and stop."
+      ],
+      "hint": "Count: address, register, address again, two data bytes.",
+      "answer": "About 0.48 ms."
+    },
+    {
+      "type": "problem",
+      "title": "Many boards",
+      "text": "You connect six sensor boards, each with 4.7 kΩ resistors, to a 3.3 V bus. Is that all right?",
+      "solution": [
+        "Six in parallel give 783 Ω.",
+        "A chip would have to sink 2.9 V / 783 Ω = 3.7 mA, more than the 3 mA it must manage."
+      ],
+      "answer": "No. Take the resistors off some of the boards."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: NXP Semiconductors (2021), UM10204 I²C-bus specification and user manual, Rev. 7; Texas Instruments (2015), SLVA689 I²C Bus Pullup Resistor Calculation; MIPI Alliance, I3C Basic Specification v1.1.1; Valdez, J. & Becker, J. (2015), Understanding the I²C Bus, Texas Instruments SLVA704."
+    }
+  ]
+}

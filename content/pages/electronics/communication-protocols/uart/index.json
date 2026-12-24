@@ -1,0 +1,239 @@
+{
+  "title": "UART",
+  "intro": "Open almost any gadget and you will find three or four small pads in a row. Often they are a UART: the oldest serial link still in daily use, and the first thing an engineer looks for on a strange board. It needs two wires and ground.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One byte on the wire"
+    },
+    {
+      "type": "prose",
+      "text": "A quiet line is high. To send a byte, the sender pulls the line low for one bit time. That is the start bit, and it tells the receiver when to begin counting. Then come eight data bits, the lowest first, and at least one high stop bit."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One byte, and when the receiver looks",
+        "params": [
+          {
+            "key": "byte",
+            "label": "the byte (0 to 255)",
+            "control": "range",
+            "min": 0,
+            "max": 255,
+            "step": 1,
+            "default": 65
+          },
+          {
+            "key": "par",
+            "label": "parity bit",
+            "control": "select",
+            "options": [
+              "none",
+              "even",
+              "odd"
+            ],
+            "default": "none"
+          },
+          {
+            "key": "err",
+            "label": "receiver's clock is off by (%)",
+            "control": "range",
+            "min": -10,
+            "max": 10,
+            "step": 0.5,
+            "default": 0
+          }
+        ],
+        "config": {
+          "sim": "uart-byte",
+          "xLabel": "time (bits)",
+          "yLabel": "line",
+          "yMin": -0.3,
+          "yMax": 1.5
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The byte 65 is the letter A. Now make the receiver's clock wrong. The crosses drift further with each bit, and at some point one falls on the neighbour. The stop bit is a check: if it is not high, the receiver reports a framing error."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How wrong may the clock be?"
+    },
+    {
+      "type": "prose",
+      "text": "The receiver starts afresh on each start bit, so errors do not pile up from byte to byte. Within one byte, the last look comes 9.5 bit times after the start, and must land within half a bit."
+    },
+    {
+      "type": "math",
+      "tex": "\\text{allowed} = \\frac{0.5}{9.5} \\approx 5\\%",
+      "caption": "For both ends together. In practice aim for 2%, since edges are not perfect and the receiver finds the start bit only roughly."
+    },
+    {
+      "type": "prose",
+      "text": "A quartz crystal is off by some 0.005%, so no worry. A cheap oscillator inside a microcontroller may be off by 1 to 3% when hot or cold. That is a classic cause of rubbish on the screen."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Rate (bits a second)",
+        "One bit",
+        "Bytes a second"
+      ],
+      "rows": [
+        [
+          "9,600",
+          "104 µs",
+          "960"
+        ],
+        [
+          "115,200",
+          "8.7 µs",
+          "11,520"
+        ],
+        [
+          "1,000,000",
+          "1 µs",
+          "100,000"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Ten bits on the wire carry eight bits of data, so divide the rate by ten to get bytes. The number of symbols a second is called the baud rate. Here it equals the bit rate."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Both must agree"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Setting",
+        "Usual"
+      ],
+      "rows": [
+        [
+          "Rate",
+          "115,200, or 9,600 on older things"
+        ],
+        [
+          "Data bits, parity, stop bits",
+          "8, none, 1. Written 8N1"
+        ],
+        [
+          "Flow control",
+          "None. Or two more wires, RTS and CTS, with which each side can say wait"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Parity adds one bit so that the number of ones is even (or odd). It catches any single wrong bit, but not two."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def frame(byte, parity=None):\n    bits = [0] + [byte >> i & 1 for i in range(8)]\n    if parity: bits.append((sum(bits) + (parity == \"odd\")) % 2)\n    return bits + [1]\ndef receive(line, rate_error=0.0):\n    \"\"\"Look at the middle of each bit with a clock that is off by rate_error.\"\"\"\n    looks = [(k + 0.5) * (1 + rate_error) for k in range(10)]\n    seen = [line[min(int(t), len(line) - 1)] for t in looks]\n    if seen[0] != 0 or seen[9] != 1: return \"framing error\"\n    return chr(sum(b << i for i, b in enumerate(seen[1:9])))\nstream = frame(ord(\"U\")) + frame(ord(\"n\"))\nprint(\"on the wire:\", \"\".join(map(str, stream)))\nfor e in (0, 0.03, 0.05, 0.08):\n    print(\"%2.0f%% off:\" % (100 * e), receive(stream, e))"
+    },
+    {
+      "type": "prose",
+      "text": "At 8% the sampler has already walked into the next bit, so the letter comes out wrong, or the stop bit is missing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The voltages"
+    },
+    {
+      "type": "prose",
+      "text": "The pattern is the same everywhere. The voltages are not, and mixing them destroys chips."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "A one",
+        "A zero",
+        "Where"
+      ],
+      "rows": [
+        [
+          "Logic level",
+          "3.3 V or 1.8 V, 5 V on old boards",
+          "0 V",
+          "Between chips"
+        ],
+        [
+          "RS-232",
+          "−3 to −15 V",
+          "+3 to +15 V",
+          "Old computers, machine tools. Note: upside down"
+        ],
+        [
+          "RS-485",
+          "One wire higher than the other",
+          "The other way round",
+          "Factories. Two wires, up to 1,200 m at low rates, many devices"
+        ]
+      ]
+    },
+    {
+      "type": "callout",
+      "text": "Before you connect an adapter to an unknown board, measure. Find ground first. Then measure the other pads against it while the board starts: a line that sits at 3.3 V and flickers is the sender. Set the adapter to that voltage, and leave its own supply pin unconnected."
+    },
+    {
+      "type": "prose",
+      "text": "Connect sender to receiver, both ways: TX goes to RX. If nothing appears, swap them. That is the first mistake everyone makes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it cannot do"
+    },
+    {
+      "type": "prose",
+      "text": "There is no address, so a UART joins two devices only. There is no check on whole messages: add one yourself. And both must know the rate beforehand."
+    },
+    {
+      "type": "problem",
+      "title": "Throughput",
+      "text": "A sensor sends lines of 40 characters over 9,600 baud, 8N1. How many lines a second at most?",
+      "solution": [
+        "Ten bits each, so 960 characters a second."
+      ],
+      "hint": "How many bits does one character take on the wire?",
+      "answer": "24 lines a second."
+    },
+    {
+      "type": "problem",
+      "title": "Which byte?",
+      "text": "On the line you see, in order: 0, 0, 1, 0, 0, 1, 0, 1, 0, 1. Which character is it?",
+      "solution": [
+        "The data bits in order of sending are 0 1 0 0 1 0 1 0. Read backwards: 0101 0010, which is 82."
+      ],
+      "hint": "Take away the first and the last. The lowest bit came first.",
+      "answer": "The letter R."
+    },
+    {
+      "type": "problem",
+      "title": "Clocks",
+      "text": "A microcontroller makes its baud clock by dividing 16 MHz by 16 and then by a whole number. How close can it get to 115,200?",
+      "solution": [
+        "1,000,000 / 115,200 = 8.68. With 9 you get 111,111, which is 3.5% too slow. With 8 you get 125,000, 8.5% too fast."
+      ],
+      "hint": "16 MHz divided by 16 is 1 MHz.",
+      "answer": "3.5% off. Too much for comfort, which is why many boards use odd crystals such as 14.7456 MHz, or can divide by fractions."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Horowitz, P. & Hill, W. (2015), The Art of Electronics, 3rd ed., ch. 14; Axelson, J. (2007), Serial Port Complete, 2nd ed.; TIA-232-F (1997); TIA-485-A (1998); Texas Instruments, SLLA383 RS-485 design guide."
+    }
+  ]
+}

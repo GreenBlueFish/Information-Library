@@ -1,0 +1,231 @@
+{
+  "title": "Heaps",
+  "intro": "An emergency room does not serve patients in the order they came, nor does it keep a full ranking. It only needs to know, at each moment, who is next. That is less than sorting, and so it is cheaper.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A tree without links"
+    },
+    {
+      "type": "prose",
+      "text": "A heap is a binary tree, filled level by level, in which each parent is no larger than its children. So the smallest is at the top. Nothing is promised about left and right."
+    },
+    {
+      "type": "prose",
+      "text": "Because there are no holes, the tree fits into an array: the children of place $i$ are at $2i + 1$ and $2i + 2$, its parent at $\\lfloor (i-1)/2 \\rfloor$. No addresses need storing."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A heap at work",
+        "params": [
+          {
+            "key": "n",
+            "label": "items",
+            "control": "range",
+            "min": 3,
+            "max": 63,
+            "step": 1,
+            "default": 15
+          },
+          {
+            "key": "pops",
+            "label": "taken out so far",
+            "control": "range",
+            "min": 0,
+            "max": 20,
+            "step": 1,
+            "default": 0
+          },
+          {
+            "key": "seed",
+            "label": "other numbers",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "heap-view",
+          "xLabel": "place",
+          "yLabel": "level"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Operation",
+        "How",
+        "Steps"
+      ],
+      "rows": [
+        [
+          "Look at the smallest",
+          "It is at place 0",
+          "$1$"
+        ],
+        [
+          "Insert",
+          "Put it at the end, swap it up while it is smaller than its parent",
+          "$\\log_2 n$ at most, little more than one swap on average for random keys"
+        ],
+        [
+          "Take the smallest",
+          "Move the last to the top, swap it down with the smaller child",
+          "$\\log_2 n$, about $2\\log_2 n$ comparisons"
+        ],
+        [
+          "Lower a key",
+          "Swap it up from where it is",
+          "$\\log_2 n$"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Building in linear time"
+    },
+    {
+      "type": "prose",
+      "text": "Inserting $n$ items one by one can cost $n \\log n$. There is a better way (Floyd, 1964): put them down in any order, then sift down from the last parent to the first. Half the nodes are leaves and cost nothing. A quarter move at most one level, an eighth at most two."
+    },
+    {
+      "type": "math",
+      "tex": "\\sum_{h \\ge 0} \\frac{n}{2^{h+1}}\\, h = n \\sum_{h \\ge 0} \\frac{h}{2^{h+1}} = n"
+    },
+    {
+      "type": "prose",
+      "text": "So at most $n$ swaps in all. Nearly all nodes are near the bottom, and sifting down is cheap there. Sifting up would be dear there. That is the whole difference."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random, heapq\ndef sift_down(a, i, n, count):\n    while (c := 2 * i + 1) < n:\n        if c + 1 < n and a[c + 1] < a[c]: c += 1\n        if a[i] <= a[c]: return\n        a[i], a[c] = a[c], a[i]; count[0] += 1; i = c\ndef sift_up(a, i, count):\n    while i and a[i] < a[(i - 1) // 2]:\n        a[i], a[(i - 1) // 2] = a[(i - 1) // 2], a[i]; count[0] += 1; i = (i - 1) // 2\nn = 100000\nfor name, data in ((\"random\", random.sample(range(n), n)), (\"falling\", list(range(n, 0, -1)))):\n    a, down, b, up = data[:], [0], data[:], [0]\n    for i in range(n // 2 - 1, -1, -1): sift_down(a, i, n, down)\n    for i in range(n): sift_up(b, i, up)\n    ok = all(a[(i - 1) // 2] <= a[i] and b[(i - 1) // 2] <= b[i] for i in range(1, n))\n    print(\"%-8s swaps for each item: Floyd %.2f, one by one %.2f, both heaps: %s\" % (name, down[0] / n, up[0] / n, ok))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Heapsort"
+    },
+    {
+      "type": "prose",
+      "text": "Build a heap with the largest on top. Swap the top with the last item, shrink the heap by one, and repair it. After $n$ rounds the array is sorted, in place, in $O(n \\log n)$ even in the worst case. It jumps about in memory, so quicksort usually beats it. It serves as an insurance: the standard sort in C++ starts with quicksort and switches to heapsort if things go badly (#/computing/algorithms/sorting)."
+    },
+    {
+      "type": "prose",
+      "text": "Can taking out be made cheaper than $\\log n$? Not together with inserting, if you only compare: $n$ inserts and $n$ removals would sort."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Better heaps"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Heap",
+        "Insert",
+        "Take smallest",
+        "Lower a key",
+        "Remark"
+      ],
+      "rows": [
+        [
+          "Binary",
+          "$\\log n$",
+          "$\\log n$",
+          "$\\log n$",
+          "In an array, very fast in practice"
+        ],
+        [
+          "With 4 children",
+          "$\\log_4 n$",
+          "$4 \\log_4 n$ comparisons",
+          "$\\log_4 n$",
+          "Lower tree, friendlier to the cache"
+        ],
+        [
+          "Pairing",
+          "$1$",
+          "$\\log n$ amortised",
+          "$o(\\log n)$ amortised, exact cost unknown",
+          "Simple and quick"
+        ],
+        [
+          "Fibonacci (1987)",
+          "$1$",
+          "$\\log n$ amortised",
+          "$1$ amortised",
+          "Great in theory, slow in practice"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The Fibonacci heap was invented to make Dijkstra's shortest paths faster in theory (#/computing/algorithms/graph-algorithms). Its trick is laziness: throw new items on a pile and tidy up only when someone asks for the smallest."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What heaps are for"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Time-tables and simulations: always handle the next event.",
+        "Shortest paths and minimum spanning trees.",
+        "The $k$ largest of a stream: keep a heap of $k$ items with the smallest on top. Each new item is compared with it. Memory $k$, time $n \\log k$.",
+        "Merging $k$ sorted files: a heap with the first line of each.",
+        "The running median: two heaps, with the smaller half and the larger half, tops facing."
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Median:\n    def __init__(self): self.low, self.high = [], []          # low holds negatives: its top is the largest\n    def add(self, x):\n        heapq.heappush(self.low, -heapq.heappushpop(self.high, x))\n        if len(self.low) > len(self.high): heapq.heappush(self.high, -heapq.heappop(self.low))\n    def value(self): return self.high[0] if len(self.high) > len(self.low) else (self.high[0] - self.low[0]) / 2\nimport heapq, random, statistics\nrandom.seed(2); m, seen = Median(), []\ngood = True\nfor _ in range(3000):\n    x = random.randrange(1000); m.add(x); seen.append(x); good &= m.value() == statistics.median(seen)\nprint(\"running median right at each of 3000 steps:\", good)\nprint(\"five largest:\", heapq.nlargest(5, seen))"
+    },
+    {
+      "type": "problem",
+      "title": "Is it a heap?",
+      "text": "Is 2, 5, 3, 9, 6, 4, 8, 10 a heap with the smallest on top?",
+      "solution": [],
+      "hint": "Check each place $i > 0$ against $\\lfloor (i-1)/2 \\rfloor$.",
+      "answer": "Yes: 5, 3 ≥ 2. 9, 6 ≥ 5. 4, 8 ≥ 3. 10 ≥ 9."
+    },
+    {
+      "type": "problem",
+      "title": "The third smallest",
+      "text": "Where in the array can the third smallest item be?",
+      "solution": [],
+      "answer": "On level 1 or 2, so at places 1 to 6. It has at most two ancestors, since all of them must be smaller."
+    },
+    {
+      "type": "problem",
+      "title": "The largest",
+      "text": "Where is the largest item, and how many comparisons do you need to find it?",
+      "solution": [
+        "It has no children that are smaller, so it is a leaf (or equal to one). There are $\\lceil n/2 \\rceil$ leaves."
+      ],
+      "answer": "Among the leaves, $\\lceil n/2 \\rceil - 1$ comparisons. The heap hardly helps."
+    },
+    {
+      "type": "problem",
+      "title": "Merging",
+      "text": "You merge 100 sorted files with $10^9$ lines in all. How many comparisons, about?",
+      "solution": [
+        "Each line passes through a heap of 100: about $2 \\log_2 100 = 13$ comparisons."
+      ],
+      "answer": "About $1.3 \\cdot 10^{10}$. A tournament tree needs only 7 for each line."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Williams, J. W. J. (1964), Algorithm 232: Heapsort, CACM 7, 347; Floyd, R. W. (1964), Algorithm 245: Treesort 3, CACM 7, 701; Fredman, M. L. & Tarjan, R. E. (1987), Fibonacci heaps and their uses in improved network optimization algorithms, J. ACM 34, 596; Larkin, D. H., Sen, S. & Tarjan, R. E. (2014), A back-to-basics empirical study of priority queues, ALENEX."
+    }
+  ]
+}

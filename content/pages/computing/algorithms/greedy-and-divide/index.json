@@ -1,0 +1,229 @@
+{
+  "title": "Greedy and Divide",
+  "intro": "Two temptations. The first is to grab what looks best at this moment and never look back. The second is to cut the problem in half and hope that someone else solves the halves. Both are often wrong. This page is about when they are right, and how to be sure.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Greedy: the hall"
+    },
+    {
+      "type": "prose",
+      "text": "A hall gets many requests, each with a start and an end. You want to host as many as possible."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Which to accept?",
+        "params": [
+          {
+            "key": "n",
+            "label": "requests",
+            "control": "range",
+            "min": 5,
+            "max": 40,
+            "step": 1,
+            "default": 16
+          },
+          {
+            "key": "rule",
+            "label": "take first the one that",
+            "control": "select",
+            "options": [
+              "ends first",
+              "starts first",
+              "is shortest"
+            ],
+            "default": "ends first"
+          },
+          {
+            "key": "seed",
+            "label": "other requests",
+            "control": "range",
+            "min": 1,
+            "max": 30,
+            "step": 1,
+            "default": 4
+          }
+        ],
+        "config": {
+          "sim": "interval-greedy",
+          "xLabel": "time (h)",
+          "yLabel": "requests, one above the other"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Three rules sound sensible. Only ends first is always best. The proof is an exchange. Let the greedy choice be $g$, the one that ends first. Take any best plan. If its first event is not $g$, replace that by $g$. Since $g$ ends no later, it cannot collide with the second. So there is a best plan that starts with $g$. What is left is the same problem, smaller. Done by induction."
+    },
+    {
+      "type": "prose",
+      "text": "For the other rules a small example kills them. Starts first: one request that lasts all day. Shortest first: a short one that overlaps two long ones."
+    },
+    {
+      "type": "callout",
+      "text": "A greedy method without a proof is a guess. Try it against the brute force on a thousand small random cases before you trust it."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import itertools, random\ndef plan(jobs, key):\n    chosen = []\n    for s, e in sorted(jobs, key=key):\n        if all(e <= a or s >= b for a, b in chosen): chosen.append((s, e))\n    return len(chosen)\ndef brute(jobs):\n    for k in range(len(jobs), 0, -1):\n        for c in itertools.combinations(sorted(jobs), k):\n            if all(x[1] <= y[0] for x, y in zip(c, c[1:])): return k\n    return 0\nrandom.seed(3); wrong = {\"ends first\": 0, \"starts first\": 0, \"shortest\": 0}\nrules = {\"ends first\": lambda j: j[1], \"starts first\": lambda j: j[0], \"shortest\": lambda j: j[1] - j[0]}\nfor _ in range(400):\n    jobs = [(s, s + random.randint(1, 8)) for s in (random.randint(0, 16) for _ in range(8))]\n    best = brute(jobs)\n    for r in rules: wrong[r] += plan(jobs, rules[r]) < best\nprint(\"times not the best, of 400:\", wrong)"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "More that greed can do"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Problem",
+        "Greedy step",
+        "Why right"
+      ],
+      "rows": [
+        [
+          "Shortest code for letters (Huffman)",
+          "Join the two rarest",
+          "Exchange: the two rarest can sit deepest (#/math/information-theory/huffman)"
+        ],
+        [
+          "Minimum spanning tree",
+          "Shortest edge that closes no circle",
+          "Cut property (#/computing/algorithms/graph-algorithms)"
+        ],
+        [
+          "Knapsack where things may be cut",
+          "Best value for each kilogram",
+          "Exchange a gram"
+        ],
+        [
+          "Jobs with deadlines, least worst delay",
+          "Earliest deadline first",
+          "Swapping two neighbours in the wrong order never hurts"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "There is a theory behind some of these. Call a family of sets allowed, such that each part of an allowed set is allowed, and if one allowed set is smaller than another, some item of the larger can be added to the smaller. That is a matroid. Greedy finds the heaviest allowed set for all weights exactly when the family is a matroid. Sets of edges without circles are one. Sets of vectors that are linearly independent are another, and gave the name."
+    },
+    {
+      "type": "prose",
+      "text": "When greedy is not exact it may still be near. To cover all points with as few sets as possible, always take the set that covers the most new points. This needs at most $\\ln n + 1$ times the best number, and nothing fast does essentially better unless P = NP."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Divide: multiply numbers"
+    },
+    {
+      "type": "prose",
+      "text": "At school you multiply two numbers of $n$ digits with $n^2$ small products. In 1960 Kolmogorov conjectured in a seminar in Moscow that no better way exists. Within a week a student of 23, Anatoly Karatsuba, had one. Split each number: $x = a B + b$, $y = c B + d$. Then"
+    },
+    {
+      "type": "math",
+      "tex": "xy = ac\\,B^2 + \\big((a+b)(c+d) - ac - bd\\big)B + bd"
+    },
+    {
+      "type": "prose",
+      "text": "Three products of half the length instead of four. So $T(n) = 3\\,T(n/2) + O(n)$, which is $n^{\\log_2 3} = n^{1.585}$."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def karatsuba(x, y, count):\n    if x < 10 or y < 10: count[0] += 1; return x * y\n    n = max(len(str(x)), len(str(y))) // 2; B = 10 ** n\n    a, b, c, d = *divmod(x, B), *divmod(y, B)\n    p, q = karatsuba(a, c, count), karatsuba(b, d, count)\n    r = karatsuba(a + b, c + d, count)\n    return p * B * B + (r - p - q) * B + q\nimport random\nrandom.seed(8)\nfor n in (16, 64, 256):\n    x, y, c = random.randrange(10 ** (n-1), 10 ** n), random.randrange(10 ** (n-1), 10 ** n), [0]\n    print(\"%3d digits: right %s, small products %6d, school %6d\" % (n, karatsuba(x, y, c) == x * y, c[0], n * n))"
+    },
+    {
+      "type": "prose",
+      "text": "Python itself uses this for long numbers. Going further along this road leads to the fast Fourier transform (#/math/fourier-transform/fft), and in 2019 Harvey and van der Hoeven reached $O(n \\log n)$. That is believed to be the end of the road."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Divide: the closest pair"
+    },
+    {
+      "type": "prose",
+      "text": "Given $n$ points in the plane, which two are closest? Checking all pairs takes $n^2$. Split by a vertical line, solve both sides, and let $\\delta$ be the smaller result. Only pairs across the line are missing, and they must lie within $\\delta$ of it. That strip may hold all points. But sort it by height: each point needs to be compared with at most the next seven. In a box of $2\\delta \\times \\delta$ there is no room for more, since on each side points are at least $\\delta$ apart."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random, math\ndef closest(P):\n    def go(P):                                            # P sorted by x; returns distance and P sorted by y\n        if len(P) <= 3: return min((math.dist(a, b) for a, b in itertools.combinations(P, 2)), default=math.inf), sorted(P, key=lambda p: p[1])\n        m = len(P) // 2; mid = P[m][0]\n        (d1, L), (d2, R) = go(P[:m]), go(P[m:]); d = min(d1, d2)\n        Y = list(heapq.merge(L, R, key=lambda p: p[1]))\n        strip = [p for p in Y if abs(p[0] - mid) < d]\n        for i, p in enumerate(strip):\n            for q in strip[i + 1:i + 8]: d = min(d, math.dist(p, q))\n        return d, Y\n    return go(sorted(P))[0]\nimport itertools, heapq\nrandom.seed(6); P = [(random.random(), random.random()) for _ in range(1500)]\nprint(abs(closest(P) - min(math.dist(a, b) for a, b in itertools.combinations(P, 2))) < 1e-15)"
+    },
+    {
+      "type": "prose",
+      "text": "$T(n) = 2T(n/2) + O(n)$, so $n \\log n$. The lesson: the joining step looked quadratic, and a small fact of geometry made it linear."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Which one?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Sign",
+        "Try"
+      ],
+      "rows": [
+        [
+          "You can prove that one choice is always safe",
+          "Greedy"
+        ],
+        [
+          "The parts do not touch each other",
+          "Divide"
+        ],
+        [
+          "The parts overlap",
+          "Dynamic programming (#/computing/algorithms/dynamic-programming)"
+        ],
+        [
+          "None of these",
+          "Hard Problems (#/computing/algorithms/hard-problems)"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Petrol",
+      "text": "Your car goes 500 km on a tank. Stations stand along the road. How do you stop as rarely as possible?",
+      "solution": [],
+      "answer": "Always drive to the farthest station you can reach. Exchange: any plan's first stop can be moved forward to it."
+    },
+    {
+      "type": "problem",
+      "title": "Waiting",
+      "text": "Customers need times $t_1, \\dots, t_n$ at one counter. Which order makes the total waiting time least?",
+      "solution": [
+        "If a longer one stands directly before a shorter one, swapping them helps."
+      ],
+      "answer": "Shortest first."
+    },
+    {
+      "type": "problem",
+      "title": "Powers",
+      "text": "Compute $x^{1000}$ with few multiplications.",
+      "solution": [
+        "Nine squarings, and five more multiplications for the other ones among its bits."
+      ],
+      "hint": "Write 1000 in binary: 1111101000.",
+      "answer": "14 in this way. With cleverer chains 12 are enough."
+    },
+    {
+      "type": "problem",
+      "title": "Peaks",
+      "text": "An array first rises and then falls. Find the top quickly.",
+      "solution": [],
+      "answer": "Compare the middle with its neighbour. If it is still rising, the top is to the right. $\\log_2 n$ steps."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Kleinberg, J. & Tardos, É. (2005), Algorithm Design, ch. 4 and 5; Karatsuba, A. A. (1995), The complexity of computations, Proc. Steklov Inst. Math. 211, 169; Harvey, D. & van der Hoeven, J. (2021), Integer multiplication in time O(n log n), Annals of Mathematics 193, 563; Edmonds, J. (1971), Matroids and the greedy algorithm, Math. Programming 1, 127; Shamos, M. I. & Hoey, D. (1975), Closest-point problems, FOCS."
+    }
+  ]
+}

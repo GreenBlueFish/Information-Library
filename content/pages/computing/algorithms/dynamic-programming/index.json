@@ -1,0 +1,295 @@
+{
+  "title": "Dynamic Programming",
+  "intro": "Compute the hundredth Fibonacci number by the definition, and your computer will work for longer than the Earth has existed. Write each result on a slip of paper the first time, and it takes a hundred additions. That is the entire idea. The skill is in seeing what to write on the slips.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The recipe"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Say in words what the subproblem is. This is the hard part.",
+        "Write its value from smaller ones, by asking what the last step was.",
+        "Give the smallest cases.",
+        "Choose an order in which the smaller ones come first, or let recursion with a memory find it.",
+        "Walk back to find the solution itself."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Cost: number of subproblems times the work for each. It works when the best whole is made of best parts. The longest path without repeats, for example, is not: the best first half may use up vertices that the second half needs."
+    },
+    {
+      "type": "prose",
+      "text": "The other face of the subject, decisions under uncertainty and Bellman's equation, is in Dynamic Programming under Optimization (#/math/optimization/dynamic-programming). Here it is about counting, matching and packing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Classic one: coins"
+    },
+    {
+      "type": "prose",
+      "text": "What is the fewest coins for an amount? Let $C(a)$ be the answer. The last coin was some $c$, so"
+    },
+    {
+      "type": "math",
+      "tex": "C(a) = 1 + \\min_c C(a - c), \\qquad C(0) = 0"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Fewest coins, and always taking the largest",
+        "params": [
+          {
+            "key": "set",
+            "label": "coins",
+            "control": "select",
+            "options": [
+              "1, 5, 10, 25",
+              "1, 10, 25",
+              "1, 3, 4",
+              "1, 7, 10, 22"
+            ],
+            "default": "1, 10, 25"
+          },
+          {
+            "key": "top",
+            "label": "up to",
+            "control": "range",
+            "min": 20,
+            "max": 200,
+            "step": 5,
+            "default": 60
+          }
+        ],
+        "config": {
+          "sim": "coin-change",
+          "xLabel": "amount",
+          "yLabel": "coins"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With 1, 5, 10 and 25, taking the largest coin that fits is always right. With 1, 10 and 25 it is not: 30 is three tens, but the greedy way takes 25 and five ones. Whether greedy works depends on the set, and it can be checked by testing the amounts up to about the sum of the two largest coins."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Classic two: edit distance"
+    },
+    {
+      "type": "prose",
+      "text": "How many letters must be inserted, deleted or changed to turn one word into another? Let $D(i, j)$ be the answer for the first $i$ letters of one and the first $j$ of the other. Ask what happens to the last letters."
+    },
+    {
+      "type": "math",
+      "tex": "D(i,j) = \\min \\begin{cases} D(i-1, j) + 1 \\\\ D(i, j-1) + 1 \\\\ D(i-1, j-1) + [a_i \\ne b_j] \\end{cases}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One word becomes another",
+        "params": [
+          {
+            "key": "pair",
+            "label": "words",
+            "control": "select",
+            "options": [
+              "kitten, sitting",
+              "sunday, saturday",
+              "algorithm, logarithm",
+              "intention, execution"
+            ],
+            "default": "kitten, sitting"
+          },
+          {
+            "key": "ins",
+            "label": "insert or delete costs",
+            "control": "range",
+            "min": 0.5,
+            "max": 3,
+            "step": 0.5,
+            "default": 1
+          },
+          {
+            "key": "sub",
+            "label": "change costs",
+            "control": "range",
+            "min": 0.5,
+            "max": 3,
+            "step": 0.5,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "edit-grid",
+          "xLabel": "letters of the second word",
+          "yLabel": "letters of the first word"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Each move along the grid is an edit, a diagonal through equal letters is free, and the answer is the cheapest way from corner to corner. So this is a shortest path in a graph without cycles. All dynamic programs are, which is why the order can be found by topological sorting (#/computing/algorithms/graph-algorithms)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def edits(a, b):\n    D = [[i + j if 0 in (i, j) else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]\n    for i in range(1, len(a) + 1):\n        for j in range(1, len(b) + 1):\n            D[i][j] = min(D[i-1][j] + 1, D[i][j-1] + 1, D[i-1][j-1] + (a[i-1] != b[j-1]))\n    i, j, steps = len(a), len(b), []\n    while i or j:                                              # walk back\n        if i and j and D[i][j] == D[i-1][j-1] + (a[i-1] != b[j-1]):\n            if a[i-1] != b[j-1]: steps.append(\"%s to %s\" % (a[i-1], b[j-1]))\n            i, j = i - 1, j - 1\n        elif i and D[i][j] == D[i-1][j] + 1: steps.append(\"drop \" + a[i-1]); i -= 1\n        else: steps.append(\"add \" + b[j-1]); j -= 1\n    return D[-1][-1], steps[::-1]\nprint(edits(\"kitten\", \"sitting\"))\nprint(edits(\"algorithm\", \"logarithm\"))"
+    },
+    {
+      "type": "prose",
+      "text": "The same table compares versions of a file, and genes. There a change costs less if the two building blocks are similar, and a long gap costs little more than a short one (Needleman and Wunsch 1970, Smith and Waterman 1981)."
+    },
+    {
+      "type": "prose",
+      "text": "Can it be done faster than $n^2$? If all you need is whether the distance is at most $k$, yes: only a band of width $2k + 1$ matters, so $nk$. In general no method is known that beats $n^2$ by a fixed power. In 2015 Backurs and Indyk gave a reason: such a method would break the strong exponential time hypothesis (#/computing/algorithms/hard-problems). In late 2026 that hypothesis itself came under attack. If it falls, the reason falls, but the fast method would still have to be found."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Classic three: the knapsack"
+    },
+    {
+      "type": "prose",
+      "text": "A bag carries $W$ kilograms. Each thing has a weight and a value, and you take it or leave it. Let $V(i, w)$ be the best value from the first $i$ things with room $w$. Either thing $i$ stays at home, or it comes along:"
+    },
+    {
+      "type": "math",
+      "tex": "V(i, w) = \\max\\{V(i-1, w),\\; v_i + V(i-1, w - w_i)\\}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Best packing and greedy packing",
+        "params": [
+          {
+            "key": "n",
+            "label": "things",
+            "control": "range",
+            "min": 3,
+            "max": 15,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "seed",
+            "label": "other things",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          },
+          {
+            "key": "big",
+            "label": "heaviest thing (kg)",
+            "control": "range",
+            "min": 5,
+            "max": 30,
+            "step": 1,
+            "default": 15
+          }
+        ],
+        "config": {
+          "sim": "knapsack",
+          "xLabel": "room in the bag (kg)",
+          "yLabel": "value"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The time is $nW$. That looks polynomial and is not: $W$ is one number, and with ten more digits it is ten billion times larger, though the input has grown by ten characters. Such methods are called pseudo-polynomial. The knapsack problem is in fact NP-hard."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Classic four: longest rising row"
+    },
+    {
+      "type": "prose",
+      "text": "In 3, 1, 4, 1, 5, 9, 2, 6 the longest rising subsequence has four items, for example 3, 4, 5, 9. The simple way takes $n^2$. Better: for each length keep the smallest possible last item. This list is always sorted, so binary search finds the place."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import bisect\ndef rising(v):\n    ends, where, before = [], [], [None] * len(v)\n    for i, x in enumerate(v):\n        k = bisect.bisect_left(ends, x)\n        before[i] = where[k - 1] if k else None\n        if k == len(ends): ends.append(x); where.append(i)\n        else: ends[k] = x; where[k] = i\n    out, i = [], where[-1]\n    while i is not None: out.append(v[i]); i = before[i]\n    return out[::-1]\nprint(rising([3, 1, 4, 1, 5, 9, 2, 6]))\nimport random\nrandom.seed(1); n = 40000\nprint(\"random order of %d: %d, theory about 2 times the root: %.0f\" % (n, len(rising(random.sample(range(n), n))), 2 * n ** 0.5))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Classic five: order of multiplying"
+    },
+    {
+      "type": "prose",
+      "text": "A chain of matrices can be multiplied in many orders with the same result and very different cost. For a chain from $i$ to $j$, ask where the last multiplication splits it."
+    },
+    {
+      "type": "math",
+      "tex": "M(i,j) = \\min_{i \\le k < j} M(i,k) + M(k+1, j) + p_{i-1}\\,p_k\\,p_j"
+    },
+    {
+      "type": "prose",
+      "text": "There are $n^2/2$ stretches with up to $n$ splits, so $n^3$. Such interval programs also parse sentences, fold RNA and plan the order of joins in a database."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from functools import lru_cache\ndef chain(p):\n    @lru_cache(None)\n    def best(i, j):\n        if i == j: return 0, \"ABCDEFGH\"[i - 1]\n        return min((best(i, k)[0] + best(k + 1, j)[0] + p[i-1] * p[k] * p[j], \"(\" + best(i, k)[1] + best(k + 1, j)[1] + \")\") for k in range(i, j))\n    return best(1, len(p) - 1)\nprint(chain((10, 1000, 5, 200, 20)))\nleft = 10 * 1000 * 5 + 10 * 5 * 200 + 10 * 200 * 20\nright = 5 * 200 * 20 + 1000 * 5 * 20 + 10 * 1000 * 20\nprint(\"from the left: %d, from the right: %d\" % (left, right))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Saving memory"
+    },
+    {
+      "type": "prose",
+      "text": "If each row needs only the one before, keep two rows. Then the value is found with memory $n$, but the way back is lost. Hirschberg (1975) found a way out: compute from both ends to the middle row, find where the best way crosses it, and solve the two halves. Memory $n$, and time only twice as much."
+    },
+    {
+      "type": "problem",
+      "title": "Stairs",
+      "text": "You climb $n$ steps, one or two at a time. In how many ways?",
+      "solution": [
+        "The last move came from step $n - 1$ or $n - 2$."
+      ],
+      "answer": "$W(n) = W(n-1) + W(n-2)$, the Fibonacci numbers. For 10 steps, 89."
+    },
+    {
+      "type": "problem",
+      "title": "A thief",
+      "text": "Houses in a row hold values $v_i$. You may not take two neighbours. What is the largest sum?",
+      "solution": [
+        "$B(i) = \\max(B(i-1),\\, B(i-2) + v_i)$."
+      ],
+      "answer": "Linear time and two numbers of memory."
+    },
+    {
+      "type": "problem",
+      "title": "Order of loops",
+      "text": "In the knapsack with one row, why must the room run downward?",
+      "solution": [],
+      "hint": "What would $V(w - w_i)$ already contain if it ran upward?",
+      "answer": "Going upward it would already contain thing $i$, so it could be taken many times. That is right for coins and wrong here."
+    },
+    {
+      "type": "problem",
+      "title": "Cutting",
+      "text": "How many subproblems has the matrix chain with 100 matrices, and about how many steps?",
+      "solution": [],
+      "answer": "4950 stretches of two or more, and about $100^3/6 = 170{,}000$ splits."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bellman, R. (1957), Dynamic Programming; Wagner, R. A. & Fischer, M. J. (1974), The string-to-string correction problem, J. ACM 21, 168; Hirschberg, D. S. (1975), A linear space algorithm for computing maximal common subsequences, CACM 18, 341; Backurs, A. & Indyk, P. (2015), Edit distance cannot be computed in strongly subquadratic time (unless SETH is false), STOC 2015; Cormen, T. H. et al. (2022), Introduction to Algorithms, 4th ed., ch. 14; Kozen, D. & Zaks, S. (1994), Optimal bounds for the change-making problem, Theor. Comput. Sci. 123, 377."
+    }
+  ]
+}
