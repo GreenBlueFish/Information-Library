@@ -1,0 +1,195 @@
+{
+  "title": "Strings",
+  "intro": "The human genome is a text of three billion letters. A sequencing machine returns hundreds of millions of snippets, and for each one you need the place it came from. Comparing letter by letter would take centuries. It is done in an hour or so on one computer, by never looking at the same thing twice.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding a word"
+    },
+    {
+      "type": "prose",
+      "text": "The simple way puts the pattern at each place of the text and compares. For ordinary text it stops at the first or second letter. For a text of only a's and the pattern aaaab it needs text times pattern."
+    },
+    {
+      "type": "prose",
+      "text": "Knuth, Morris and Pratt (1977) noticed: when a mismatch comes after $k$ matching letters, you already know those $k$ letters of the text. So you know how far to shift, without going back. All that matters is the longest beginning of the pattern that is also an end of what has matched."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def borders(p):\n    \"\"\"b[i]: length of the longest proper prefix of p[:i+1] that is also its suffix.\"\"\"\n    b, k = [0] * len(p), 0\n    for i in range(1, len(p)):\n        while k and p[i] != p[k]: k = b[k - 1]\n        k += p[i] == p[k]; b[i] = k\n    return b\ndef kmp(text, p):\n    b, k, hits, looks = borders(p), 0, [], 0\n    for i, ch in enumerate(text):\n        while True:\n            looks += 1\n            if ch == p[k]: k += 1; break\n            if k == 0: break\n            k = b[k - 1]\n        if k == len(p): hits.append(i - k + 1); k = b[k - 1]\n    return hits, looks\ndef simple(text, p):\n    looks, hits = 0, []\n    for i in range(len(text) - len(p) + 1):\n        for j, ch in enumerate(p):\n            looks += 1\n            if text[i + j] != ch: break\n        else: hits.append(i)\n    return hits, looks\nprint(borders(\"ababaca\"))\nt = \"a\" * 2000 + \"b\"; p = \"a\" * 50 + \"b\"\nprint(\"simple:\", simple(t, p), \" KMP:\", kmp(t, p))"
+    },
+    {
+      "type": "prose",
+      "text": "Why is this linear? The counter $k$ rises by at most one for each letter of the text. Each fall lowers it by at least one, so there cannot be more falls than rises. At most $2n$ comparisons. This is an amortised argument with $k$ as the savings account (#/computing/algorithms/complexity)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Reading less than everything"
+    },
+    {
+      "type": "prose",
+      "text": "Boyer and Moore (1977) compare from the end of the pattern. If the text shows a letter there that does not occur in the pattern at all, you may jump by the whole length."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Letters looked at",
+        "params": [
+          {
+            "key": "sigma",
+            "label": "letters in the alphabet",
+            "control": "range",
+            "min": 2,
+            "max": 60,
+            "step": 1,
+            "default": 26
+          },
+          {
+            "key": "text",
+            "label": "text",
+            "control": "select",
+            "options": [
+              "random",
+              "all the same but one"
+            ],
+            "default": "random"
+          },
+          {
+            "key": "seed",
+            "label": "another text",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "string-looks",
+          "xLabel": "length of the pattern",
+          "yLabel": "looks for each letter of the text",
+          "yMin": 0.0,
+          "yMax": 3.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "For longer patterns it looks at only a part of the text. So searching for a longer word is faster, which surprises people. The program grep works like this, with help from instructions that compare 32 letters at once."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rolling hashes"
+    },
+    {
+      "type": "prose",
+      "text": "Treat a window of $m$ letters as a number in some base, modulo a large prime. When the window slides by one, the new number follows from the old in constant time."
+    },
+    {
+      "type": "math",
+      "tex": "H' = \\big((H - t_i\\, B^{m-1})\\,B + t_{i+m}\\big) \\bmod q"
+    },
+    {
+      "type": "prose",
+      "text": "Karp and Rabin (1987) use it to search for thousands of patterns of equal length at once: put their hashes into a table. Backup programs use it to cut files where the hash has a certain pattern, so that an insertion at the start does not shift all later pieces."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def longest_repeat(s, q=(1 << 61) - 1, B=911382323):\n    \"\"\"Longest substring that occurs twice: binary search over the length, rolling hash for each.\"\"\"\n    def twice(m):\n        if m == 0: return 0\n        top, h, seen = pow(B, m - 1, q), 0, {}\n        for i, ch in enumerate(s):\n            if i >= m: h = (h - ord(s[i - m]) * top) % q\n            h = (h * B + ord(ch)) % q\n            if i >= m - 1:\n                j = i - m + 1\n                if h in seen and s[seen[h]:seen[h] + m] == s[j:j + m]: return j\n                seen.setdefault(h, j)\n        return None\n    lo, hi = 0, len(s)\n    while hi - lo > 1:\n        mid = (lo + hi) // 2\n        if twice(mid) is not None: lo = mid\n        else: hi = mid\n    j = twice(lo); return s[j:j + lo]\nprint(longest_repeat(\"the cat sat on the mat and the cat ran\"))"
+    },
+    {
+      "type": "prose",
+      "text": "Choose the base at random if strangers supply the text, or they will build collisions."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tries"
+    },
+    {
+      "type": "prose",
+      "text": "A trie branches on each letter. Looking up a word costs its length, however many words are stored. All words with a common start lie together under one node, which is what you need for suggestions while typing."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/algorithms/trie.svg",
+      "alt": "A tree whose edges carry letters. From the root t leads to a node, from there o ends the word to, and e leads to a, d and n for tea, ted and ten. Another branch i, n, n holds i, in and inn.",
+      "caption": "A trie for to, tea, ted, ten, i, in, inn. Double circles end a word."
+    },
+    {
+      "type": "prose",
+      "text": "Add to each node a link to the longest other start that is an end of what has been read, as in KMP, and you can search for all words of a dictionary in one pass (Aho and Corasick, 1975). Virus scanners do."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "All suffixes in order"
+    },
+    {
+      "type": "prose",
+      "text": "To answer many questions about one fixed text, prepare it. List all its suffixes in alphabetical order. That is the suffix array: just $n$ numbers. A pattern occurs where a suffix begins with it, and all such suffixes stand side by side. So binary search finds all places in $m \\log n$."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def suffix_array(s):\n    \"\"\"Sort by the first 1, 2, 4, 8 ... letters, using the order found before.\"\"\"\n    n, k = len(s), 1\n    order, rank = sorted(range(n), key=lambda i: s[i]), [ord(c) for c in s]\n    while True:\n        key = lambda i: (rank[i], rank[i + k] if i + k < n else -1)\n        order.sort(key=key); new = [0] * n\n        for a, b in zip(order, order[1:]): new[b] = new[a] + (key(a) != key(b))\n        rank = new\n        if rank[order[-1]] == n - 1: return order\n        k *= 2\ns = \"banana\"\nsa = suffix_array(s)\nfor i in sa: print(i, s[i:])\ndef bwt(s): s += \"\\0\"; return \"\".join(s[i - 1] for i in suffix_array(s))\ndef back(b):\n    order = sorted(range(len(b)), key=lambda i: b[i]); i, out = order[0], []\n    for _ in range(len(b) - 1): i = order[i]; out.append(b[i])\n    return \"\".join(out)\nb = bwt(\"she sells sea shells by the sea shore\")\nprint(repr(b)); print(back(b))"
+    },
+    {
+      "type": "prose",
+      "text": "The last lines are a small wonder. Write down, for each suffix in order, the letter before it. This is the Burrows-Wheeler transform (1994). Letters that come before similar text end up side by side, so the result is full of runs and easy to compress. And it can be undone. The program bzip2 uses it. The index of a genome is the same thing with counts added: the whole human genome in a few gigabytes, and each snippet is found by stepping through its letters backwards, one constant step for each (Ferragina and Manzini, 2000)."
+    },
+    {
+      "type": "prose",
+      "text": "Suffix arrays can be built in linear time. Suffix trees hold the same knowledge as a tree, with links, and take several times more memory."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Patterns with choices"
+    },
+    {
+      "type": "prose",
+      "text": "A regular expression can be turned into a machine with states (#/electronics/digital-logic/flip-flops-and-state-machines). If the program keeps the set of all states it could be in, the time is text times pattern, always. Many popular libraries instead try one way and back up on failure. For a pattern like (a+)+b and a text of thirty a's that means a billion tries. In 2019 one such expression took Cloudflare, and with it a good part of the web, down for 27 minutes."
+    },
+    {
+      "type": "problem",
+      "title": "Borders",
+      "text": "Compute the border table of aabaaab.",
+      "solution": [],
+      "answer": "0, 1, 0, 1, 2, 2, 3."
+    },
+    {
+      "type": "problem",
+      "title": "Turned around",
+      "text": "Is one word a rotation of another, such as waterbottle and erbottlewat? Decide in linear time.",
+      "solution": [],
+      "answer": "If the lengths agree, look for one inside the other written twice."
+    },
+    {
+      "type": "problem",
+      "title": "Repeats",
+      "text": "A word has length $n$ and longest border $b$. When is it a shorter word written several times?",
+      "solution": [
+        "The shift $n - b$ is its smallest period."
+      ],
+      "answer": "When $n - b$ divides $n$ and $b > 0$. For abcabcabc: $9 - 6 = 3$."
+    },
+    {
+      "type": "problem",
+      "title": "Genome",
+      "text": "How many places does binary search look at for a pattern in a suffix array of $3 \\cdot 10^9$ entries?",
+      "solution": [],
+      "answer": "About 32 suffixes, each compared with at most $m$ letters."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Knuth, D. E., Morris, J. H. & Pratt, V. R. (1977), Fast pattern matching in strings, SIAM J. Comput. 6, 323; Boyer, R. S. & Moore, J S. (1977), A fast string searching algorithm, CACM 20, 762; Gusfield, D. (1997), Algorithms on Strings, Trees, and Sequences; Burrows, M. & Wheeler, D. J. (1994), DEC SRC Research Report 124; Ferragina, P. & Manzini, G. (2000), Opportunistic data structures with applications, FOCS; Langmead, B. & Salzberg, S. L. (2012), Fast gapped-read alignment with Bowtie 2, Nature Methods 9, 357; Graham-Cumming, J. (2019), Details of the Cloudflare outage on July 2, 2019."
+    }
+  ]
+}

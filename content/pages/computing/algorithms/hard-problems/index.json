@@ -1,0 +1,352 @@
+{
+  "title": "Hard Problems",
+  "intro": "Sooner or later you meet a problem that resists. You need the shortest delivery tour, or a timetable without clashes, or the smallest set of tests that covers all code. You try for weeks and find only methods that try nearly everything. Perhaps you are not clever enough. Or perhaps nobody is. There is a theory that tells you which.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "P and NP"
+    },
+    {
+      "type": "prose",
+      "text": "P is the class of yes-or-no problems that can be solved in polynomial time. NP is the class of problems for which a yes can be checked in polynomial time, given a proof. A filled sudoku is easy to check. A tour shorter than 1000 km is easy to check. Clearly P lies within NP. Are they the same? Does being able to recognise a solution mean that you can find one?"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/algorithms/classes.svg",
+      "alt": "An oval marked NP. Inside it at the bottom a smaller oval P with sorting, shortest path and primes. At the top a cap marked NP-complete with satisfiability, tour, colouring and knapsack. Between them factoring.",
+      "caption": "How it looks if P and NP differ, as nearly everyone believes."
+    },
+    {
+      "type": "prose",
+      "text": "This is the best-known open question in computing, and one of the prize problems of the Clay Institute. It is still open in December 2026, whatever headlines have said."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Reductions"
+    },
+    {
+      "type": "prose",
+      "text": "Problem A reduces to problem B if a fast method for B would give a fast method for A. You translate each instance of A into one of B, in polynomial time, so that the answers agree. In 1971 Stephen Cook in Toronto, and independently Leonid Levin in Moscow, showed that every problem in NP reduces to one: satisfiability of logical formulas, SAT. Such problems are called NP-complete. The next year Richard Karp added 21 more, and today thousands are known. A fast method for one is a fast method for all."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/algorithms/reductions.svg",
+      "alt": "A tree of arrows from any problem in NP to SAT, to 3-SAT, and from there to independent set, colouring, Hamiltonian cycle and subset sum. From independent set to vertex cover and clique, from Hamiltonian cycle to the tour, from subset sum to knapsack and timetables.",
+      "caption": "Each arrow is a translation."
+    },
+    {
+      "type": "prose",
+      "text": "To show that your problem is hard, reduce a known hard one to yours. The direction matters, and beginners get it wrong. Translating your problem into SAT shows only that it is not harder than SAT."
+    },
+    {
+      "type": "prose",
+      "text": "Example: 3-SAT to independent set, that is $k$ vertices with no edge between any two. For each clause of three literals draw a triangle, one corner for each literal. Join each $x$ with each not-$x$. The formula with $k$ clauses can be satisfied exactly if there are $k$ vertices without an edge between them: one from each triangle, and never a contradiction."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import itertools, random\ndef satisfiable(clauses, n):\n    return any(all(any((a >> abs(l) - 1 & 1) == (l > 0) for l in c) for c in clauses) for a in range(1 << n))\ndef to_graph(clauses):\n    V = [(i, l) for i, c in enumerate(clauses) for l in c]\n    E = {frozenset((u, v)) for u, v in itertools.combinations(V, 2) if u[0] == v[0] or u[1] == -v[1]}\n    return V, E\ndef independent(V, E, k):\n    def grow(chosen, rest):\n        if len(chosen) == k: return True\n        return any(grow(chosen + [v], [u for u in rest[i+1:] if frozenset((u, v)) not in E]) for i, v in enumerate(rest))\n    return grow([], V)\nrandom.seed(11); same, yes = 0, 0\nfor _ in range(200):\n    n, m = 4, random.randint(4, 9)\n    F = [[v * random.choice((1, -1)) for v in random.sample(range(1, n + 1), random.randint(1, 3))] for _ in range(m)]\n    a = satisfiable(F, n); same += a == independent(*to_graph(F), m); yes += a\nprint(\"answers agree in\", same, \"of 200 cases,\", yes, \"of them satisfiable\")"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Small changes, large effects"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Easy",
+        "Hard"
+      ],
+      "rows": [
+        [
+          "Shortest path",
+          "Longest path without repeats"
+        ],
+        [
+          "Clauses of two literals (2-SAT)",
+          "Three literals"
+        ],
+        [
+          "Colouring a map with 2 colours",
+          "With 3"
+        ],
+        [
+          "Visiting every edge once (Euler)",
+          "Visiting every vertex once (Hamilton)"
+        ],
+        [
+          "Linear programs",
+          "With whole numbers (#/math/optimization/integer-programming)"
+        ],
+        [
+          "Matching in pairs",
+          "Matching in threes"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Not all that seems hard is NP-complete. Factoring is in NP, but is believed not to be complete, and a quantum computer could do it. Beyond NP lie generalised chess, and problems that no computer can solve at all, such as whether a program ever stops (#/math/logic/computability)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Hard on average?"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Random formulas with three literals",
+        "params": [
+          {
+            "key": "n",
+            "label": "variables",
+            "control": "range",
+            "min": 6,
+            "max": 14,
+            "step": 1,
+            "default": 12
+          },
+          {
+            "key": "k",
+            "label": "literals in a clause",
+            "control": "range",
+            "min": 2,
+            "max": 4,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "seed",
+            "label": "other formulas",
+            "control": "range",
+            "min": 1,
+            "max": 5,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "sat-threshold",
+          "xLabel": "clauses for each variable",
+          "yLabel": "share that can be satisfied (%)",
+          "yMin": 0.0,
+          "yMax": 105.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With few clauses almost all formulas can be satisfied, with many almost none. For three literals the change comes near 4.27 clauses for each variable, and sharper the more variables there are. Far from the edge even large formulas are easy. The really hard ones sit at the edge."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The shaken foundations of 2026"
+    },
+    {
+      "type": "prose",
+      "text": "Since about 2000, theorists had used stronger guesses than P ≠ NP to explain why ordinary problems resist further speed-up. In autumn 2026 several came under fire, mostly by proofs that AI systems found."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Guess",
+        "Says",
+        "State in December 2026"
+      ],
+      "rows": [
+        [
+          "P ≠ NP",
+          "No polynomial method for SAT",
+          "Open"
+        ],
+        [
+          "Exponential time hypothesis (ETH)",
+          "3-SAT needs $2^{cn}$ for some $c > 0$",
+          "OpenAI and Anthropic each published a proof that it is false, in October. Follow-up work builds on them. A group of experts, with those who proposed the hypothesis, is examining the claims and has not given its verdict"
+        ],
+        [
+          "Strong version (SETH)",
+          "For long clauses nothing beats $2^n$ by a fixed base",
+          "Would fall together with ETH"
+        ],
+        [
+          "3SUM",
+          "Needs $n^2$ up to small factors",
+          "A preprint by Alman and Vassilevska Williams gives $n^{1.9992}$"
+        ],
+        [
+          "All shortest paths",
+          "Need $n^3$ up to small factors",
+          "The same preprint: $n^{2.9995}$"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "None of this makes P equal to NP, and none makes a hard problem easy in practice. The claimed method for 3-SAT takes about $2^{O(n \\log\\log n / \\sqrt{\\log n})}$. That grows more slowly than any $2^{cn}$ in the end, but plain search is said to be faster for every size that could ever occur. Look these up again when you read this. The page was written while the matter was moving."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Living with it"
+    },
+    {
+      "type": "prose",
+      "text": "Hard means that no method is known that is fast, exact and works on all inputs. Give up one of the three."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Give up",
+        "Way",
+        "Example"
+      ],
+      "rows": [
+        [
+          "Always fast",
+          "Clever search that cuts away most branches",
+          "SAT solvers and integer programs solve real cases with millions of variables"
+        ],
+        [
+          "Exact",
+          "A guarantee: at most so much worse",
+          "Tour: at most 1.5 times the best, if distances obey the triangle inequality (Christofides 1976, Serdyukov)"
+        ],
+        [
+          "Exact",
+          "No guarantee: improve step by step",
+          "Swap edges until nothing helps"
+        ],
+        [
+          "All inputs",
+          "Use what is special",
+          "On trees nearly everything is easy. If the cover is small ($k$), time $1.3^k$ and not $2^n$"
+        ],
+        [
+          "Large inputs",
+          "Exponential, but smarter",
+          "Held and Karp: tour in $n^2 2^n$ and not $n!$"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A tour gets better",
+        "params": [
+          {
+            "key": "n",
+            "label": "places",
+            "control": "range",
+            "min": 5,
+            "max": 80,
+            "step": 1,
+            "default": 40
+          },
+          {
+            "key": "start",
+            "label": "start with",
+            "control": "select",
+            "options": [
+              "random order",
+              "always the nearest"
+            ],
+            "default": "always the nearest"
+          },
+          {
+            "key": "steps",
+            "label": "swaps of two edges",
+            "control": "range",
+            "min": 0,
+            "max": 200,
+            "step": 1,
+            "default": 0
+          },
+          {
+            "key": "seed",
+            "label": "other places",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "tsp-local",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The nearest neighbour rule ends about 25% above the best on random points. Swapping pairs of edges until none helps brings it to about 5%. The best programs of this kind come within a per cent or two for millions of places. Exact solving goes further than most people think: in 2025 Cook and colleagues at Waterloo and Roskilde proved the shortest walking tour through 81,998 bars in South Korea."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import itertools, math, random\ndef held_karp(P):\n    n, D = len(P), [[math.dist(a, b) for b in P] for a in P]\n    best = {(1 << k, k): D[0][k] for k in range(1, n)}\n    for size in range(2, n):\n        for S in itertools.combinations(range(1, n), size):\n            bits = sum(1 << k for k in S)\n            for k in S: best[bits, k] = min(best[bits ^ 1 << k, j] + D[j][k] for j in S if j != k)\n    full = (1 << n) - 2\n    return min(best[full, k] + D[k][0] for k in range(1, n))\ndef two_opt(P):\n    left, tour = set(range(1, len(P))), [0]\n    while left: k = min(left, key=lambda j: math.dist(P[tour[-1]], P[j])); left.remove(k); tour.append(k)\n    length = lambda t: sum(math.dist(P[t[i - 1]], P[t[i]]) for i in range(len(t)))\n    first, better = length(tour), True\n    while better:\n        better = False\n        for i, j in itertools.combinations(range(1, len(P) + 1), 2):\n            new = tour[:i] + tour[i:j][::-1] + tour[j:]\n            if length(new) < length(tour) - 1e-12: tour, better = new, True\n    return first, length(tour)\nrandom.seed(12); r = []\nfor _ in range(12):\n    P = [(random.random(), random.random()) for _ in range(12)]; b = held_karp(P); a, c = two_opt(P); r.append((a / b, c / b))\nprint(\"above the best, 12 places: nearest neighbour %.0f%%, after swaps %.1f%%\" % tuple(100 * (sum(x) / len(r) - 1) for x in zip(*r)))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A checklist"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Is it really the hard problem? Your data may be a tree, a line or tiny.",
+        "Try a solver first. A page of constraints for a SAT or integer solver often beats a month of own work.",
+        "Get a bound from the other side, for instance by allowing fractions. Then you know how far you are from the best.",
+        "Then improve step by step, and stop when it is good enough."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Which direction?",
+      "text": "You show that your problem can be translated into SAT in polynomial time. What have you proved?",
+      "solution": [],
+      "answer": "That it is at most as hard as SAT, so you may use a SAT solver. To show that it is hard, translate SAT or another complete problem into yours."
+    },
+    {
+      "type": "problem",
+      "title": "Cover and independence",
+      "text": "Show that a set of vertices is independent exactly if the rest is a vertex cover.",
+      "solution": [
+        "A cover touches every edge. An edge that the rest does not touch would have both ends in the set."
+      ],
+      "answer": "So a graph has an independent set of size $k$ exactly if it has a cover of size $n - k$. Each problem reduces to the other."
+    },
+    {
+      "type": "problem",
+      "title": "A simple guarantee",
+      "text": "Find a vertex cover at most twice the smallest.",
+      "solution": [
+        "Go through the edges. If neither end is taken yet, take both."
+      ],
+      "hint": "Take edges that share no vertex.",
+      "answer": "The chosen edges share no vertex, so every cover needs at least one end of each. You took two."
+    },
+    {
+      "type": "problem",
+      "title": "How large?",
+      "text": "At $10^9$ steps a second, how many places can Held and Karp's $n^2 2^n$ do in an hour, and brute force with $n!$?",
+      "solution": [
+        "An hour is $3.6 \\cdot 10^{12}$ steps. $32^2 \\cdot 2^{32} = 4.4 \\cdot 10^{12}$. $15! = 1.3 \\cdot 10^{12}$."
+      ],
+      "answer": "31 and 15. Memory gives out before time does."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Cook, S. A. (1971), The complexity of theorem-proving procedures, STOC; Karp, R. M. (1972), Reducibility among combinatorial problems; Garey, M. R. & Johnson, D. S. (1979), Computers and Intractability; Arora, S. & Barak, B. (2009), Computational Complexity; Cook, W. J., Espinoza, D., Goycoolea, M. & Helsgaun, K. (2025), Korea bars tour, math.uwaterloo.ca/tsp/korea; Alman, J. & Vassilevska Williams, V. (2026), arXiv:2610.06783 (preprint); OpenAI (25 October 2026), The exponential time hypothesis is false (preprint); Anthropic (26 October 2026), A 2^o(n) time algorithm for 3-SAT (preprint)."
+    }
+  ]
+}

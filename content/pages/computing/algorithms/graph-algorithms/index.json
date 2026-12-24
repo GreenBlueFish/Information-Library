@@ -1,0 +1,344 @@
+{
+  "title": "Graph Algorithms",
+  "intro": "Roads, friendships, web links, chess positions, the wiring of a chip, the lessons you must take before others: all are dots with lines between them. Write one good program for dots and lines, and you have solved a hundred problems that look different.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Storing a graph"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Memory",
+        "Is there an edge from u to v?",
+        "All neighbours of u"
+      ],
+      "rows": [
+        [
+          "Table of $n \\times n$",
+          "$n^2$",
+          "$1$",
+          "$n$"
+        ],
+        [
+          "List of neighbours for each vertex",
+          "$n + m$",
+          "Length of the list",
+          "Length of the list"
+        ],
+        [
+          "Two arrays (compressed rows)",
+          "$n + m$",
+          "$\\log$, if sorted",
+          "One stretch of memory"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Here $n$ counts vertices and $m$ edges. Real graphs are sparse: a road map has about three roads at each crossing. So lists win. The theory of graphs is in Graph Theory (#/math/discrete-math/graphs)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Wide and deep"
+    },
+    {
+      "type": "prose",
+      "text": "Both searches keep a set of places seen but not yet explored. They differ in one thing: which one comes next."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Looking for the exit",
+        "params": [
+          {
+            "key": "kind",
+            "label": "search",
+            "control": "select",
+            "options": [
+              "breadth first",
+              "depth first",
+              "Dijkstra",
+              "A star",
+              "greedy"
+            ],
+            "default": "breadth first"
+          },
+          {
+            "key": "walls",
+            "label": "walls (%)",
+            "control": "range",
+            "min": 0,
+            "max": 40,
+            "step": 1,
+            "default": 28
+          },
+          {
+            "key": "mud",
+            "label": "muddy ground costs",
+            "control": "range",
+            "min": 1,
+            "max": 9,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "done",
+            "label": "explored (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 100
+          },
+          {
+            "key": "seed",
+            "label": "another map",
+            "control": "range",
+            "min": 1,
+            "max": 30,
+            "step": 1,
+            "default": 3
+          }
+        ],
+        "config": {
+          "sim": "graph-search",
+          "xLabel": "column",
+          "yLabel": "row"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Search",
+        "Next is",
+        "Finds"
+      ],
+      "rows": [
+        [
+          "Breadth first",
+          "The oldest (a queue)",
+          "Fewest steps"
+        ],
+        [
+          "Depth first",
+          "The newest (a stack)",
+          "Structure: cycles, order, components"
+        ],
+        [
+          "Dijkstra",
+          "The one nearest to the start (a heap)",
+          "Cheapest way, if no cost is negative"
+        ],
+        [
+          "Greedy",
+          "The one that seems nearest to the goal",
+          "Some way, quickly"
+        ],
+        [
+          "A star",
+          "Smallest sum of both",
+          "Cheapest way, often after looking at far less"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In the plot, short green lines are muddy ground. Breadth first ignores it and takes the fewest steps, which may be dearer. A star is right as long as its guess $h$ of the remaining cost never exceeds the truth. On this map the guess is the number of steps, as if there were neither walls nor mud. If the guess is 0 everywhere, A star is Dijkstra."
+    },
+    {
+      "type": "prose",
+      "text": "Both searches look at every edge once or twice: $O(n + m)$."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Depth first tells more"
+    },
+    {
+      "type": "prose",
+      "text": "Note the moment when you enter a vertex and when you leave it. These moments nest like brackets. An edge to a vertex that is entered but not left closes a cycle. If there is no cycle, list the vertices by falling time of leaving: each edge then points forward in the list. That is a topological order, and it is how build tools decide what to compile first."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def order(graph):\n    \"\"\"Topological order, or a cycle.\"\"\"\n    state, out = {}, []\n    def visit(u, path):\n        if state.get(u) == 2: return\n        if state.get(u) == 1: raise ValueError(\"cycle: \" + \" > \".join(path[path.index(u):] + [u]))\n        state[u] = 1\n        for v in graph.get(u, []): visit(v, path + [u])\n        state[u] = 2; out.append(u)\n    for u in graph: visit(u, [])\n    return out[::-1]\ndef components(graph):\n    \"\"\"Strongly connected components (Tarjan): sets in which each can reach each.\"\"\"\n    index, low, stack, on, out = {}, {}, [], set(), []\n    def visit(u):\n        index[u] = low[u] = len(index); stack.append(u); on.add(u)\n        for v in graph.get(u, []):\n            if v not in index: visit(v); low[u] = min(low[u], low[v])\n            elif v in on: low[u] = min(low[u], index[v])\n        if low[u] == index[u]:\n            c = []\n            while not c or c[-1] != u: c.append(stack.pop()); on.discard(c[-1])\n            out.append(sorted(c))\n    for u in graph:\n        if u not in index: visit(u)\n    return out\ncourses = {\"algebra\": [\"signals\"], \"calculus\": [\"signals\", \"fields\"], \"signals\": [\"control\"], \"fields\": [\"antennas\"], \"control\": [], \"antennas\": []}\nprint(order(courses))\ntry: order({\"egg\": [\"hen\"], \"hen\": [\"egg\"]})\nexcept ValueError as e: print(e)\nprint(components({1: [2], 2: [3], 3: [1, 4], 4: [5], 5: [4]}))"
+    },
+    {
+      "type": "prose",
+      "text": "Tarjan's method finds in one pass all groups in which everyone can reach everyone. It needs linear time, which is far from obvious."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Shortest ways"
+    },
+    {
+      "type": "prose",
+      "text": "Everything rests on one move, called relaxing: if the way to $u$ plus the edge to $v$ is shorter than the best known way to $v$, write it down."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Order of relaxing",
+        "Costs allowed",
+        "Time"
+      ],
+      "rows": [
+        [
+          "Breadth first",
+          "By steps",
+          "All equal",
+          "$n + m$"
+        ],
+        [
+          "Dijkstra",
+          "Nearest first",
+          "Not negative",
+          "$m \\log n$ with a binary heap, $m + n\\log n$ with a Fibonacci heap"
+        ],
+        [
+          "Bellman-Ford",
+          "All edges, $n - 1$ rounds",
+          "Any. Finds negative cycles",
+          "$nm$"
+        ],
+        [
+          "Floyd-Warshall",
+          "Allow more and more stops between",
+          "Any",
+          "$n^3$, for all pairs"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Why is Dijkstra right? Claim: when a vertex $u$ is taken from the heap, its distance is final. Suppose there were a shorter way. It must leave the finished set somewhere, at a first unfinished vertex $x$. The way up to $x$ is already written down, and the rest costs at least zero. So $d(x) \\le$ the shorter way $< d(u)$, and $x$ would have been taken first. The step at least zero is where negative costs break it."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import heapq\ndef dijkstra(graph, s):\n    dist, before, heap = {s: 0}, {}, [(0, s)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > dist[u]: continue                      # an old entry, skip it\n        for v, w in graph[u]:\n            if d + w < dist.get(v, float(\"inf\")):\n                dist[v] = d + w; before[v] = u; heapq.heappush(heap, (d + w, v))\n    return dist, before\nminutes = {\"Waterloo\": [(\"Guelph\", 35), (\"Cambridge\", 25), (\"Stratford\", 45)], \"Guelph\": [(\"Waterloo\", 35), (\"Cambridge\", 25), (\"Milton\", 35)],\n           \"Cambridge\": [(\"Waterloo\", 25), (\"Guelph\", 25), (\"Hamilton\", 45), (\"Milton\", 35)], \"Stratford\": [(\"Waterloo\", 45)],\n           \"Hamilton\": [(\"Cambridge\", 45), (\"Milton\", 35)], \"Milton\": [(\"Guelph\", 35), (\"Cambridge\", 35), (\"Hamilton\", 35), (\"Toronto\", 45)], \"Toronto\": [(\"Milton\", 45)]}\ndist, before = dijkstra(minutes, \"Waterloo\")\nway, at = [\"Toronto\"], \"Toronto\"\nwhile at in before: at = before[at]; way.append(at)\nprint(dist[\"Toronto\"], \"minutes:\", \" > \".join(way[::-1]))"
+    },
+    {
+      "type": "prose",
+      "text": "The times are rounded and for practice only. Route planners do not run Dijkstra on a whole continent for each question. They prepare for hours, adding shortcuts across unimportant crossings (contraction hierarchies). Then each question looks at a few hundred places and takes well under a millisecond."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Is Dijkstra the best?"
+    },
+    {
+      "type": "prose",
+      "text": "For a sparse graph Dijkstra costs $n \\log n$, as much as sorting, since it finds the vertices in order of distance. For decades that seemed to be the end. In 2025 Duan, Mao, Mao, Shu and Yin found a way that does not sort: $O(m \\log^{2/3} n)$ for any directed graph with costs that are not negative. In 2026 Duan, Mao, Shu and Yin improved it to about $m\\sqrt{\\log n \\log\\log n}$ on sparse graphs, and slightly better bounds have followed. First tests show that Dijkstra still wins on real machines."
+    },
+    {
+      "type": "prose",
+      "text": "Two more results of recent years: with negative whole-number costs, the shortest ways from one start can be found in nearly linear time (2022), and so can the largest flow (2022). And for all pairs, where $n^3$ was long believed to be the limit up to small factors, a preprint of October 2026 gives $n^{2.9995}$. The gain is far too small to matter in practice, but it ends a belief on which much theory was built (#/computing/algorithms/hard-problems)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Joining everything"
+    },
+    {
+      "type": "prose",
+      "text": "A minimum spanning tree joins all points at the least total length."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Kruskal at work",
+        "params": [
+          {
+            "key": "n",
+            "label": "points",
+            "control": "range",
+            "min": 5,
+            "max": 80,
+            "step": 1,
+            "default": 30
+          },
+          {
+            "key": "done",
+            "label": "edges looked at (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 100
+          },
+          {
+            "key": "seed",
+            "label": "other points",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "spanning-tree",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Kruskal: go through all edges from short to long and keep each one that joins two pieces that were separate. Prim: grow one piece by always adding the shortest edge that leaves it. Both rest on one fact, the cut property. Split the points into two sets in any way. The shortest edge between the sets belongs to a minimum tree. For if a tree does not have it, add it. This closes a circle, which crosses the split at least once more. Remove that other edge, and the tree is no longer than before."
+    },
+    {
+      "type": "prose",
+      "text": "Kruskal must ask very often whether two points are already in one piece. Union-find answers that: each piece is a tree of pointers to a representative. Hang the smaller under the larger, and shorten the paths as you walk them. Then $m$ operations cost $O(m\\,\\alpha(n))$, where $\\alpha$ is below 5 for any $n$ that could ever occur. And one can prove that it is not constant."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Pieces:\n    def __init__(self, n): self.up, self.size = list(range(n)), [1] * n\n    def find(self, x):\n        while self.up[x] != x: self.up[x] = self.up[self.up[x]]; x = self.up[x]\n        return x\n    def join(self, a, b):\n        a, b = self.find(a), self.find(b)\n        if a == b: return False\n        if self.size[a] < self.size[b]: a, b = b, a\n        self.up[b] = a; self.size[a] += self.size[b]; return True\nimport random, math\nrandom.seed(7); n = 200; P = [(random.random(), random.random()) for _ in range(n)]\nE = sorted((math.dist(P[i], P[j]), i, j) for i in range(n) for j in range(i))\npiece = Pieces(n); kept = [d for d, i, j in E if piece.join(i, j)]\nprint(len(kept), \"edges, total length %.2f (theory for many points: about 0.63 times the root of n, %.2f)\" % (sum(kept), 0.633 * math.sqrt(n)))"
+    },
+    {
+      "type": "problem",
+      "title": "Word ladder",
+      "text": "From COLD to WARM by changing one letter at a time, each step a word. Which algorithm?",
+      "solution": [],
+      "answer": "Breadth first. Vertices are words, edges join words that differ in one letter. All steps cost the same."
+    },
+    {
+      "type": "problem",
+      "title": "Negative costs",
+      "text": "Someone adds 10 to all costs so that none is negative, then runs Dijkstra. What is wrong?",
+      "solution": [],
+      "answer": "A way with more edges gets a larger surcharge. The shortest way may change. Johnson's method gives each vertex a number $p$ and uses $w + p(u) - p(v)$. Along a path these cancel except at the ends."
+    },
+    {
+      "type": "problem",
+      "title": "Bottleneck",
+      "text": "You want the route on which the narrowest street is as wide as possible. How?",
+      "solution": [
+        "Use Dijkstra with the minimum in place of the sum, and take the widest first."
+      ],
+      "answer": "Or take the maximum spanning tree. The path in it is widest for every pair."
+    },
+    {
+      "type": "problem",
+      "title": "A guess for A star",
+      "text": "On a map with streets, is the distance as the crow flies, divided by the average speed, an allowed guess?",
+      "solution": [],
+      "answer": "No. It must never be too large. Divide by the highest speed."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Cormen, T. H. et al. (2022), Introduction to Algorithms, 4th ed., ch. 20 to 24; Tarjan, R. E. (1972), Depth-first search and linear graph algorithms, SIAM J. Comput. 1, 146; Hart, P. E., Nilsson, N. J. & Raphael, B. (1968), IEEE Trans. Syst. Sci. Cybern. 4, 100; Geisberger, R. et al. (2012), Exact routing in large road networks using contraction hierarchies, Transportation Science 46, 388; Duan, R. et al. (2025), arXiv:2504.17033; Duan, R., Mao, X., Shu, X. & Yin, L. (2026), ICALP 2026; Bernstein, A., Nanongkai, D. & Wulff-Nilsen, C. (2022), FOCS 2022; Chen, L. et al. (2022), Maximum flow and minimum-cost flow in almost-linear time, FOCS 2022; Alman, J. & Vassilevska Williams, V. (2026), arXiv:2610.06783 (preprint)."
+    }
+  ]
+}

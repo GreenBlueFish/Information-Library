@@ -1,0 +1,259 @@
+{
+  "title": "USB",
+  "intro": "In 1995 the back of a computer had a round plug for the keyboard, another for the mouse, a wide one for the printer and two for the modem. Seven companies set out to replace them all by one. It worked so well that the plug now also carries pictures, disks and up to 240 watts.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One host, many devices"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/communication-protocols/usb-tree.svg",
+      "alt": "A tree. At the top the computer, the host. Below it a hub built into the computer, then a keyboard, a disk and an outer hub, and below that a mouse and a microphone.",
+      "caption": "The host is at the root. All data goes to or from it."
+    },
+    {
+      "type": "prose",
+      "text": "USB is a tree with a single boss. The host asks, devices answer. A mouse cannot shout that it has moved: the host asks it, up to 1000 times a second or more. A tree can hold 127 devices, with at most five hubs in a row."
+    },
+    {
+      "type": "prose",
+      "text": "Packets travel on a pair of wires. How are zeros and ones shown without a clock wire? In classic USB, a zero is a change and a one is no change. A long row of ones would then be silence, and the receiver would lose the beat. So after six ones the sender slips in a zero, which the receiver throws away."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Zeros change, ones stay",
+        "params": [
+          {
+            "key": "a",
+            "label": "first byte (0 to 255)",
+            "control": "range",
+            "min": 0,
+            "max": 255,
+            "step": 1,
+            "default": 63
+          },
+          {
+            "key": "b",
+            "label": "second byte",
+            "control": "range",
+            "min": 0,
+            "max": 255,
+            "step": 1,
+            "default": 255
+          },
+          {
+            "key": "stuff",
+            "label": "slip in zeros",
+            "control": "select",
+            "options": [
+              "yes",
+              "no"
+            ],
+            "default": "yes"
+          }
+        ],
+        "config": {
+          "sim": "usb-nrzi",
+          "xLabel": "time (bits)",
+          "yLabel": "wire",
+          "yMin": -0.3,
+          "yMax": 1.4
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Data goes lowest bit first. Set both bytes to 255 and turn the extra zeros off: a flat line. The receiver has nothing to hold on to."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def stuff(bits):\n    out, ones = [], 0\n    for b in bits:\n        out.append(b); ones = ones + 1 if b else 0\n        if ones == 6: out.append(0); ones = 0\n    return out\ndef nrzi(bits, level=1):\n    out = []\n    for b in bits:\n        if b == 0: level ^= 1\n        out.append(level)\n    return out\ndata = [byte >> i & 1 for byte in (0xFF, 0xFF, 0x7E) for i in range(8)]\nsent = stuff(data)\nprint(len(data), \"bits become\", len(sent))\nline = nrzi(sent)\nlongest = max(len(r) for r in \"\".join(map(str, line)).replace(\"01\", \"0 1\").replace(\"10\", \"1 0\").split())\nprint(\"longest time without a change:\", longest, \"bits\")"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What happens when you plug it in"
+    },
+    {
+      "type": "list",
+      "items": [
+        "The device pulls one data wire up with 1.5 kΩ. That says: I am here, and this fast.",
+        "The host resets it. It now listens to address 0.",
+        "The host asks who are you, and gets the device descriptor: maker, product, class.",
+        "The host gives it an address of its own, 1 to 127.",
+        "The host reads the rest: which functions, which endpoints, how much current.",
+        "The computer looks for a driver. For standard classes such as keyboards, disks and sound it has one already."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "All this takes a fraction of a second. An endpoint is a numbered mailbox in the device, and each has one of four kinds of traffic:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Promise",
+        "Used by"
+      ],
+      "rows": [
+        [
+          "Control",
+          "Must work on every device",
+          "Set-up"
+        ],
+        [
+          "Interrupt",
+          "Asked at least so often",
+          "Mouse, keyboard"
+        ],
+        [
+          "Bulk",
+          "All data arrives, whenever there is room",
+          "Disks, printers"
+        ],
+        [
+          "Isochronous",
+          "Fixed share of time, but lost data is not repeated",
+          "Microphone, camera"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Sound uses the last kind because a late sample is as useless as a lost one."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Speeds and their names"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Name on the box",
+        "Year",
+        "Fastest (Gb/s)"
+      ],
+      "rows": [
+        [
+          "USB 1.1, low and full speed",
+          "1998",
+          "0.0015 and 0.012"
+        ],
+        [
+          "USB 2.0, high speed",
+          "2000",
+          "0.48"
+        ],
+        [
+          "USB 3.0, later renamed 3.1 Gen 1 and 3.2 Gen 1",
+          "2008",
+          "5"
+        ],
+        [
+          "USB 3.1 Gen 2",
+          "2013",
+          "10"
+        ],
+        [
+          "USB 3.2 Gen 2×2",
+          "2017",
+          "20"
+        ],
+        [
+          "USB4",
+          "2019",
+          "40"
+        ],
+        [
+          "USB4 version 2.0",
+          "2022",
+          "80 both ways, or 120 one way and 40 back"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The group behind USB now asks makers to print only the speed, such as USB 40Gbps. A plug tells you nothing: a USB-C cable may carry 0.48 or 80 Gb/s, and only its small print or a tester will tell. Version 2.0 of USB4 uses three levels on each wire, not two. Late in 2026 it is found in expensive laptops and docks."
+    },
+    {
+      "type": "prose",
+      "text": "USB4 is no longer a bus of packets in the old sense. It is a tunnel, through which USB 3, DisplayPort and PCI Express (#/electronics/communication-protocols/pcie) travel side by side."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Power"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Most"
+      ],
+      "rows": [
+        [
+          "USB 2.0 port",
+          "5 V, 0.5 A: 2.5 W"
+        ],
+        [
+          "USB 3 port",
+          "5 V, 0.9 A: 4.5 W"
+        ],
+        [
+          "USB-C without a talk",
+          "5 V, 3 A: 15 W"
+        ],
+        [
+          "USB Power Delivery",
+          "Up to 48 V, 5 A: 240 W"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "For more than 5 V the two ends must talk first, on a wire of their own (CC). The charger lists what it can do, the device picks, and only then does the voltage rise. So a 100 W charger does not harm a phone. Since the end of 2024 new phones sold in the European Union must charge by USB-C, and since April 2026 laptops too."
+    },
+    {
+      "type": "callout",
+      "text": "A USB device can claim to be a keyboard and type commands. Do not plug in sticks that you found."
+    },
+    {
+      "type": "problem",
+      "title": "Full speed",
+      "text": "At 12 Mb/s, how many bytes a second could move at best, and why is a real device slower?",
+      "solution": [
+        "12,000,000 / 8 = 1.5 million."
+      ],
+      "answer": "1.5 MB/s. Real devices reach about 1 MB/s, since packets have headers, check sums, answers and gaps."
+    },
+    {
+      "type": "problem",
+      "title": "Stuffing",
+      "text": "What is the worst case of extra bits from stuffing?",
+      "solution": [
+        "All ones: one extra bit after every six."
+      ],
+      "answer": "One in six, 17% more."
+    },
+    {
+      "type": "problem",
+      "title": "Charging",
+      "text": "A laptop draws 65 W at 20 V. What current flows? What would flow at 5 V?",
+      "solution": [
+        "65 / 20 and 65 / 5."
+      ],
+      "answer": "3.25 A, and 13 A. Thin cables could not carry that, which is why the voltage goes up."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: USB Implementers Forum (2000), Universal Serial Bus Specification 2.0; USB-IF (2022), USB4 Specification Version 2.0; USB-IF (2021), USB Power Delivery Specification 3.1; Axelson, J. (2015), USB Complete, 5th ed.; Directive (EU) 2022/2380."
+    }
+  ]
+}

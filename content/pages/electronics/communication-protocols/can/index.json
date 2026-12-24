@@ -1,0 +1,282 @@
+{
+  "title": "CAN",
+  "intro": "A car has dozens of small computers: engine, brakes, airbags, windows, lights. In the early 1980s each new feature meant new wires, and the harness was becoming one of the heaviest parts. Engineers at Bosch asked for one pair of wires that all could share, that survives a noisy engine bay, and where the brakes never wait for the radio.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two states"
+    },
+    {
+      "type": "prose",
+      "text": "The two wires are called CAN high and CAN low. At rest both sit near 2.5 V: a one, called recessive. To send a zero, a chip pulls one up to about 3.5 V and the other down to 1.5 V: dominant. If one sends a zero and another a one, the zero wins. As with I²C (#/electronics/communication-protocols/i2c), this is the key to everything else."
+    },
+    {
+      "type": "prose",
+      "text": "Each end of the bus has a resistor of 120 Ω, so that signals do not bounce. With the power off you should measure 60 Ω between the wires. If you find 120, one resistor is missing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who may speak?"
+    },
+    {
+      "type": "prose",
+      "text": "Anyone, when the bus is quiet. What if three start at once? Each message begins with a number, its identifier. While sending, each chip also listens. If it sends a one and hears a zero, someone with a lower number is speaking. It stops and tries again later."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Three start at the same moment",
+        "params": [
+          {
+            "key": "a",
+            "label": "number of A",
+            "control": "range",
+            "min": 0,
+            "max": 2047,
+            "step": 1,
+            "default": 1100
+          },
+          {
+            "key": "b",
+            "label": "number of B",
+            "control": "range",
+            "min": 0,
+            "max": 2047,
+            "step": 1,
+            "default": 1090
+          },
+          {
+            "key": "c",
+            "label": "number of C",
+            "control": "range",
+            "min": 0,
+            "max": 2047,
+            "step": 1,
+            "default": 1200
+          }
+        ],
+        "config": {
+          "sim": "can-arbitration",
+          "xLabel": "time (bits)",
+          "yLabel": "sent by each, and the bus",
+          "yMin": -0.4,
+          "yMax": 5.6
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Follow the bits from the left. The winner notices nothing at all: its message goes through without a scratch and without delay. The losers have lost only a few bits of time. So the lowest number is the most urgent, and the designer of the car hands them out."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def arbitrate(ids):\n    talking, bus = set(ids), []\n    for bit in range(10, -1, -1):\n        sent = {i: i >> bit & 1 for i in talking}\n        level = min(sent.values())\n        bus.append(level)\n        talking = {i for i in talking if sent[i] == level}\n    return talking.pop(), bus\nwinner, bus = arbitrate([0x44C, 0x442, 0x4B0])\nprint(\"winner: 0x%03X, bus: %s\" % (winner, \"\".join(map(str, bus))))\nimport random\nrandom.seed(1)\nprint(\"always the lowest:\", all(arbitrate(s)[0] == min(s) for s in (random.sample(range(2048), 8) for _ in range(1000))))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The price: length"
+    },
+    {
+      "type": "prose",
+      "text": "For this to work, a bit must reach the far end and the answer must come back before the bit is over. So a fast bus must be short."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How long may the bus be?",
+        "params": [
+          {
+            "key": "delay",
+            "label": "delay in the chips, there and back (ns)",
+            "control": "range",
+            "min": 100,
+            "max": 500,
+            "step": 10,
+            "default": 250
+          },
+          {
+            "key": "at",
+            "label": "your speed (kb/s)",
+            "control": "range",
+            "min": 10,
+            "max": 1000,
+            "step": 10,
+            "default": 500
+          },
+          {
+            "key": "point",
+            "label": "the bit is read at (%)",
+            "control": "range",
+            "min": 50,
+            "max": 90,
+            "step": 1,
+            "default": 80
+          }
+        ],
+        "config": {
+          "sim": "can-length",
+          "xLabel": "speed (kb/s, power of ten)",
+          "yLabel": "length (m, power of ten)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The usual rules of thumb are 40 m at 1 Mb/s and 500 m at 125 kb/s."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The frame"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Part",
+        "Bits",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "Start",
+          "1",
+          "A zero"
+        ],
+        [
+          "Identifier",
+          "11 (or 29)",
+          "What this is about. Not who sent it, and not for whom"
+        ],
+        [
+          "Control",
+          "7",
+          "Kind of frame, and how many bytes follow"
+        ],
+        [
+          "Data",
+          "0 to 64",
+          "Eight bytes at most"
+        ],
+        [
+          "Check",
+          "16",
+          "CRC"
+        ],
+        [
+          "Answer",
+          "2",
+          "Any chip that received it well pulls this low"
+        ],
+        [
+          "End and pause",
+          "10",
+          "Ones"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "All chips hear all messages and pick out the numbers they care for. After five equal bits an extra one is slipped in, as in USB, so that everyone keeps time."
+    },
+    {
+      "type": "prose",
+      "text": "If any chip finds an error, it at once sends six zeros, which breaks the rule and spoils the frame for all. Then the sender repeats it. A chip that causes many errors counts them, and past 255 it leaves the bus by itself. One broken window switch cannot silence the brakes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Newer kinds"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Data in a frame",
+        "Fastest",
+        "Standard"
+      ],
+      "rows": [
+        [
+          "Classic CAN",
+          "8 bytes",
+          "1 Mb/s",
+          "Bosch 1986, ISO 11898 from 1993"
+        ],
+        [
+          "CAN FD",
+          "64 bytes",
+          "Up to 8 Mb/s in the data part",
+          "2015"
+        ],
+        [
+          "CAN XL",
+          "2048 bytes",
+          "Up to 20 Mb/s in the data part",
+          "2024"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Only the data part runs faster. During the struggle at the start, all must still hear all. In 2026 the first chips for CAN XL are appearing. It competes with one-pair Ethernet."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Listening to your own car"
+    },
+    {
+      "type": "prose",
+      "text": "New cars sold in the United States since model year 2008 must have CAN on the diagnostic socket under the dashboard, and in practice Canadian ones have it too. With a cheap adapter you can ask for values. A question goes out with number 7DF, and the engine answers with 7E8 (hexadecimal). For the engine speed:"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "ask = bytes([0x02, 0x01, 0x0C, 0, 0, 0, 0, 0])          # two bytes follow: service 1, value 0C\nanswer = bytes([0x04, 0x41, 0x0C, 0x1A, 0xF8, 0, 0, 0])\na, b = answer[3], answer[4]\nprint(\"engine speed: %.0f turns a minute\" % ((256 * a + b) / 4))"
+    },
+    {
+      "type": "callout",
+      "text": "Listening and standard questions are safe when parked. Never send other messages to a car that can move: you do not know what they do. Do not work with a laptop while driving."
+    },
+    {
+      "type": "prose",
+      "text": "CAN has no idea who sent a message, and no secrets. In 2015 two researchers took over a Jeep on a highway by its mobile phone link, sent CAN messages, and cut the engine power. The maker recalled 1.4 million vehicles. Since then, gateways separate the outside from the bus, and important messages carry a signature."
+    },
+    {
+      "type": "problem",
+      "title": "Who wins?",
+      "text": "Messages 0x120, 0x0F5 and 0x700 start together. In which order do they pass?",
+      "solution": [],
+      "answer": "0F5, 120, 700. The lowest first, and the others in turn."
+    },
+    {
+      "type": "problem",
+      "title": "A frame",
+      "text": "How many bits has a classic frame with 8 data bytes, without extra bits, and how many of these fit in a second at 500 kb/s?",
+      "solution": [
+        "1 + 11 + 7 + 64 + 16 + 2 + 10 = 111.",
+        "500,000 / 111."
+      ],
+      "answer": "111 bits, and at most about 4500 frames a second. With extra bits, nearer 4000."
+    },
+    {
+      "type": "problem",
+      "title": "Measuring",
+      "text": "Between the wires of a dead bus you measure 40 Ω. What is wrong?",
+      "solution": [
+        "Three resistors of 120 Ω in parallel give 40 Ω."
+      ],
+      "answer": "Someone has put in a third end resistor."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bosch (1991), CAN Specification 2.0; ISO 11898-1:2024; Texas Instruments (2016), SLOA101B Introduction to the Controller Area Network; CAN in Automation (2026), CAN XL; Miller, C. & Valasek, C. (2015), Remote Exploitation of an Unaltered Passenger Vehicle; SAE J1979."
+    }
+  ]
+}

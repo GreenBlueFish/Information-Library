@@ -1,0 +1,251 @@
+{
+  "title": "Trees",
+  "intro": "A hash table knows where a key is and nothing about its neighbours. Ask it for all entries between March and May, or for the next larger number, and it must look at everything. A search tree keeps order. The price is a logarithm, and the danger is that it falls over.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Search trees"
+    },
+    {
+      "type": "prose",
+      "text": "Each node holds a key. Everything in its left part is smaller, everything in its right part larger. Searching goes down one path, so its cost is the height."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The same keys, in different order",
+        "params": [
+          {
+            "key": "n",
+            "label": "keys",
+            "control": "range",
+            "min": 3,
+            "max": 127,
+            "step": 1,
+            "default": 31
+          },
+          {
+            "key": "order",
+            "label": "they arrive",
+            "control": "select",
+            "options": [
+              "shuffled",
+              "sorted",
+              "zigzag"
+            ],
+            "default": "shuffled"
+          },
+          {
+            "key": "bal",
+            "label": "tree",
+            "control": "select",
+            "options": [
+              "plain",
+              "AVL"
+            ],
+            "default": "plain"
+          },
+          {
+            "key": "seed",
+            "label": "another shuffle",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "bst-shape",
+          "xLabel": "place in the order",
+          "yLabel": "depth"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Shape",
+        "Height for $n$ keys",
+        "For a million"
+      ],
+      "rows": [
+        [
+          "Best possible",
+          "$\\lfloor \\log_2 n \\rfloor$",
+          "19"
+        ],
+        [
+          "Keys in random order, on average",
+          "About $4.31 \\ln n - 1.95 \\ln\\ln n$",
+          "About 50 with lower-order terms"
+        ],
+        [
+          "AVL, at most",
+          "$1.44 \\log_2 n$",
+          "28"
+        ],
+        [
+          "Red-black, at most",
+          "$2 \\log_2 (n+1)$",
+          "39"
+        ],
+        [
+          "Sorted keys into a plain tree",
+          "$n - 1$",
+          "999,999"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Random order is fine. The average depth of a node is only $2 \\ln n \\approx 1.39 \\log_2 n$. But real data arrives sorted all the time. So the tree must right itself."
+    },
+    {
+      "type": "prose",
+      "text": "Deleting has one tricky case. If the node has two children, put the next larger key in its place, which is the leftmost in the right part, and delete that node, which has at most one child."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rotations"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/algorithms/rotation.svg",
+      "alt": "Two trees. Left: y at the top, x its left child, with subtrees A and B under x and C under y. Right: x at the top, y its right child, with A under x and B and C under y. Arrows lead both ways.",
+      "caption": "A rotation changes the height and keeps the order A, x, B, y, C."
+    },
+    {
+      "type": "prose",
+      "text": "A rotation moves one node up and its parent down, by changing three links. The order from left to right stays. All balanced trees are rules for when to rotate."
+    },
+    {
+      "type": "prose",
+      "text": "AVL trees (1962, by Adelson-Velsky and Landis) demand that at each node the two sides differ in height by at most one. How bad can that get? Let $N(h)$ be the fewest nodes with height $h$. Then $N(h) = N(h-1) + N(h-2) + 1$: the Fibonacci numbers in disguise. So $N(h)$ grows like $\\phi^h$, and"
+    },
+    {
+      "type": "math",
+      "tex": "h \\le \\log_\\phi n + O(1) = 1.44 \\log_2 n + O(1)"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Node:\n    __slots__ = \"key\", \"left\", \"right\", \"h\", \"size\"\n    def __init__(s, key): s.key, s.left, s.right, s.h, s.size = key, None, None, 1, 1\nH = lambda t: t.h if t else 0\nS = lambda t: t.size if t else 0\ndef fix(t): t.h = 1 + max(H(t.left), H(t.right)); t.size = 1 + S(t.left) + S(t.right); return t\ndef right(y): x = y.left; y.left = x.right; x.right = fix(y); return fix(x)\ndef left(x): y = x.right; x.right = y.left; y.left = fix(x); return fix(y)\ndef balance(t):\n    fix(t); d = H(t.left) - H(t.right)\n    if d > 1:\n        if H(t.left.left) < H(t.left.right): t.left = left(t.left)\n        return right(t)\n    if d < -1:\n        if H(t.right.right) < H(t.right.left): t.right = right(t.right)\n        return left(t)\n    return t\ndef insert(t, key):\n    if not t: return Node(key)\n    if key < t.key: t.left = insert(t.left, key)\n    elif key > t.key: t.right = insert(t.right, key)\n    return balance(t)\ndef kth(t, k):                                   # the k-th smallest, from 0\n    while True:\n        s = S(t.left)\n        if k == s: return t.key\n        if k < s: t = t.left\n        else: k -= s + 1; t = t.right\nt = None\nfor k in range(100000): t = insert(t, k)         # sorted input, the worst case for a plain tree\nprint(\"height\", t.h, \"for 100000 sorted keys. Best possible: 17\")\nprint(\"number 77777 in order:\", kth(t, 77777))"
+    },
+    {
+      "type": "prose",
+      "text": "The code also keeps the size of each part, which gives the $k$-th smallest in $\\log n$. Any value that can be computed from the two children can be carried along like this: sizes, sums, largest ends of intervals."
+    },
+    {
+      "type": "prose",
+      "text": "Red-black trees are laxer: nodes are red or black, no red has a red child, and all paths down hold equally many blacks. So no path is more than twice as long as another. They need at most two rotations for an insert and three for a delete, and sit in most standard libraries (map in C++, TreeMap in Java). Treaps give each key a random priority and rotate so that priorities form a heap (#/computing/algorithms/heaps). The shape is then that of a random order, whatever the order of arrival, and the code is short."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "B-trees"
+    },
+    {
+      "type": "prose",
+      "text": "A disk hands out blocks, not bytes. So let a node fill a block: with hundreds of keys and children instead of two."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/algorithms/btree.svg",
+      "alt": "A tree of height two. The root holds two keys and three children. Each child holds several keys in order and is a wide box.",
+      "caption": "A small B-tree. Real nodes hold hundreds of keys."
+    },
+    {
+      "type": "math",
+      "tex": "h \\approx \\log_{B} n",
+      "caption": "With 500 children in each node, four levels reach 62 billion keys."
+    },
+    {
+      "type": "prose",
+      "text": "The first levels stay in memory, so finding one row among billions costs one or two reads. A full node splits in the middle and hands one key up. Thus the tree grows at the top, and all leaves stay on one level. Nearly every database and file system rests on this idea of Bayer and McCreight from 1970. Even in main memory, trees with wide nodes beat binary ones, since a cache line is a small block."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Rival",
+        "Idea",
+        "Where"
+      ],
+      "rows": [
+        [
+          "LSM tree",
+          "Collect writes in memory, write them out sorted, merge in the background",
+          "RocksDB, Cassandra: many writes"
+        ],
+        [
+          "Skip list",
+          "A linked list with fast lanes chosen by coin flips",
+          "Redis"
+        ],
+        [
+          "Trie",
+          "Branch on each letter of the key",
+          "Address tables, dictionaries (#/computing/algorithms/strings)"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Trees over an array"
+    },
+    {
+      "type": "prose",
+      "text": "To change single numbers and ask for the sum of any stretch, keep a tree of partial sums. The Fenwick tree (1994) needs no links at all, only a trick with the lowest set bit."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Fenwick:\n    def __init__(self, n): self.t = [0] * (n + 1)\n    def add(self, i, v):\n        i += 1\n        while i < len(self.t): self.t[i] += v; i += i & -i\n    def total(self, i):                          # sum of the first i numbers\n        s = 0\n        while i: s += self.t[i]; i &= i - 1\n        return s\ndef inversions(v):\n    \"\"\"Pairs that stand in the wrong order, in n log n.\"\"\"\n    rank = {x: r for r, x in enumerate(sorted(set(v)))}\n    f, count = Fenwick(len(rank)), 0\n    for seen, x in enumerate(v):\n        count += seen - f.total(rank[x] + 1); f.add(rank[x], 1)\n    return count\nprint(inversions([3, 1, 4, 1, 5, 9, 2, 6]), inversions(list(range(100, 0, -1))))"
+    },
+    {
+      "type": "prose",
+      "text": "Place $i$ holds the sum of as many numbers as its lowest set bit says. A sum follows the set bits downward, a change follows them upward, both at most $\\log_2 n$ steps."
+    },
+    {
+      "type": "problem",
+      "title": "Height",
+      "text": "What is the smallest number of keys in an AVL tree with 5 levels?",
+      "solution": [
+        "4, 7, 12."
+      ],
+      "hint": "N = 1, 2 for one and two levels.",
+      "answer": "12."
+    },
+    {
+      "type": "problem",
+      "title": "Checking",
+      "text": "Is it enough to check, for each node, that the left child is smaller and the right child larger?",
+      "solution": [],
+      "answer": "No. A key deep in the left part could still be larger than the root. Pass the allowed range down with each step, or walk the tree in order and check that keys rise."
+    },
+    {
+      "type": "problem",
+      "title": "Disks",
+      "text": "A table has $10^9$ rows. How many levels does a B-tree with 200 children at each node need, and a balanced binary tree?",
+      "solution": [
+        "$\\log_{200} 10^9 = 3.9$."
+      ],
+      "answer": "4 levels, against 30."
+    },
+    {
+      "type": "problem",
+      "title": "Range",
+      "text": "How long does it take to list all keys between two bounds in a balanced tree?",
+      "solution": [],
+      "answer": "$O(\\log n + k)$ for $k$ results: two paths down, and between them only wanted nodes."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Knuth, D. E. (1998), The Art of Computer Programming, vol. 3, 2nd ed., §6.2; Reed, B. (2003), The height of a random binary search tree, J. ACM 50, 306; Bayer, R. & McCreight, E. (1972), Organization and maintenance of large ordered indexes, Acta Informatica 1, 173; Guibas, L. J. & Sedgewick, R. (1978), A dichromatic framework for balanced trees, FOCS; Fenwick, P. M. (1994), A new data structure for cumulative frequency tables, Software: Practice and Experience 24, 327."
+    }
+  ]
+}

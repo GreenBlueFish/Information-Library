@@ -1,0 +1,233 @@
+{
+  "title": "Ethernet",
+  "intro": "In 1973 Robert Metcalfe wanted to join the new personal computers of a laboratory in Palo Alto to one laser printer. He took a thick cable, let everyone shout into it, and gave a rule for what to do when two shout at once. The cable and the shouting are gone. The frame he designed still carries most of the world's data.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The frame"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/communication-protocols/ethernet-frame.svg",
+      "alt": "A long bar divided into parts with their lengths in bytes: preamble 8, destination 6, source 6, type 2, data 46 to 1500, check 4, gap 12.",
+      "caption": "One Ethernet frame. Numbers are bytes."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Part",
+        "Bytes",
+        "Why"
+      ],
+      "rows": [
+        [
+          "Preamble",
+          "8",
+          "A steady beat to lock on to, then a mark: here it starts"
+        ],
+        [
+          "Destination, source",
+          "6 + 6",
+          "The address of the network card, burnt in when it was made"
+        ],
+        [
+          "Type",
+          "2",
+          "What is inside. 0800 (hexadecimal) is IPv4, 86DD is IPv6"
+        ],
+        [
+          "Data",
+          "46 to 1500",
+          "The load. Short ones are padded"
+        ],
+        [
+          "Check",
+          "4",
+          "CRC-32. Finds all bursts of errors up to 32 bits long"
+        ],
+        [
+          "Gap",
+          "12",
+          "Silence, to catch breath"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A broken frame is thrown away without a word. If something must arrive, a higher layer such as TCP has to notice and send again."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import zlib, struct\ndef build(dst, src, kind, data):\n    data = data.ljust(46, b\"\\0\")\n    head = bytes.fromhex(dst.replace(\":\", \"\") + src.replace(\":\", \"\")) + struct.pack(\">H\", kind)\n    return head + data + struct.pack(\"<I\", zlib.crc32(head + data))\ndef good(frame): return zlib.crc32(frame[:-4]) == struct.unpack(\"<I\", frame[-4:])[0]\nf = build(\"ff:ff:ff:ff:ff:ff\", \"02:00:00:12:34:56\", 0x0800, b\"hello, everyone\")\nprint(len(f), \"bytes, good:\", good(f))\nbroken = bytearray(f); broken[20] ^= 1\nprint(\"one bit flipped, good:\", good(bytes(broken)))"
+    },
+    {
+      "type": "prose",
+      "text": "The address FF:FF:FF:FF:FF:FF means everyone."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How much is yours?"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "From wire speed to your speed",
+        "params": [
+          {
+            "key": "rate",
+            "label": "wire speed (bits a second)",
+            "control": "select",
+            "options": [
+              "100 million",
+              "1 billion",
+              "10 billion"
+            ],
+            "default": "1 billion"
+          },
+          {
+            "key": "size",
+            "label": "your frames (bytes of data)",
+            "control": "range",
+            "min": 46,
+            "max": 1500,
+            "step": 2,
+            "default": 1500
+          },
+          {
+            "key": "ip",
+            "label": "also take off IP and TCP headers",
+            "control": "select",
+            "options": [
+              "yes",
+              "no"
+            ],
+            "default": "yes"
+          }
+        ],
+        "config": {
+          "sim": "ethernet-share",
+          "xLabel": "data in each frame (bytes)",
+          "yLabel": "your data (Mb/s)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "A full frame costs 1538 bytes of time for 1500 of data. With 40 bytes of IP and TCP headers inside it, 1460 remain: 95%. That is why a perfect 1 Gb/s link downloads at 949 Mb/s, or 119 megabytes a second. Tiny frames waste more than half."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The switch"
+    },
+    {
+      "type": "prose",
+      "text": "In the old days all heard all. Today each cable runs to a switch, which passes a frame only where it belongs. Nobody tells it who sits where. It learns:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "A frame comes in at port 3 from address A. So A lives behind port 3. Note it.",
+        "Is the destination in the list? Send it there only.",
+        "If not, send it to all other ports. The answer will teach where it is."
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Switch:\n    def __init__(self, ports): self.ports, self.table = ports, {}\n    def frame(self, src, dst, port):\n        self.table[src] = port\n        out = [self.table[dst]] if dst in self.table else [p for p in range(1, self.ports + 1) if p != port]\n        return out\ns = Switch(5)\nprint(\"A to B:\", s.frame(\"A\", \"B\", 1))\nprint(\"B to A:\", s.frame(\"B\", \"A\", 4))\nprint(\"A to B:\", s.frame(\"A\", \"B\", 1))"
+    },
+    {
+      "type": "prose",
+      "text": "If two switches are joined by two cables, a frame to everyone would run in circles for ever and multiply. Switches therefore agree among themselves to leave such loops open (the spanning tree protocol)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Copper"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Name",
+        "Pairs",
+        "Trick",
+        "Reach"
+      ],
+      "rows": [
+        [
+          "10BASE-T (1990)",
+          "2",
+          "Each bit has a change in its middle",
+          "100 m"
+        ],
+        [
+          "100BASE-TX (1995)",
+          "2",
+          "Three levels",
+          "100 m"
+        ],
+        [
+          "1000BASE-T (1999)",
+          "4, all in both directions at once",
+          "Five levels. Each end subtracts what it sends itself",
+          "100 m"
+        ],
+        [
+          "10GBASE-T (2006)",
+          "4, both ways",
+          "Sixteen levels, heavy computing",
+          "100 m with good cable"
+        ],
+        [
+          "10BASE-T1S (2020)",
+          "1, shared by several",
+          "For cars and machines",
+          "About 25 m"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Transformers at both ends keep the two devices apart, so a difference in ground does no harm. The same wires can bring power: up to 90 W from the port, for cameras, telephones and Wi-Fi boxes (Power over Ethernet)."
+    },
+    {
+      "type": "prose",
+      "text": "Farther or faster means fibre. In data centres each lane now carries 200 Gb/s (#/electronics/serdes)."
+    },
+    {
+      "type": "problem",
+      "title": "Small frames",
+      "text": "How many of the smallest frames fit in one second at 1 Gb/s?",
+      "solution": [
+        "8 + 14 + 46 + 4 + 12 = 84 bytes, or 672 bits."
+      ],
+      "hint": "Add preamble, header, check and gap to 46 bytes.",
+      "answer": "1.488 million. This is the usual test of a router."
+    },
+    {
+      "type": "problem",
+      "title": "A copy",
+      "text": "How long does a 50 GB file take over 1 Gb/s at best?",
+      "solution": [
+        "50,000 MB / 119 MB/s = 420 s."
+      ],
+      "answer": "Seven minutes."
+    },
+    {
+      "type": "problem",
+      "title": "Learning",
+      "text": "A switch has just been turned on. A sends to B, and B never answers. What does the switch do with the next frame from A to B?",
+      "solution": [],
+      "answer": "It floods it to all ports again. It learns only from senders, and B has not sent anything."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Metcalfe, R. M. & Boggs, D. R. (1976), Ethernet: distributed packet switching for local computer networks, Communications of the ACM 19(7), 395; IEEE Std 802.3-2022; Spurgeon, C. E. & Zimmerman, J. (2014), Ethernet: The Definitive Guide, 2nd ed.; Tanenbaum, A. S., Feamster, N. & Wetherall, D. (2021), Computer Networks, 6th ed."
+    }
+  ]
+}

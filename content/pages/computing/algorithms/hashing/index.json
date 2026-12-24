@@ -1,0 +1,346 @@
+{
+  "title": "Hashing",
+  "intro": "A library with a million books could ask you to search the shelves. Or it could compute the shelf from the title. Hashing does the second. It breaks the wall of $\\log n$ by not comparing at all, and it is the most used clever idea in all of programming.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The idea"
+    },
+    {
+      "type": "prose",
+      "text": "Take an array of $m$ places and a function $h$ that turns any key into a number from 0 to $m - 1$. Store the key there. To look it up, compute $h$ again and look."
+    },
+    {
+      "type": "prose",
+      "text": "Two keys will meet sooner than you think. With 365 places and 23 keys, the chance is already above one half (the birthday problem). So the art lies in handling collisions."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "How",
+        "Good",
+        "Bad"
+      ],
+      "rows": [
+        [
+          "Chaining",
+          "Each place holds a list",
+          "Simple, works at any load",
+          "A trip to memory for each step"
+        ],
+        [
+          "Linear probing",
+          "If taken, try the next place",
+          "All in one cache line",
+          "Clusters grow"
+        ],
+        [
+          "Double hashing",
+          "Step by a second hash",
+          "No clusters",
+          "Each step is far away"
+        ],
+        [
+          "Robin Hood",
+          "As linear, but whoever is farther from home takes the place",
+          "Nobody waits long",
+          "A little more work at inserting"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How many looks?",
+        "params": [
+          {
+            "key": "kind",
+            "label": "way",
+            "control": "select",
+            "options": [
+              "linear probing",
+              "double hashing",
+              "chaining"
+            ],
+            "default": "linear probing"
+          },
+          {
+            "key": "m",
+            "label": "places",
+            "control": "range",
+            "min": 32,
+            "max": 1024,
+            "step": 32,
+            "default": 512
+          },
+          {
+            "key": "seed",
+            "label": "another table",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "hash-load",
+          "xLabel": "how full the table is",
+          "yLabel": "looks on average",
+          "yMin": 0.0,
+          "yMax": 12.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Let $\\alpha = n/m$ be the load. If keys are spread at random:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Key is there",
+        "Key is not there"
+      ],
+      "rows": [
+        [
+          "Chaining",
+          "$1 + \\alpha/2$",
+          "$1 + \\alpha$ (counting the empty end)"
+        ],
+        [
+          "Double hashing, about",
+          "$\\frac{1}{\\alpha}\\ln\\frac{1}{1-\\alpha}$",
+          "$\\frac{1}{1-\\alpha}$"
+        ],
+        [
+          "Linear probing",
+          "$\\frac12\\left(1 + \\frac{1}{1-\\alpha}\\right)$",
+          "$\\frac12\\left(1 + \\frac{1}{(1-\\alpha)^2}\\right)$"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The second line is easy to see. The first look finds the place taken with chance $\\alpha$, the second again, and so on: $1 + \\alpha + \\alpha^2 + \\dots$. The third is Knuth's, from 1962. He later said that this problem made him turn to the analysis of algorithms for life."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A table fills up",
+        "params": [
+          {
+            "key": "load",
+            "label": "how full (%)",
+            "control": "range",
+            "min": 10,
+            "max": 95,
+            "step": 5,
+            "default": 70
+          },
+          {
+            "key": "kind",
+            "label": "way",
+            "control": "select",
+            "options": [
+              "linear probing",
+              "double hashing"
+            ],
+            "default": "linear probing"
+          },
+          {
+            "key": "seed",
+            "label": "another table",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "hash-clusters",
+          "xLabel": "place",
+          "yLabel": "row by row"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "So tables are kept at a load of 0.5 to 0.9 and doubled when fuller, with constant amortised cost. Deleting under probing needs care. If you just empty a place, searches stop there and miss what lies behind. Leave a mark, or move the followers back."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Table:\n    \"\"\"Open addressing with linear probing and moving back on delete.\"\"\"\n    def __init__(self): self.slots, self.n = [None] * 8, 0\n    def _find(self, key):\n        i, m = hash(key) % len(self.slots), len(self.slots)\n        while self.slots[i] is not None and self.slots[i][0] != key: i = (i + 1) % m\n        return i\n    def __setitem__(self, key, value):\n        i = self._find(key); self.n += self.slots[i] is None\n        self.slots[i] = (key, value)\n        if 3 * self.n > 2 * len(self.slots):\n            old = [s for s in self.slots if s]; self.slots, self.n = [None] * (2 * len(self.slots)), 0\n            for k, v in old: self[k] = v\n    def get(self, key):\n        s = self.slots[self._find(key)]; return s[1] if s else None\n    def delete(self, key):\n        i, m = self._find(key), len(self.slots)\n        if self.slots[i] is None: return\n        self.n -= 1; j = i\n        while True:\n            self.slots[i] = None\n            while True:\n                j = (j + 1) % m\n                if self.slots[j] is None: return\n                home = hash(self.slots[j][0]) % m\n                if (j - home) % m >= (j - i) % m: break     # it may move back to i\n            self.slots[i] = self.slots[j]; i = j\nimport random\nrandom.seed(0); mine, real = Table(), {}\nfor _ in range(20000):\n    k = random.randrange(300)\n    if random.random() < 0.6: v = random.random(); mine[k] = v; real[k] = v\n    else: mine.delete(k); real.pop(k, None)\nprint(\"agrees with dict:\", all(mine.get(k) == real.get(k) for k in range(300)), \"items:\", mine.n, len(real))"
+    },
+    {
+      "type": "prose",
+      "text": "In 1985 Andrew Yao proved that uniform probing is optimal on average among simple schemes, and guessed that the worst lookup must cost about $1/(1-\\alpha)$. In 2025 Farach-Colton, Krapivin and Kuszmaul proved the guess wrong. Krapivin had found the scheme as a student without knowing of the guess. Looking farther ahead before settling gives far better bounds when the table is almost full."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing the function"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Example",
+        "For"
+      ],
+      "rows": [
+        [
+          "Fast mixing",
+          "xxHash, wyhash",
+          "Tables with keys you trust"
+        ],
+        [
+          "Keyed",
+          "SipHash",
+          "Tables with keys from strangers"
+        ],
+        [
+          "Universal",
+          "$((ax + b) \\bmod p) \\bmod m$ with random $a, b$",
+          "Proofs, and very fast use"
+        ],
+        [
+          "Cryptographic",
+          "SHA-256, BLAKE3",
+          "Signatures and file identity, not tables (#/computing/cryptography/hashes-and-macs)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "If the function is fixed and known, an enemy can send thousands of keys that all land on one place. A web server then spends $n^2$ steps. In 2011 this stopped servers written in most popular languages. The cure is a random secret in the function, chosen at start. That is why Python prints different hashes for the same text in each run."
+    },
+    {
+      "type": "prose",
+      "text": "A family of functions is universal if any two different keys collide with chance at most $1/m$ when the function is drawn at random. Then the expected chain length for any key is at most $1 + \\alpha$, for any set of keys whatever. The luck is in your coin, not in the data. That is the core of the page on randomised algorithms (#/computing/algorithms/randomised)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Bloom filters"
+    },
+    {
+      "type": "prose",
+      "text": "To ask whether a key is in a huge set, you need not store the keys. Take $m$ bits, all zero, and $k$ hash functions. To add a key, set its $k$ bits. To ask, check them. If one is zero, the key was surely never added. If all are one, it probably was."
+    },
+    {
+      "type": "math",
+      "tex": "p \\approx \\left(1 - e^{-kn/m}\\right)^k, \\qquad k_{best} = \\frac{m}{n}\\ln 2"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "False alarms",
+        "params": [
+          {
+            "key": "b",
+            "label": "bits for each key",
+            "control": "range",
+            "min": 2,
+            "max": 24,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "n",
+            "label": "keys (power of ten)",
+            "control": "range",
+            "min": 2,
+            "max": 9,
+            "step": 1,
+            "default": 6
+          },
+          {
+            "key": "goal",
+            "label": "wanted (power of ten)",
+            "control": "range",
+            "min": -6,
+            "max": -1,
+            "step": 1,
+            "default": -2
+          }
+        ],
+        "config": {
+          "sim": "bloom-rate",
+          "xLabel": "hash functions k",
+          "yLabel": "false alarms (power of ten)",
+          "yMin": -7.0,
+          "yMax": 0.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With 10 bits for each key and 7 functions, under 1% false alarms, however long the keys are. Databases ask such a filter before they go to disk. The best possible needs $\\log_2(1/p)$ bits for each key. Bloom needs 1.44 times that."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Hashing across machines"
+    },
+    {
+      "type": "prose",
+      "text": "Ten servers share the keys by $h \\bmod 10$. Add an eleventh, and nearly all keys move. Consistent hashing puts servers and keys on a circle, and each key belongs to the next server clockwise. A new server takes over only one arc."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hashlib, bisect\ndef h(s): return int.from_bytes(hashlib.sha256(s.encode()).digest()[:8], \"big\")\ndef ring(servers, copies=200): return sorted((h(\"%s#%d\" % (s, c)), s) for s in servers for c in range(copies))\ndef owner(r, key): return r[bisect.bisect(r, (h(key),)) % len(r)][1]\nkeys = [\"user%d\" % i for i in range(20000)]\nold, new = [\"s%d\" % i for i in range(10)], [\"s%d\" % i for i in range(11)]\nprint(\"by remainder: %.0f%% of keys move\" % (100 * sum(h(k) % 10 != h(k) % 11 for k in keys) / len(keys)))\na, b = ring(old), ring(new)\nprint(\"by the circle: %.0f%% of keys move\" % (100 * sum(owner(a, k) != owner(b, k) for k in keys) / len(keys)))"
+    },
+    {
+      "type": "prose",
+      "text": "The ideal is 1 in 11, or 9%. Each server gets many points on the circle so that the shares come out even."
+    },
+    {
+      "type": "problem",
+      "title": "Full tables",
+      "text": "How many looks does an unsuccessful search need at load 0.9, with linear probing and with double hashing?",
+      "solution": [
+        "$\\frac12(1 + 1/0.01)$ and $1/0.1$."
+      ],
+      "answer": "50.5 and 10."
+    },
+    {
+      "type": "problem",
+      "title": "Doubles",
+      "text": "Find out in linear expected time whether an array holds two equal items within distance $k$ of each other.",
+      "solution": [
+        "Go through the array and keep the last $k$ items in a hash set."
+      ],
+      "answer": "Constant work for each item: look, add the new one, remove the one that falls out."
+    },
+    {
+      "type": "problem",
+      "title": "Bloom",
+      "text": "You want one false alarm in 1000. How many bits for each key, and how many functions?",
+      "solution": [
+        "$m/n = \\log_2(1000) / \\ln 2 = 9.97 / 0.693$."
+      ],
+      "answer": "14.4 bits and 10 functions."
+    },
+    {
+      "type": "problem",
+      "title": "Two hashes",
+      "text": "Why must the step in double hashing have no common factor with $m$?",
+      "solution": [],
+      "answer": "Otherwise the walk visits only a part of the table, and a free place may never be found. With $m$ a power of two, make the step odd."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Knuth, D. E. (1998), The Art of Computer Programming, vol. 3, 2nd ed., §6.4; Carter, J. L. & Wegman, M. N. (1979), Universal classes of hash functions, J. Comput. Syst. Sci. 18, 143; Bloom, B. H. (1970), Space/time trade-offs in hash coding with allowable errors, CACM 13, 422; Farach-Colton, M., Krapivin, A. & Kuszmaul, W. (2025), Optimal bounds for open addressing without reordering, arXiv:2501.02305; Aumasson, J.-P. & Bernstein, D. J. (2012), SipHash; Karger, D. et al. (1997), Consistent hashing and random trees, STOC '97."
+    }
+  ]
+}
