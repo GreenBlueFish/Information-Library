@@ -1,0 +1,241 @@
+{
+  "title": "Code Generation",
+  "intro": "The middle of the compiler lives in a dream world with endless names and no hardware. Now it must wake up. There are sixteen registers, or thirty-one. An instruction may do two things at once, or refuse constants above 4095. Three problems must be solved, each hard alone, and each spoils the others.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Choosing instructions"
+    },
+    {
+      "type": "prose",
+      "text": "An expression is a tree. Each machine instruction covers a small piece of it. Cover the whole tree at the least cost. It is like laying tiles, and dynamic programming finds the best covering in linear time."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Expression",
+        "Simple",
+        "One tile"
+      ],
+      "rows": [
+        [
+          "a[i] with 8-byte items",
+          "shift, add, load",
+          "x86: mov rax, [rdi+rsi*8]"
+        ],
+        [
+          "x*5",
+          "multiply",
+          "x86: lea eax, [rdi+rdi*4]"
+        ],
+        [
+          "a*b + c",
+          "multiply, add",
+          "ARM: madd x0, x1, x2, x3"
+        ],
+        [
+          "x / 7",
+          "divide, over 10 steps",
+          "Multiply by a magic number, shift"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The last is a pearl. Division is slow. For a constant, one can multiply by a rounded-up inverse and drop the low bits, and it is exact for every input."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def magic(d, bits=32):\n    \"\"\"Find m and s with x // d == x * m >> s for every x of that many bits.\"\"\"\n    for s in range(bits, 2 * bits + 1):\n        m = (1 << s) // d + 1\n        if m * d - (1 << s) <= 1 << (s - bits): return m, s\nimport random\nfor d in (3, 7, 10, 641):\n    m, s = magic(d)\n    tests = [0, 1, d - 1, d, 2 ** 32 - 1] + [random.randrange(2 ** 32) for _ in range(100000)] + [k * d - 1 for k in range(1, 2 ** 32 // d, 2 ** 32 // d // 1000 + 1)]\n    print(\"x // %-3d = x * %d >> %d\" % (d, m, s), all(x // d == x * m >> s for x in tests), \"needs %d bits\" % m.bit_length())"
+    },
+    {
+      "type": "prose",
+      "text": "For 7 the number has 33 bits, one too many for a 32-bit register. Compilers have a trick for this case too."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sharing out registers"
+    },
+    {
+      "type": "prose",
+      "text": "Two values that are needed at the same time cannot share a register. Draw a point for each value and join those that are alive together. Now colour the points so that neighbours differ, with as many colours as there are registers (Chaitin, 1981). If it does not work, some value must live in memory: it is spilled."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Values and registers",
+        "params": [
+          {
+            "key": "n",
+            "label": "values",
+            "control": "range",
+            "min": 4,
+            "max": 20,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "k",
+            "label": "registers",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "len",
+            "label": "how long they live",
+            "control": "range",
+            "min": 2,
+            "max": 16,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "seed",
+            "label": "other code",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "live-ranges",
+          "xLabel": "place in the code",
+          "yLabel": "value"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Colouring graphs is NP-complete in general (#/math/discrete-math/colouring). But in SSA form the graphs are of a kind for which it is easy, found around 2005. What remains hard is to choose whom to spill, and to get rid of copies. A cheap method that comes close is linear scan. Walk through the code, hand out registers, and if none is free, spill the value that is needed furthest in the future. Compilers that must be quick use this one."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def linear_scan(ranges, k):\n    \"\"\"ranges: name -> (start, end). Returns a register or 'memory' for each (Poletto and Sarkar 1999).\"\"\"\n    active, free, place = [], list(range(k)), {}\n    for name, (s, e) in sorted(ranges.items(), key=lambda r: r[1]):\n        for old in [a for a in active if a[0] <= s]: active.remove(old); free.append(place[old[1]])\n        if free: place[name] = free.pop(0); active.append((e, name)); active.sort()\n        elif active and active[-1][0] > e:\n            far = active.pop(); place[name] = place[far[1]]; place[far[1]] = \"memory\"; active.append((e, name)); active.sort()\n        else: place[name] = \"memory\"\n    return place\nR = {\"a\": (0, 9), \"b\": (1, 4), \"c\": (2, 12), \"d\": (3, 6), \"e\": (5, 8), \"f\": (7, 11)}\nfor k in (4, 3, 2): print(k, \"registers:\", linear_scan(R, k))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Order of instructions"
+    },
+    {
+      "type": "prose",
+      "text": "A load takes several steps. Put something useful between it and the first use of its result. Large processors reorder by themselves, over a window of hundreds of instructions. Small ones do not, so there the compiler's order decides."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Calls and frames"
+    },
+    {
+      "type": "prose",
+      "text": "When a function calls another, both must agree: where are the arguments, who saves which registers, where does the result go? That is the calling convention."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "x86-64 on Linux and Mac",
+        "ARM 64 bit"
+      ],
+      "rows": [
+        [
+          "First arguments",
+          "rdi, rsi, rdx, rcx, r8, r9",
+          "x0 to x7"
+        ],
+        [
+          "Result",
+          "rax",
+          "x0"
+        ],
+        [
+          "The called function must keep",
+          "rbx, rbp, r12 to r15",
+          "x19 to x28"
+        ],
+        [
+          "Return address",
+          "On the stack",
+          "In x30"
+        ]
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/compilers/frame.svg",
+      "alt": "A stack drawn downward. The frame of the caller with its variables, then the return address, the saved old frame pointer, saved registers, local variables and spilled values, and at the bottom the stack pointer.",
+      "caption": "The frame of one function. Calling pushes one, returning takes it away."
+    },
+    {
+      "type": "prose",
+      "text": "If the last act of a function is to call another, its own frame is no longer needed: jump and do not call. Then recursion of this kind runs in constant space. Scheme demands it, C compilers do it if they feel like it, Python refuses, since it would spoil the error reports."
+    },
+    {
+      "type": "prose",
+      "text": "A closure is a function that remembers variables from where it was made. Those variables cannot live in a frame that has gone. So the compiler moves them to the heap and passes a pointer along."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The rest of the way"
+    },
+    {
+      "type": "code",
+      "lang": "c",
+      "source": "#include <stdio.h>\nint square(int x) { return x * x; }\nint main(void) { printf(\"%d\\n\", square(12)); }"
+    },
+    {
+      "type": "prose",
+      "text": "The compiler turns each source file into an object file: machine code with holes, and a list of names that it offers and that it needs. The linker puts the files side by side and fills the holes. If a name is offered by no one, you get undefined reference, an error of the linker and not of the compiler. Libraries can be copied in (static) or joined at the start of the program (dynamic). Then one update mends all programs, or breaks all."
+    },
+    {
+      "type": "prose",
+      "text": "To see what became of your code, use gcc -O2 -S, or the site Compiler Explorer by Matt Godbolt."
+    },
+    {
+      "type": "problem",
+      "title": "Tiles",
+      "text": "How can a processor with lea (which computes base + index·1, 2, 4 or 8 in one step) multiply by 9, and by 45?",
+      "solution": [],
+      "answer": "x + 8x. Then for 45, first y = x + 4x, then y + 8y."
+    },
+    {
+      "type": "problem",
+      "title": "Registers",
+      "text": "Values live at places 1–5, 2–7, 4–9, 6–10. How many registers are needed?",
+      "solution": [
+        "At 4 the first three are alive. At 6 the second, third and fourth."
+      ],
+      "hint": "How many overlap at the worst place?",
+      "answer": "3. For intervals the largest overlap is always enough."
+    },
+    {
+      "type": "problem",
+      "title": "Who saves?",
+      "text": "A loop calls a function in each round. Should its counter live in a register that the caller or that the called function must save?",
+      "solution": [],
+      "answer": "One that the called function must keep. Then it is saved at most once by the loop's function, and not around each call."
+    },
+    {
+      "type": "problem",
+      "title": "Tail",
+      "text": "Is return n * f(n - 1) a tail call?",
+      "solution": [],
+      "answer": "No. After the call one must still multiply. Pass the product along: return f(n - 1, n * product)."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Chaitin, G. J. et al. (1981), Register allocation via coloring, Computer Languages 6, 47; Poletto, M. & Sarkar, V. (1999), Linear scan register allocation, ACM TOPLAS 21, 895; Granlund, T. & Montgomery, P. L. (1994), Division by invariant integers using multiplication, PLDI; Aho, A. V. & Johnson, S. C. (1976), Optimal code generation for expression trees, J. ACM 23, 488; Levine, J. R. (2000), Linkers and Loaders; System V Application Binary Interface, AMD64 supplement."
+    }
+  ]
+}

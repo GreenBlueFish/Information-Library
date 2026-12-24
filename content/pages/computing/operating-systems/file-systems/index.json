@@ -1,0 +1,263 @@
+{
+  "title": "File Systems",
+  "intro": "A disk knows nothing of files. It has numbered blocks, and can read and write them. From this a file system must build names, folders, sizes and owners, for a billion files, and it must still make sense if someone trips over the power cord in the middle of a sentence.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three kinds of block"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/operating-systems/inode.svg",
+      "alt": "On the left a directory: a table of names and numbers. The name notes.txt has number 42. An arrow leads to inode 42, with owner, size, times, link count and a list of extents. Arrows lead from the extents to rows of data blocks.",
+      "caption": "A name leads to a number, the number to an inode, the inode to the data."
+    },
+    {
+      "type": "prose",
+      "text": "An inode holds everything about a file except its name and its contents. A directory is a file whose contents are names and inode numbers. That is all."
+    },
+    {
+      "type": "prose",
+      "text": "Much follows from this at once. A file can have two names (hard links), and neither is the real one. Renaming a huge file is instant, since only the directory changes. Deleting removes a name. The file itself goes when the last name is gone and the last program has closed it."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import os, tempfile\nd = tempfile.mkdtemp(); a, b = d + \"/a\", d + \"/b\"\nopen(a, \"w\").write(\"same thing\"); os.link(a, b)\nprint(\"same inode:\", os.stat(a).st_ino == os.stat(b).st_ino, \"names:\", os.stat(a).st_nlink)\nf = open(a); os.remove(a); os.remove(b)\nprint(\"no name left:\", os.listdir(d), \"but still readable:\", f.read())\nos.symlink(\"nowhere\", d + \"/c\"); print(\"a link by name may point at nothing:\", os.path.exists(d + \"/c\"))\nwith open(d + \"/hole\", \"wb\") as h: h.seek(10 ** 9); h.write(b\"x\")\ns = os.stat(d + \"/hole\"); print(\"a hole: size %d, really used under 100 kB: %s\" % (s.st_size, s.st_blocks * 512 < 1e5))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding the blocks"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "How",
+        "Used by"
+      ],
+      "rows": [
+        [
+          "Chain",
+          "Each block names the next, in a table",
+          "FAT, on memory cards. Jumping to the end means walking"
+        ],
+        [
+          "Tree of pointers",
+          "12 blocks directly, then one block full of pointers, then blocks of such blocks",
+          "Old Unix, ext2, ext3"
+        ],
+        [
+          "Extents",
+          "From block 7000 on, 5000 blocks in a row",
+          "ext4, XFS, NTFS, APFS"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The lopsided tree is clever, because most files are small. With 4 KB blocks and pointers of 4 bytes, the first 48 KB need no extra read, 4 MB more need one, 4 GB more need two."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How many reads to reach a byte?",
+        "params": [
+          {
+            "key": "bs",
+            "label": "block size",
+            "control": "select",
+            "options": [
+              "1 kB",
+              "2 kB",
+              "4 kB"
+            ],
+            "default": "4 kB"
+          },
+          {
+            "key": "ptr",
+            "label": "bytes in a pointer",
+            "control": "select",
+            "options": [
+              "4",
+              "8"
+            ],
+            "default": "4"
+          },
+          {
+            "key": "at",
+            "label": "your place (power of ten)",
+            "control": "range",
+            "min": 0,
+            "max": 13,
+            "step": 0.1,
+            "default": 8
+          }
+        ],
+        "config": {
+          "sim": "inode-reads",
+          "xLabel": "position in the file (bytes, power of ten)",
+          "yLabel": "blocks read before the data",
+          "yMin": -0.2,
+          "yMax": 4.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Crashes"
+    },
+    {
+      "type": "prose",
+      "text": "To add a block to a file, three blocks must change: the map of free blocks, the inode, the data. The disk writes one at a time. If the power fails in between:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Written so far",
+        "Result"
+      ],
+      "rows": [
+        [
+          "Data only",
+          "Nothing lost but the write"
+        ],
+        [
+          "Inode only",
+          "The file contains rubbish, and the block may be given away again"
+        ],
+        [
+          "Map only",
+          "A block is lost for ever"
+        ],
+        [
+          "Inode and map, not the data",
+          "All looks fine, and the contents are somebody's old data"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In the old days a program checked the whole disk after each crash. With today's sizes that would take days."
+    },
+    {
+      "type": "prose",
+      "text": "A journal solves it. First write all changes to a reserved place, then a mark that they are complete, then do them for real. After a crash, repeat whatever is complete in the journal and forget the rest. It is safe to do a change twice."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import copy\nclass Disk:\n    def __init__(self): self.home, self.log = {\"map\": 0, \"inode\": 0, \"data\": 0}, []\ndef update(d, new, crash_after):\n    \"\"\"Every write counts. Stop dead after crash_after writes.\"\"\"\n    writes = [(\"log\", k, v) for k, v in new.items()] + [(\"commit\",)] + [(\"home\", k, v) for k, v in new.items()] + [(\"clear\",)]\n    for w in writes[:crash_after]:\n        if w[0] == \"log\": d.log.append(w[1:])\n        elif w[0] == \"commit\": d.log.append(\"commit\")\n        elif w[0] == \"home\": d.home[w[1]] = w[2]\n        else: d.log = []\ndef recover(d):\n    if \"commit\" in d.log:\n        for k, v in d.log[:-1]: d.home[k] = v\n    d.log = []; return d.home\nnew, seen = {\"map\": 1, \"inode\": 1, \"data\": 1}, set()\nfor n in range(9):\n    d = Disk(); update(d, new, n); state = tuple(recover(d).values()); seen.add(state)\nprint(\"states after a crash at any point:\", sorted(seen))"
+    },
+    {
+      "type": "prose",
+      "text": "All or nothing, wherever it stops. Writing everything twice is slow, so by default ext4 puts only the inodes and maps in the journal and makes sure that data goes out first."
+    },
+    {
+      "type": "prose",
+      "text": "Copy-on-write goes another way (ZFS from 2005, Btrfs, Apple's APFS). Never overwrite. Write changed blocks to new places, then the blocks that point to them, up to the root, and at the end switch the root in one write. The old tree is still there, so a snapshot costs nothing. If each pointer also holds a checksum of what it points to, silent errors of the disk are found, and mended from a second copy."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What a program must do"
+    },
+    {
+      "type": "callout",
+      "text": "A finished write is not on the disk. It is in memory, and may stay there for half a minute. Only fsync makes sure. Between the write and the fsync, a power cut can take it away."
+    },
+    {
+      "type": "prose",
+      "text": "To replace a file safely: write a new file, fsync it, rename it over the old one, fsync the directory. A rename is all or nothing. Many programs have learned this the hard way, and studies still find widely used ones that get it wrong."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Underneath: the SSD"
+    },
+    {
+      "type": "prose",
+      "text": "Flash can be read and written in pages of about 16 KB, but erased only in blocks of some hundred pages. So a drive never overwrites. It writes to a fresh page and remembers where, exactly like a file system with copy on write. From time to time it must collect the pages that still count from a half-empty block, copy them, and erase it."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Extra writes inside an SSD",
+        "params": [
+          {
+            "key": "op",
+            "label": "your filling (%)",
+            "control": "range",
+            "min": 50,
+            "max": 95,
+            "step": 1,
+            "default": 80
+          },
+          {
+            "key": "hot",
+            "label": "writes that go to a hot fifth (%)",
+            "control": "range",
+            "min": 20,
+            "max": 95,
+            "step": 5,
+            "default": 20
+          },
+          {
+            "key": "seed",
+            "label": "other luck",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "write-amplify",
+          "xLabel": "how full (%)",
+          "yLabel": "real writes for each write",
+          "yMin": 0.0,
+          "yMax": 12.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "A drive that is nearly full works several times harder and wears out sooner. That is why drives keep a hidden reserve, and why the system tells the drive which blocks are free (TRIM)."
+    },
+    {
+      "type": "problem",
+      "title": "Reach",
+      "text": "How large can a file be with 12 direct pointers and one, two and three levels of 1024 pointers, with blocks of 4 KB?",
+      "solution": [
+        "12 + 1024 + 1024² + 1024³ blocks."
+      ],
+      "answer": "A little over 4 TB."
+    },
+    {
+      "type": "problem",
+      "title": "How many reads?",
+      "text": "Nothing is in memory. How many blocks must be read for the first byte of /home/rowan/a.txt, if each directory fits in one block?",
+      "solution": [
+        "For each of /, home, rowan: inode and contents. For a.txt: inode and data."
+      ],
+      "answer": "8. That is why the system caches names and inodes so eagerly."
+    },
+    {
+      "type": "problem",
+      "title": "Hard links",
+      "text": "Why may ordinary users not make hard links to directories?",
+      "solution": [],
+      "answer": "They could make a circle. Programs that walk the tree would never end, and a circle cut off from the root would never be freed."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: McKusick, M. K. et al. (1984), A fast file system for UNIX, ACM TOCS 2, 181; Rosenblum, M. & Ousterhout, J. K. (1992), The design and implementation of a log-structured file system, ACM TOCS 10, 26; Pillai, T. S. et al. (2014), All file systems are not created equal, OSDI '14; Bonwick, J. & Moore, B. (2007), ZFS: The Last Word in File Systems; Linux kernel documentation, ext4; Desnoyers, P. (2014), Analytic models of SSD write performance, ACM Trans. Storage 10, 8."
+    }
+  ]
+}

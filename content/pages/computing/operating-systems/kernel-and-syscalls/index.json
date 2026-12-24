@@ -1,0 +1,249 @@
+{
+  "title": "Kernel and System Calls",
+  "intro": "A program cannot read a file. It cannot print, send a message or even stop itself. All it can do is compute, and ask. The asking goes through one narrow gate, and everything that is safe about a modern computer depends on that gate being the only one.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two modes"
+    },
+    {
+      "type": "prose",
+      "text": "A processor has a bit that says who is running. In kernel mode every instruction is allowed. In user mode some are forbidden: changing the memory map, talking to devices, switching interrupts off. If a program tries, the processor stops it and jumps to the kernel, which usually ends the program."
+    },
+    {
+      "type": "prose",
+      "text": "So how does a program get anything done? By a special instruction (syscall on x86-64, svc on ARM, ecall on RISC-V) that does two things at once: it switches to kernel mode and jumps to one fixed address that the kernel chose at boot. The program cannot pick the address. That is the entire trick."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/operating-systems/syscall.svg",
+      "alt": "Two bands, user mode above and kernel mode below. A program calls the function read in the C library, which puts a number in a register and executes syscall. An arrow crosses into the kernel, to the entry point, a table of calls, the file system and the driver, and another arrow leads back.",
+      "caption": "One read, from the program to the disk and back."
+    },
+    {
+      "type": "prose",
+      "text": "There are three ways into the kernel, and only three:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Cause",
+        "Example"
+      ],
+      "rows": [
+        [
+          "System call",
+          "The program asks",
+          "Open a file"
+        ],
+        [
+          "Exception",
+          "The program's instruction cannot go on",
+          "Division by zero, a page that is not in memory"
+        ],
+        [
+          "Interrupt",
+          "A device wants attention",
+          "A packet came, the timer ticked"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The calls"
+    },
+    {
+      "type": "prose",
+      "text": "Linux on x86-64 has somewhat over 350 of them, and most programs use fewer than fifty."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Group",
+        "Calls"
+      ],
+      "rows": [
+        [
+          "Files",
+          "openat, read, write, close, lseek, fsync"
+        ],
+        [
+          "Processes",
+          "fork, execve, wait4, exit, kill"
+        ],
+        [
+          "Memory",
+          "mmap, munmap, mprotect, brk"
+        ],
+        [
+          "Talking",
+          "pipe, socket, connect, sendto"
+        ],
+        [
+          "Waiting",
+          "poll, epoll_wait, futex, nanosleep"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "An open file is known to the program as a small number, the file descriptor. It is an index into a table that the kernel keeps for that process. The program holds a ticket, never the thing itself."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import os\nfd = os.open(\"/tmp/note.txt\", os.O_CREAT | os.O_RDWR | os.O_TRUNC, 0o600)\nprint(\"a ticket:\", type(fd).__name__, fd > 2, \"(0, 1 and 2 are input, output and errors)\")\nos.write(fd, b\"hello kernel\")\nos.lseek(fd, 6, os.SEEK_SET)\nprint(os.read(fd, 100))\nr, w = os.pipe()                       # the same calls work on something that is no file at all\nos.write(w, b\"through a pipe\"); print(os.read(r, 100))\nos.close(fd)\ntry: os.read(fd, 1)\nexcept OSError as e: print(\"after close:\", e.strerror)"
+    },
+    {
+      "type": "prose",
+      "text": "The same read works for a disk, a pipe, a keyboard or a network connection. That uniformity is the best idea in Unix."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it costs"
+    },
+    {
+      "type": "prose",
+      "text": "Entering and leaving takes on the order of a tenth of a microsecond, more on processors that need protection against Meltdown and its relatives. An ordinary function call takes about a nanosecond. So a system call is a hundred function calls, and you should not make one for each byte."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Reading in small bites",
+        "params": [
+          {
+            "key": "cost",
+            "label": "one call costs (ns)",
+            "control": "range",
+            "min": 50,
+            "max": 1000,
+            "step": 50,
+            "default": 200
+          },
+          {
+            "key": "copy",
+            "label": "copying speed (GB/s)",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "n",
+            "label": "your buffer (power of two)",
+            "control": "range",
+            "min": 0,
+            "max": 22,
+            "step": 1,
+            "default": 12
+          }
+        ],
+        "config": {
+          "sim": "syscall-batch",
+          "xLabel": "bytes asked for each time (power of two)",
+          "yLabel": "speed (MB/s, power of ten)",
+          "yMin": -0.2,
+          "yMax": 4.8
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "That is why the C library collects output in a buffer of some kilobytes before it calls write, and why text that a crashed program had printed may be missing."
+    },
+    {
+      "type": "prose",
+      "text": "Two ways to avoid the gate altogether: the kernel puts the clock on a page that all programs may read, so asking the time is a plain function call (vDSO). And with $io_{uring}$ a program and the kernel share two rings in memory and pass requests without a call for each (#/computing/operating-systems/io-and-drivers)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Checking everything"
+    },
+    {
+      "type": "prose",
+      "text": "The kernel must distrust each argument. A program may pass an address that points into the kernel, or a length of minus one. Or it may change the data from another thread between the check and the use. So the kernel first copies arguments to its own memory, then checks the copy, then uses the copy. Many security holes come from a place where someone forgot one of the three."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How much belongs inside?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Design",
+        "In kernel mode",
+        "For",
+        "Against"
+      ],
+      "rows": [
+        [
+          "Monolithic (Linux, BSD)",
+          "File systems, network, drivers, all",
+          "Fast: parts call each other directly",
+          "A bug in any driver can bring all down"
+        ],
+        [
+          "Microkernel (seL4, QNX, Minix)",
+          "Memory maps, threads, messages. No more",
+          "A driver that crashes is restarted",
+          "Each request takes several switches"
+        ],
+        [
+          "Hybrid (Windows, Apple)",
+          "Much, though built in layers",
+          "Practical",
+          "Neither one nor the other"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In 1992 Andrew Tanenbaum told the student Linus Torvalds that a monolithic kernel was a giant step back into the 1970s. Linux won the market. But the argument was not wrong. The microkernel seL4 has about ten thousand lines, and since 2009 there is a machine-checked proof that its code does what its specification says. For Linux with its tens of millions of lines nobody can hope for that. Others make the big kernel safer: since the end of 2025 Rust is no longer an experiment in Linux but a second official language beside C, and small checked programs can be loaded into the running kernel (eBPF)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Starting up"
+    },
+    {
+      "type": "prose",
+      "text": "Firmware checks the hardware and loads a boot loader. That loads the kernel and jumps to it. The kernel sets up its memory maps, finds devices, mounts the first file system and starts one program, process number 1. Everything else is a child of that one."
+    },
+    {
+      "type": "problem",
+      "title": "The gate",
+      "text": "Why may the program not choose the address at which the kernel is entered?",
+      "solution": [],
+      "answer": "It could jump into the middle of a kernel function, behind the check of permissions, while already in kernel mode."
+    },
+    {
+      "type": "problem",
+      "title": "Byte by byte",
+      "text": "A program reads a file of 1 MB one byte at a time, at 200 ns for each call. How long does that take, and how long with 64 KB at a time (plus copying at 8 GB/s)?",
+      "solution": [
+        "1,048,576 calls of 200 ns: 0.21 s.",
+        "16 calls cost 3.2 µs, copying 131 µs."
+      ],
+      "answer": "0.21 s against 0.13 ms, about 1600 times faster."
+    },
+    {
+      "type": "problem",
+      "title": "Three doors",
+      "text": "Which of the three ways into the kernel is it: a key is pressed, a null pointer is read, a program asks for the time without vDSO?",
+      "solution": [],
+      "answer": "Interrupt, exception, system call."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Kerrisk, M. (2010), The Linux Programming Interface; Saltzer, J. H. & Schroeder, M. D. (1975), The protection of information in computer systems, Proc. IEEE 63, 1278; Klein, G. et al. (2009), seL4: formal verification of an OS kernel, SOSP '09; Tanenbaum–Torvalds debate (1992), comp.os.minix; Linux kernel documentation, vDSO and Rust; Love, R. (2010), Linux Kernel Development, 3rd ed."
+    }
+  ]
+}

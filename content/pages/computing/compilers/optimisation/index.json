@@ -1,0 +1,242 @@
+{
+  "title": "Optimisation",
+  "intro": "Write a function that adds the numbers from 1 to n in a loop, and give it to a good C compiler. It returns n(n+1)/2, without any loop. No one told it Gauss's formula. It worked out how each value in the loop changes, and solved for the end. The word optimise is a boast all the same: a compiler finds something better, never something best.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "As if"
+    },
+    {
+      "type": "prose",
+      "text": "One rule stands over all: the result must behave as if the original had run. Only effects that can be seen count: input, output, and what goes to volatile memory. The way there is free."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Transformation",
+        "Before",
+        "After"
+      ],
+      "rows": [
+        [
+          "Constant folding",
+          "60 * 60 * 24",
+          "86400"
+        ],
+        [
+          "Common subexpressions",
+          "a*b + a*b",
+          "t = a*b, t + t"
+        ],
+        [
+          "Dead code",
+          "if (false) …",
+          "nothing"
+        ],
+        [
+          "Copy propagation",
+          "x = y, use x",
+          "use y"
+        ],
+        [
+          "Strength reduction",
+          "x * 8",
+          "x << 3"
+        ],
+        [
+          "Loop-invariant motion",
+          "n*4 computed in each round",
+          "computed once, before the loop"
+        ],
+        [
+          "Inlining",
+          "call of a small function",
+          "its body"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def optimise(code, keep):\n    \"\"\"Folding, common subexpressions and dead code, on straight-line SSA code.\"\"\"\n    F = {\"+\": lambda a, b: a + b, \"*\": lambda a, b: a * b, \"-\": lambda a, b: a - b}\n    val, seen, out = {}, {}, []\n    for t, op, a, b in code:\n        a, b = val.get(a, a), val.get(b, b)\n        if op in \"+*\" and str(a) > str(b): a, b = b, a                    # a + b is b + a\n        if isinstance(a, int) and isinstance(b, int): val[t] = F[op](a, b)\n        elif op == \"*\" and 0 in (a, b): val[t] = 0\n        elif (op, 1) in ((op, a), (op, b)) and op == \"*\": val[t] = b if a == 1 else a\n        elif op == \"+\" and 0 in (a, b): val[t] = b if a == 0 else a\n        elif (op, a, b) in seen: val[t] = seen[op, a, b]\n        else: seen[op, a, b] = t; out.append((t, op, a, b))\n    need, final = {val.get(k, k) for k in keep}, []\n    for ins in reversed(out):\n        if ins[0] in need: final.append(ins); need |= {ins[2], ins[3]}\n    return final[::-1], {k: val.get(k, k) for k in keep}\ncode = [(\"t1\", \"*\", 60, 60), (\"t2\", \"*\", \"x\", \"t1\"), (\"t3\", \"*\", 3600, \"x\"), (\"t4\", \"+\", \"t2\", \"t3\"), (\"t5\", \"*\", \"y\", 0),\n        (\"t6\", \"+\", \"t4\", \"t5\"), (\"t7\", \"*\", \"x\", \"y\"), (\"t8\", \"-\", \"t6\", \"t2\")]\nnew, where = optimise(code, [\"t8\"])\nprint(len(code), \"instructions become\", len(new))\nfor i in new: print(\"%s = %s %s %s\" % (i[0], i[2], i[1], i[3]))"
+    },
+    {
+      "type": "prose",
+      "text": "A human sees one thing more: t4 minus t2 is just t2. Real compilers find such things too, by reordering sums. Each step makes room for the next. So compilers run dozens of them, some several times, and the best order is an unsolved question."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Inlining is the key"
+    },
+    {
+      "type": "prose",
+      "text": "Replacing a call by the body saves the call. That is the small gain. The large one: now the compiler sees both sides at once. A general function with a constant argument shrinks to a few instructions. Languages with many tiny functions, like C++ and Rust, would be unusable without it. Too much of it makes the code so large that it no longer fits in the cache. So the compiler has a budget, and guesses. It guesses better if it is given a profile of a real run."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Loops"
+    },
+    {
+      "type": "prose",
+      "text": "Suppose an addition takes 4 steps to finish, and the processor can begin two in each step. A simple sum waits for the previous one each time: 4 steps for each number. Keep several sums at once, and add them up at the end."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Steps for each number in a sum",
+        "params": [
+          {
+            "key": "lat",
+            "label": "one addition takes (steps)",
+            "control": "range",
+            "min": 1,
+            "max": 8,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "ports",
+            "label": "additions begun in each step",
+            "control": "range",
+            "min": 1,
+            "max": 4,
+            "step": 1,
+            "default": 2
+          },
+          {
+            "key": "width",
+            "label": "numbers in one instruction",
+            "control": "select",
+            "options": [
+              "1",
+              "2",
+              "4",
+              "8",
+              "16"
+            ],
+            "default": "1"
+          },
+          {
+            "key": "u",
+            "label": "your loop keeps (sums)",
+            "control": "range",
+            "min": 1,
+            "max": 16,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "loop-speed",
+          "xLabel": "sums kept at once",
+          "yLabel": "steps for each number",
+          "yMin": -0.3,
+          "yMax": 8.5
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With 8 sums and 8 numbers in each instruction it is 64 times faster than the simple loop. For whole numbers a compiler does this by itself. For floating point it may not: (a + b) + c is not exactly a + (b + c), and the result would change in the last digits. You must allow it (with -ffast-math or by writing it out)."
+    },
+    {
+      "type": "code",
+      "lang": "c",
+      "source": "#include <stdio.h>\n#include <stdlib.h>\n#include <time.h>\nstatic double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }\nint main(void) {\n    enum { N = 4096, R = 20000 };\n    float *x = malloc(N * sizeof *x), a = 0, s[8] = {0};\n    for (int i = 0; i < N; i++) x[i] = 1.0f / (i + 1);\n    double t0 = now();\n    for (int r = 0; r < R; r++) { a = 0; for (int i = 0; i < N; i++) a += x[i]; __asm__ volatile(\"\" : : \"x\"(a)); }\n    double t1 = now();\n    for (int r = 0; r < R; r++) {\n        for (int k = 0; k < 8; k++) s[k] = 0;\n        for (int i = 0; i < N; i += 8) for (int k = 0; k < 8; k++) s[k] += x[i + k];\n        __asm__ volatile(\"\" : : \"m\"(s));\n    }\n    double t2 = now(), b = 0;\n    for (int k = 0; k < 8; k++) b += s[k];\n    printf(\"one sum %.6f, eight sums %.6f. Faster by more than 2: %s\\n\", a, b, (t1 - t0) > 2 * (t2 - t1) ? \"yes\" : \"no\");\n}"
+    },
+    {
+      "type": "prose",
+      "text": "The two sums differ in the last digits. Neither is the true one, and the second is usually closer."
+    },
+    {
+      "type": "prose",
+      "text": "The order of loops matters even more. Walking a matrix along its rows uses each cache line fully, walking down its columns fetches a new one each time (#/electronics/digital-logic/memory-and-caches). Compilers can swap such loops, if they can prove that no step depends on another in the wrong direction."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What stands in the way"
+    },
+    {
+      "type": "prose",
+      "text": "Aliasing: if two pointers may point to the same place, writing through one may change what the other sees, so nothing can be kept in a register across the write. In C the word restrict promises that they do not. In Rust the rules of borrowing prove it."
+    },
+    {
+      "type": "prose",
+      "text": "Calls to unknown functions: they may change anything."
+    },
+    {
+      "type": "prose",
+      "text": "And the size of a problem that must be guessed: is the loop run three times or a million?"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Undefined behaviour"
+    },
+    {
+      "type": "prose",
+      "text": "The C standard says of some acts: if a program does this, anything may happen. It means reading past an array, overflow of signed numbers, using freed memory. The compiler concludes the other way round: since the program is correct, this does not happen."
+    },
+    {
+      "type": "code",
+      "lang": "c",
+      "source": "#include <limits.h>\n#include <stdio.h>\n__attribute__((noinline)) int will_grow(int x) { return x + 1 > x; }\nint main(void) {\n    volatile int big = INT_MAX;\n    printf(\"is INT_MAX + 1 greater than INT_MAX? %s\\n\", will_grow(big) ? \"yes, says the compiler\" : \"no\");\n}"
+    },
+    {
+      "type": "prose",
+      "text": "In the best case x + 1 > x is simply true, since signed overflow does not happen. In 2009 a check for a null pointer in Linux was removed in this way, because the line before had already used the pointer. That opened a hole. The kernel has since been compiled with some of these conclusions switched off."
+    },
+    {
+      "type": "callout",
+      "text": "If a C program works without optimisation and fails with it, the fault is nearly always in the program. Run it with -fsanitize=address,undefined and it will usually tell you where."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How much does it bring?"
+    },
+    {
+      "type": "prose",
+      "text": "Going from no optimisation to the usual level makes typical programs 2 to 5 times faster. But progress is slow. Todd Proebsting joked in 1998 that compilers double a program's speed every 18 years. Choosing a better algorithm, or using all the processor's cores, brings far more. And compilers have faults of their own: a tool that made random C programs found over 300 unknown ones in GCC, LLVM and others (Yang and others, 2011). CompCert is a C compiler with a machine-checked proof that it never changes the meaning. It reaches about the speed of GCC's first level."
+    },
+    {
+      "type": "problem",
+      "title": "Which steps?",
+      "text": "What remains of x = 3; y = x * 4; if (y > 10) return y; return 0; ?",
+      "solution": [],
+      "answer": "return 12. Folding, then the test is known, then the rest is dead."
+    },
+    {
+      "type": "problem",
+      "title": "The right number",
+      "text": "An addition takes 4 steps, two can begin in each step. How many sums must you keep to be as fast as possible?",
+      "solution": [
+        "4 · 2."
+      ],
+      "answer": "8. Then each step finishes two additions."
+    },
+    {
+      "type": "problem",
+      "title": "Allowed?",
+      "text": "May a compiler replace x / 2 by x >> 1 for signed whole numbers in C?",
+      "solution": [],
+      "answer": "Not directly. −1 / 2 is 0 in C, but −1 >> 1 is −1. It first adds 1 to negative numbers, then shifts."
+    },
+    {
+      "type": "problem",
+      "title": "And this?",
+      "text": "May it replace x * 0.0 by 0.0?",
+      "solution": [],
+      "answer": "No. If x is infinite or not a number, the result is not a number, and if x is negative it is −0.0."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Muchnick, S. S. (1997), Advanced Compiler Design and Implementation; Lattner, C. (2011), What Every C Programmer Should Know About Undefined Behavior, LLVM Blog; Yang, X. et al. (2011), Finding and understanding bugs in C compilers, PLDI; Leroy, X. (2009), Formal verification of a realistic compiler, CACM 52(7), 107; Proebsting, T. (1998), Proebsting's law; Godbolt, M. (2020), Optimizations in C++ compilers, CACM 63(2), 41."
+    }
+  ]
+}

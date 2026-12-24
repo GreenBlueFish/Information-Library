@@ -1,0 +1,229 @@
+{
+  "title": "Synchronisation",
+  "intro": "Two people share a bank account with 100 dollars. Both look, both see 100, one adds 50 and writes 150, the other takes 30 and writes 70. Fifty dollars are gone, and no one made a mistake. Most of the hardest bugs in computing are this story in disguise.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The race"
+    },
+    {
+      "type": "prose",
+      "text": "Adding one to a shared counter is three steps: load, add, store. If another thread runs in between, one update is lost."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Two threads count to n",
+        "params": [
+          {
+            "key": "p",
+            "label": "chance of a switch at each step (%)",
+            "control": "range",
+            "min": 0,
+            "max": 50,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "k",
+            "label": "threads",
+            "control": "range",
+            "min": 2,
+            "max": 8,
+            "step": 1,
+            "default": 2
+          },
+          {
+            "key": "lock",
+            "label": "with a lock",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          },
+          {
+            "key": "seed",
+            "label": "other luck",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "lost-updates",
+          "xLabel": "increments by each",
+          "yLabel": "the counter"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Such a bug may show once in a million runs, never while you watch, and on the customer's machine every Tuesday. A test that passes proves nothing. You must reason."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import itertools  # all orders\ndef outcomes(threads):\n    \"\"\"Every order in which the steps of the threads can mix, and what the counter is at the end.\"\"\"\n    names = [i for i, t in enumerate(threads) for _ in t]\n    seen = {}\n    for order in set(itertools.permutations(names)):\n        x, reg, at = 0, {}, [0] * len(threads)\n        for i in order:\n            op = threads[i][at[i]]; at[i] += 1\n            if op == \"load\": reg[i] = x\n            elif op == \"add\": reg[i] += 1\n            else: x = reg[i]\n        seen[x] = seen.get(x, 0) + 1\n    return seen\nprint(\"two threads:\", outcomes([[\"load\", \"add\", \"store\"]] * 2))"
+    },
+    {
+      "type": "prose",
+      "text": "Of the 20 possible orders of two threads only 2 give the right answer."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Atomic instructions"
+    },
+    {
+      "type": "prose",
+      "text": "The processor offers a few instructions that read and write in one stroke that nobody can split. The most useful is compare and swap: if the value is still what was read before, replace it, and report whether that happened."
+    },
+    {
+      "type": "code",
+      "lang": "c",
+      "source": "#include <stdatomic.h>\n#include <stdio.h>\n#include <pthread.h>\natomic_int counter = 0;\natomic_flag taken = ATOMIC_FLAG_INIT;\nint plain = 0;\nvoid *work(void *x) {\n    for (int i = 0; i < 1000000; i++) {\n        int old = atomic_load(&counter);\n        while (!atomic_compare_exchange_weak(&counter, &old, old + 1)) { }   /* someone was faster: try again */\n    }\n    for (int i = 0; i < 100000; i++) {\n        while (atomic_flag_test_and_set(&taken)) { }                         /* a spin lock */\n        plain++;\n        atomic_flag_clear(&taken);\n    }\n    return 0;\n}\nint main(void) {\n    pthread_t t[4];\n    for (int i = 0; i < 4; i++) pthread_create(&t[i], 0, work, 0);\n    for (int i = 0; i < 4; i++) pthread_join(t[i], 0);\n    printf(\"%d %d\\n\", atomic_load(&counter), plain);\n}"
+    },
+    {
+      "type": "prose",
+      "text": "It prints 4000000 400000, each time. The second loop is a lock: whoever turns the flag from free to taken may go in. Those who wait burn time. That is fine for a few dozen nanoseconds and terrible for a millisecond."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Locks that sleep"
+    },
+    {
+      "type": "prose",
+      "text": "A proper mutex combines both. First try the atomic instruction. That succeeds nearly always and costs some 20 ns without any help from the kernel. Only if the lock is taken, ask the kernel to put you to sleep until it is freed. On Linux the call is futex, for fast user-space mutex, and the difficult part is not to fall asleep just after the wake-up call."
+    },
+    {
+      "type": "prose",
+      "text": "What must a lock promise? Never two inside. If it is free and someone wants in, someone gets in. And nobody waits for ever."
+    },
+    {
+      "type": "prose",
+      "text": "How large should the locked part be? One big lock is simple, and lets nobody work side by side. Many small ones are fast and easy to get wrong. Linux began with one lock around the whole kernel, and took from 1996 to 2011 to get rid of it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Deadlock"
+    },
+    {
+      "type": "prose",
+      "text": "Thread 1 holds A and wants B. Thread 2 holds B and wants A. Both wait for ever."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/operating-systems/deadlock.svg",
+      "alt": "A square of arrows. Thread 1 holds lock A, lock B is wanted by thread 1 and held by thread 2, which wants lock A. The arrows form a circle.",
+      "caption": "A circle of waiting. No one can move."
+    },
+    {
+      "type": "prose",
+      "text": "Four things must come together (Coffman, 1971): only one can hold a thing, one holds something while waiting for more, nothing can be taken away, and the waiting forms a circle. Break any one of them. The usual way is the last: give all locks an order and always take them in that order. Then no circle can close, because each arrow points upward."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def first_circle(holds, wants):\n    \"\"\"Does the waiting form a circle? holds: lock -> thread, wants: thread -> lock.\"\"\"\n    for start in wants:\n        seen, t = [], start\n        while t in wants and t not in seen: seen.append(t); t = holds.get(wants[t])\n        if t in seen: return seen[seen.index(t):]\nprint(first_circle({\"A\": 1, \"B\": 2, \"C\": 3}, {1: \"B\", 2: \"C\", 3: \"A\"}))\nprint(first_circle({\"A\": 1, \"B\": 2, \"C\": 3}, {1: \"B\", 2: \"C\"}))"
+    },
+    {
+      "type": "prose",
+      "text": "Databases let circles happen, look for them, and throw one of the parties out."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Waiting for something"
+    },
+    {
+      "type": "prose",
+      "text": "Often a thread waits not for a lock but for a state: there is something in the queue. Looking again and again wastes time. A condition variable lets a thread give up the lock and fall asleep in one step."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import threading, collections\nclass Buffer:\n    def __init__(self, size): self.q, self.size, self.c = collections.deque(), size, threading.Condition()\n    def put(self, x):\n        with self.c:\n            while len(self.q) == self.size: self.c.wait()      # while, not if\n            self.q.append(x); self.c.notify_all()\n    def get(self):\n        with self.c:\n            while not self.q: self.c.wait()\n            x = self.q.popleft(); self.c.notify_all(); return x\nb, got = Buffer(3), []\ndef make(k):\n    for i in range(500): b.put(k * 1000 + i)\ndef take():\n    for _ in range(500): got.append(b.get())\nT = [threading.Thread(target=make, args=(k,)) for k in range(4)] + [threading.Thread(target=take) for _ in range(4)]\n[t.start() for t in T]; [t.join() for t in T]\nprint(len(got), \"items, all different:\", len(set(got)) == 2000)"
+    },
+    {
+      "type": "prose",
+      "text": "Why while and not if? Between the call that wakes you and the moment you run, another may have taken the item. The rule has no exceptions: after waking, look again. An older tool for the same is Dijkstra's semaphore, a counter that one can lower only while it is above zero."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Memory that lies"
+    },
+    {
+      "type": "prose",
+      "text": "Thread 1 writes data, then sets a flag. Thread 2 sees the flag and reads the data. On many machines it may read the old data. Both the compiler and the processor reorder memory accesses, if one thread alone cannot tell. x86 lets only a store be overtaken by a later load. ARM and RISC-V allow nearly everything."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Order",
+        "Promise"
+      ],
+      "rows": [
+        [
+          "Relaxed",
+          "Only that this one access is not torn"
+        ],
+        [
+          "Release, for the store of the flag",
+          "All writes before it are visible to whoever sees this one"
+        ],
+        [
+          "Acquire, for the load of the flag",
+          "Whoever sees the flag also sees all that was written before that release"
+        ],
+        [
+          "Sequentially consistent",
+          "All threads agree on one order of everything. The default in C and C++"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Locks contain the right orders. So if every shared thing is guarded by a lock, you never need to think of this. In C a data race without locks or atomics makes the whole program meaningless by definition. Rust refuses to compile it."
+    },
+    {
+      "type": "callout",
+      "text": "Share little, and change less. A value that never changes needs no lock. Neither does one that only a single thread can see. Pass messages, and keep locks for the rest."
+    },
+    {
+      "type": "problem",
+      "title": "Chance",
+      "text": "How many ways can the three steps of two threads be mixed?",
+      "solution": [
+        "Choose which 3 of the 6 places belong to the first."
+      ],
+      "answer": "20."
+    },
+    {
+      "type": "problem",
+      "title": "Philosophers",
+      "text": "Five philosophers sit at a round table with one fork between each two. Each takes the left fork, then the right. What goes wrong, and what is the smallest cure?",
+      "solution": [],
+      "answer": "All take the left at once and wait for ever. Let one of them take the right first, or number the forks and always take the lower number first. Then no circle can close."
+    },
+    {
+      "type": "problem",
+      "title": "Is it right?",
+      "text": "A thread checks without a lock whether an object exists, and only if not takes the lock and creates it. Is this safe?",
+      "solution": [],
+      "answer": "Not with plain variables: another thread may see the pointer before it sees the finished object. Check again inside the lock, and publish the pointer with release and read it with acquire."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Herlihy, M. et al. (2020), The Art of Multiprocessor Programming, 2nd ed.; Dijkstra, E. W. (1965), Cooperating sequential processes; Coffman, E. G., Elphick, M. & Shoshani, A. (1971), System deadlocks, ACM Computing Surveys 3, 67; Drepper, U. (2011), Futexes Are Tricky; McKenney, P. E. (2024), Is Parallel Programming Hard, And, If So, What Can You Do About It?; Lamport, L. (1979), How to make a multiprocessor computer that correctly executes multiprocess programs, IEEE Trans. Comput. C-28, 690."
+    }
+  ]
+}

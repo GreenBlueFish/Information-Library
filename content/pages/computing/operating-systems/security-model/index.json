@@ -1,0 +1,256 @@
+{
+  "title": "The Security Model",
+  "intro": "A lock on a door is no use if the window is open, and none at all if the thief is let in by the butler. Operating systems have good locks. Nearly all break-ins come through a program that has more power than it needs and does what a stranger tells it.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who may do what"
+    },
+    {
+      "type": "prose",
+      "text": "Butler Lampson drew it in 1971 as a table: subjects down the side, objects across the top, and in each cell the permitted actions. The table is far too large to store, so systems keep it in one of two ways."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Stored",
+        "Question it answers fast",
+        "Example"
+      ],
+      "rows": [
+        [
+          "Access lists",
+          "With the object: who may use me?",
+          "Who can read this file?",
+          "Unix permissions, Windows"
+        ],
+        [
+          "Capabilities",
+          "With the subject: tickets that a program holds",
+          "What can this program do?",
+          "File descriptors, seL4, the permissions of phone apps"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Unix is thrifty: each file has an owner, a group, and nine bits."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def may(mode, owner, group, uid, gids, want):\n    \"\"\"The Unix rule. Only the first class that fits counts.\"\"\"\n    if uid == 0: return want != \"x\" or bool(mode & 0o111)\n    shift = 6 if uid == owner else 3 if group in gids else 0\n    return bool(mode >> shift & {\"r\": 4, \"w\": 2, \"x\": 1}[want])\nprint(\"rw-r----- : owner writes\", may(0o640, 1000, 50, 1000, [50], \"w\"), \", group writes\", may(0o640, 1000, 50, 1001, [50], \"w\"), \", others read\", may(0o640, 1000, 50, 1002, [7], \"r\"))\nprint(\"---rwxrwx : the owner alone is shut out:\", may(0o077, 1000, 50, 1000, [50], \"r\"), may(0o077, 1000, 50, 1002, [7], \"r\"))"
+    },
+    {
+      "type": "prose",
+      "text": "User number 0, root, may do nearly everything. That is the weak point: any program that runs as root is a master key."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The confused butler"
+    },
+    {
+      "type": "prose",
+      "text": "A compiler was allowed to write to a file with accounts, for billing. A user asked it to write its output to that very file. The compiler had the right, the user did not, and the accounts were gone. Norm Hardy described this in 1988 as the confused deputy. The compiler used its own authority on somebody else's behalf. Had the user passed an open file, a ticket, and not a name, it could not have happened."
+    },
+    {
+      "type": "prose",
+      "text": "The same mistake is behind much of today's trouble: web servers tricked into fetching internal pages, and programs with set-user-ID that are fed odd arguments. It is also the core of tricking an AI assistant with a text it was only meant to read."
+    },
+    {
+      "type": "prose",
+      "text": "A cousin is the gap between check and use. A program checks whether you may read a file, then opens it. In between, you swap the file for a link to a secret one. Cure: open first, then check what you have opened."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The ways in"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Example",
+        "Wall"
+      ],
+      "rows": [
+        [
+          "Writing past the end of a buffer",
+          "Overwrite the return address, jump to your own code",
+          "Pages that are never both writable and executable"
+        ],
+        [
+          "Reusing code that is there",
+          "Chain snippets that end in return (ROP)",
+          "Load everything at random addresses (ASLR), shadow stacks in the processor"
+        ],
+        [
+          "Using memory after it was freed",
+          "A new object lies where the old one was",
+          "Languages that forbid it (#/computing/compilers/types)"
+        ],
+        [
+          "Stolen password or tricked person",
+          "No bug needed",
+          "Second factor, hardware keys"
+        ],
+        [
+          "Poisoned update or library",
+          "You install it yourself",
+          "Signatures, builds that can be repeated, few dependencies"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "About two thirds of serious holes in large C and C++ programs have been errors with memory. In Android their share fell from three quarters in 2019 to under a fifth in 2025, mainly because new code was written in Rust, Kotlin and Java. Old code has fewer and fewer bugs as it is mended. New code brings new ones. So it matters most in which language new code is written."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Guessing an address",
+        "params": [
+          {
+            "key": "bits",
+            "label": "random bits",
+            "control": "range",
+            "min": 8,
+            "max": 40,
+            "step": 1,
+            "default": 28
+          },
+          {
+            "key": "fork",
+            "label": "after a miss",
+            "control": "select",
+            "options": [
+              "addresses stay",
+              "all new"
+            ],
+            "default": "all new"
+          },
+          {
+            "key": "n",
+            "label": "your tries (power of ten)",
+            "control": "range",
+            "min": 0,
+            "max": 12,
+            "step": 0.1,
+            "default": 6
+          }
+        ],
+        "config": {
+          "sim": "aslr-guess",
+          "xLabel": "tries (power of ten)",
+          "yLabel": "chance to have hit (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Random addresses only slow an attacker down, and one leaked pointer ends them."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Less power"
+    },
+    {
+      "type": "prose",
+      "text": "Give each program only what it needs (Saltzer and Schroeder, 1975). In practice:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Capabilities in the Linux sense: root's power is cut into some forty pieces. A web server needs only the one for low port numbers.",
+        "Filters on system calls (seccomp). A program that decodes pictures needs read, write and exit.",
+        "Mandatory rules (SELinux, AppArmor) that even root cannot set aside.",
+        "Separate processes. A browser's page runs in one with no rights at all, and asks another for each file."
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import ctypes, os, signal, sys\ndef strict(work):\n    \"\"\"Run work() in a child that may only read, write and exit (Linux only).\"\"\"\n    r, w = os.pipe(); sys.stdout.flush()\n    pid = os.fork()\n    if pid == 0:\n        libc = ctypes.CDLL(None); leave = libc.syscall; number = 60 if os.uname().machine == \"x86_64\" else 93\n        libc.prctl(22, 1)                       # PR_SET_SECCOMP, strict mode. There is no way back\n        work(w); leave(number, 0)\n    os.close(w); data = os.read(r, 100); _, st = os.waitpid(pid, 0)\n    return data, \"killed by the kernel\" if os.WIFSIGNALED(st) and os.WTERMSIG(st) == signal.SIGKILL else \"ended well\"\nprint(strict(lambda w: os.write(w, b\"2 + 2 = 4\")))\nprint(strict(lambda w: os.open(\"/etc/passwd\", os.O_RDONLY)))"
+    },
+    {
+      "type": "prose",
+      "text": "The second child asked for a file, and that was its last act."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Leaks through time"
+    },
+    {
+      "type": "prose",
+      "text": "In January 2018 it became known that walls can be right in logic and leak in physics. A processor guesses what comes next and works ahead. If the guess was wrong, it throws the results away. But the cache still remembers which address was touched, and one can measure that, since cached data comes faster."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Name",
+        "Trick",
+        "Cure"
+      ],
+      "rows": [
+        [
+          "Meltdown",
+          "Read kernel memory ahead of the check, and leave a trace in the cache",
+          "Do not map the kernel while programs run. Fixed in later processors"
+        ],
+        [
+          "Spectre",
+          "Train the guessing hardware so that a victim touches its own secret",
+          "Barriers, new guessing hardware, one site for each process. No complete cure"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "New relatives are found every year. The lesson is general: a system leaks through anything that depends on a secret and can be measured, be it time, power or sound."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How sure can you be?"
+    },
+    {
+      "type": "prose",
+      "text": "Security is not a feature that one adds. Keep the part that must be trusted small. Assume that each wall will fall, and have another behind it. Update quickly: most attacks use holes for which the cure is already out."
+    },
+    {
+      "type": "problem",
+      "title": "Nine bits",
+      "text": "A file has mode 754. Who may do what?",
+      "solution": [],
+      "answer": "The owner all. The group reads and runs. All others only read."
+    },
+    {
+      "type": "problem",
+      "title": "Guess",
+      "text": "Addresses have 16 random bits, and the server starts a fresh copy with the same addresses after each crash. How many tries does an attacker need on average? And if addresses are drawn anew each time?",
+      "solution": [
+        "Going through 65,536 values, half on average. With new ones each time the expected number is 65,536."
+      ],
+      "answer": "About 33,000, and 65,536. Either way seconds or minutes: 16 bits are too few."
+    },
+    {
+      "type": "problem",
+      "title": "Why not check first?",
+      "text": "A program running as root checks with access() whether you may write to a file, then opens it. What can you do?",
+      "solution": [],
+      "answer": "Between the two calls, replace the file by a link to /etc/passwd. The check was about the old file, the open is about the new."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Lampson, B. W. (1971), Protection, Proc. 5th Princeton Symp.; Saltzer, J. H. & Schroeder, M. D. (1975), The protection of information in computer systems, Proc. IEEE 63, 1278; Hardy, N. (1988), The confused deputy, ACM Operating Systems Review 22(4), 36; Lipp, M. et al. (2018), Meltdown, USENIX Security; Kocher, P. et al. (2019), Spectre attacks, IEEE S&P; Google Security Blog (13 November 2025), Rust in Android: move fast and fix things; Shacham, H. (2007), The geometry of innocent flesh on the bone, CCS '07."
+    }
+  ]
+}

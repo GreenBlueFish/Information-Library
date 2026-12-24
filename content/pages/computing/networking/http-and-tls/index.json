@@ -1,0 +1,218 @@
+{
+  "title": "HTTP and TLS",
+  "intro": "In 1991 the whole protocol of the Web fitted into one line: GET, a space, a path. The server sent the page and hung up. All that has been added since, and it is a great deal, answers three questions: how to ask for less, how to ask faster, and how to be sure who is answering.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A request"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import socket, threading\ndef serve(s):\n    c, _ = s.accept()\n    with c:\n        ask = b\"\"\n        while b\"\\r\\n\\r\\n\" not in ask: ask += c.recv(1000)\n        method, path, _ = ask.split(b\"\\r\\n\")[0].decode().split(\" \")\n        body = (\"<h1>You asked for %s</h1>\" % path).encode() if path != \"/secret\" else b\"no\"\n        state = \"200 OK\" if path != \"/secret\" else \"403 Forbidden\"\n        c.sendall((\"HTTP/1.1 %s\\r\\nContent-Type: text/html\\r\\nContent-Length: %d\\r\\nConnection: close\\r\\n\\r\\n\" % (state, len(body))).encode() + body)\nfor path in (\"/tea\", \"/secret\"):\n    s = socket.create_server((\"127.0.0.1\", 0)); threading.Thread(target=serve, args=(s,)).start()\n    with socket.create_connection(s.getsockname()) as c:\n        c.sendall((\"GET %s HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n\" % path).encode())\n        got = b\"\"\n        while part := c.recv(1000): got += part\n    head, body = got.decode().split(\"\\r\\n\\r\\n\"); print(head.split(\"\\r\\n\")[0], \"|\", body)"
+    },
+    {
+      "type": "prose",
+      "text": "A complete web server in ten lines. Point a browser at one like it and you will see your page. The real ones differ in what they do when something goes wrong."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Means",
+        "May be repeated safely?"
+      ],
+      "rows": [
+        [
+          "GET",
+          "Give me this",
+          "Yes, it changes nothing"
+        ],
+        [
+          "PUT",
+          "Put this there",
+          "Yes, twice is like once"
+        ],
+        [
+          "DELETE",
+          "Take this away",
+          "Yes"
+        ],
+        [
+          "POST",
+          "Do something with this",
+          "No"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The answer begins with a number:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Status",
+        "Means"
+      ],
+      "rows": [
+        [
+          "2xx",
+          "It worked. 200 OK, 204 nothing to say"
+        ],
+        [
+          "3xx",
+          "Look elsewhere. 301 for good, 304 you have it already"
+        ],
+        [
+          "4xx",
+          "The client made a mistake. 401 who are you, 403 not you, 404 not here, 429 too often"
+        ],
+        [
+          "5xx",
+          "The server made a mistake. 500, 502 the one behind it failed, 503 too busy"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "HTTP remembers nothing between requests. So the server hands out a cookie, a short text that the browser sends along next time. That is how you stay logged in, and how you are followed across sites. A cookie for a login should be marked HttpOnly (scripts cannot read it), Secure (only encrypted) and SameSite (other sites cannot make your browser send it)."
+    },
+    {
+      "type": "prose",
+      "text": "The best request is one that is not made. With each answer the server may say how long it stays good (Cache-Control: max-age), and give it a mark (ETag). Later the browser asks: do you have anything newer than this mark? If not, 304 and no content. Copies also stand near you, in the racks of content delivery networks. For most of what you see, no packet crosses an ocean."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three versions"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Version",
+        "Year",
+        "New",
+        "Share of requests in November 2026"
+      ],
+      "rows": [
+        [
+          "1.1",
+          "1997",
+          "Many requests over one connection, one after the other",
+          "About 27%"
+        ],
+        [
+          "2",
+          "2015",
+          "All mixed over one connection, headers compressed",
+          "52%"
+        ],
+        [
+          "3",
+          "2022",
+          "The same over QUIC (#/computing/networking/udp-and-quic)",
+          "21%"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "What one says did not change: methods, codes and headers are the same. Only how it travels changed. The figures are for the network of Cloudflare."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The handshake"
+    },
+    {
+      "type": "prose",
+      "text": "HTTPS is HTTP inside TLS. In version 1.3 (2018) it takes one round trip."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/networking/tls.svg",
+      "alt": "Client and server with time running down. The client sends its hello with random numbers, ciphers and a key share. The server answers with its key share, and already encrypted its certificate, a signature and finished. The client sends finished and the first request together.",
+      "caption": "From the second message on everything is encrypted."
+    },
+    {
+      "type": "list",
+      "items": [
+        "Both throw dice and send each other half of a key agreement (Diffie-Hellman). From the two halves both compute the same secret, and a listener cannot (#/computing/cryptography/elliptic-curves).",
+        "The server shows its certificate, and signs everything said so far with the key that belongs to it. So it proves that it is the owner, and that no one has changed a word.",
+        "Keys for both directions are derived from the secret. Everything after is encrypted and protected against change (#/computing/cryptography/stream-ciphers-and-aead)."
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hashlib, hmac, secrets\nP, G = 2 ** 255 - 19, 2                                       # a toy group. Real ones use elliptic curves\ndef half(): x = secrets.randbelow(P); return x, pow(G, x, P)\ndef derive(secret, talk, label): return hmac.new(hashlib.sha256(str(secret).encode() + talk).digest(), label, \"sha256\").digest()\ndef seal(key, n, text):\n    pad = hashlib.shake_256(key + bytes([n])).digest(len(text)); c = bytes(a ^ b for a, b in zip(text, pad))\n    return c + hmac.new(key, bytes([n]) + c, \"sha256\").digest()[:16]\ndef unseal(key, n, box):\n    c, tag = box[:-16], box[-16:]\n    if not hmac.compare_digest(tag, hmac.new(key, bytes([n]) + c, \"sha256\").digest()[:16]): raise ValueError(\"someone changed this\")\n    return bytes(a ^ b for a, b in zip(c, hashlib.shake_256(key + bytes([n])).digest(len(c))))\na, A = half(); b, B = half()                                   # client and server throw dice, A and B are sent openly\ntalk = hashlib.sha256(str((A, B)).encode()).digest()\nclient, server = derive(pow(B, a, P), talk, b\"c to s\"), derive(pow(A, b, P), talk, b\"c to s\")\nbox = seal(client, 0, b\"GET /tea\"); print(\"same key:\", client == server, \" the server reads:\", unseal(server, 0, box))\ntry: unseal(server, 0, bytes([box[0] ^ 1]) + box[1:])\nexcept ValueError as e: print(\"one bit flipped:\", e)"
+    },
+    {
+      "type": "prose",
+      "text": "This shows the shape. It is a toy: without the certificate, someone in the middle could shake hands with both."
+    },
+    {
+      "type": "prose",
+      "text": "Because the dice are thrown anew for each connection, nobody who steals the server's key later can read what was recorded earlier. This is forward secrecy. A quantum computer could break the exchange, though. So browsers now add a second one, ML-KEM, that is thought to resist it. In December 2026, 73% of the connections that people made to Cloudflare had it. In November new theoretical attacks on this family of methods were published. Experts agree that they do not threaten the keys in use (#/computing/cryptography/lattices-and-post-quantum)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Whom do you trust?"
+    },
+    {
+      "type": "prose",
+      "text": "A certificate says: this key belongs to this name, signed by someone. Your system holds a list of some 150 roots whose signatures it accepts. Any of them can vouch for any site. That is the weak point. In 2011 a Dutch one, DigiNotar, was broken into, false certificates for Google appeared in Iran, and the company was gone within weeks."
+    },
+    {
+      "type": "prose",
+      "text": "Since then each certificate must be entered in public logs that nobody can change unseen (certificate transparency). So the owner of a name can see if one was issued that he did not ask for."
+    },
+    {
+      "type": "prose",
+      "text": "Certificates also live shorter and shorter, since calling back a stolen one never worked well. The limit has been 200 days since March 2026 and falls to 100 in 2027 and 47 in 2029. That can only be done by machines. Let's Encrypt gives them out free: you prove that you control the name, by putting a given text on the site or into the DNS."
+    },
+    {
+      "type": "callout",
+      "text": "The lock in the browser says: nobody between you and this name can read or change anything. It does not say that the name belongs to someone honest."
+    },
+    {
+      "type": "prose",
+      "text": "What can someone on the way still see? The two addresses, how much and when, and usually the name of the site, which the client says openly in its first message. A newer extension hides that too (Encrypted Client Hello). It needs a key from the DNS."
+    },
+    {
+      "type": "problem",
+      "title": "Codes",
+      "text": "Which status fits: the page has moved for good, the server behind the proxy does not answer, you are logged in but may not see this?",
+      "solution": [],
+      "answer": "301, 502 (or 504 if it is too slow), 403."
+    },
+    {
+      "type": "problem",
+      "title": "Repeat",
+      "text": "A connection breaks after you sent a request, before the answer. Which may your program simply send again?",
+      "solution": [],
+      "answer": "GET, PUT and DELETE. For POST you do not know whether it was done. Good interfaces let you send a number of your own along, so that the server recognises a repeat."
+    },
+    {
+      "type": "problem",
+      "title": "In the middle",
+      "text": "Someone between you and the server passes on the key exchange but puts in his own halves. Where does it fail?",
+      "solution": [],
+      "answer": "At the signature. The server signs the whole talk as it saw it, with your half as it arrived. You check it against the talk as you saw it. The two differ, and he cannot sign for the server."
+    },
+    {
+      "type": "problem",
+      "title": "How often?",
+      "text": "How many renewals a year does a certificate with 47 days need, if one renews after two thirds of its life?",
+      "solution": [],
+      "answer": "About every 31 days, 12 a year."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Fielding, R., Nottingham, M. & Reschke, J. (2022), RFC 9110: HTTP semantics; Bishop, M. (2022), RFC 9114: HTTP/3; Rescorla, E. (2018), RFC 8446: TLS 1.3; Laurie, B. (2014), Certificate transparency, CACM 57(10), 40; CA/Browser Forum (2025), Ballot SC-081v3; Cloudflare (December 2026), 2026 Radar Year in Review; Barnes, R. et al. (2019), RFC 8555: ACME; Grigorik, I. (2013), High Performance Browser Networking."
+    }
+  ]
+}

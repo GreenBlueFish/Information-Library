@@ -1,0 +1,245 @@
+{
+  "title": "Interpreters and Just-in-Time Compilers",
+  "intro": "A browser gets a megabyte of JavaScript and must show something at once. There is no time to compile it all well, and no one knows the types. So it starts by interpreting, watches what happens, and rewrites the busy parts into machine code while they run. Within seconds a language without any declared types runs within a few times the speed of C, sometimes half.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three ways to run a tree"
+    },
+    {
+      "type": "prose",
+      "text": "Say a program computes (x + 2) * x. The simplest interpreter walks the tree and asks at each node what kind it is. Better: first write the tree out as a row of simple orders for an imaginary machine, the bytecode. Most use a stack: push things, and let each operation take the top two and put back one."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/compilers/bytecode.svg",
+      "alt": "On the left the tree of (x + 2) * x. In the middle the bytecode: load x, load 2, add, load x, multiply. On the right the stack after each step for x equal to 5: 5, then 5 2, then 7, then 7 5, then 35.",
+      "caption": "A tree, its bytecode, and the stack for x = 5."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import time\ntree = (\"*\", (\"+\", \"x\", 2), \"x\")\ndef walk(t, x):\n    if t == \"x\": return x\n    if isinstance(t, int): return t\n    a, b = walk(t[1], x), walk(t[2], x)\n    return a + b if t[0] == \"+\" else a * b\ndef flatten(t):\n    if t == \"x\": return [(\"X\", 0)]\n    if isinstance(t, int): return [(\"C\", t)]\n    return flatten(t[1]) + flatten(t[2]) + [(t[0], 0)]\ndef run(code, x):\n    s = []\n    for op, arg in code:\n        if op == \"X\": s.append(x)\n        elif op == \"C\": s.append(arg)\n        else: b = s.pop(); s[-1] = s[-1] + b if op == \"+\" else s[-1] * b\n    return s[0]\ndef closures(t):\n    if t == \"x\": return lambda x: x\n    if isinstance(t, int): return lambda x: t\n    a, b = closures(t[1]), closures(t[2])\n    return (lambda x: a(x) + b(x)) if t[0] == \"+\" else (lambda x: a(x) * b(x))\ndef source(t): return str(t) if not isinstance(t, tuple) else \"(%s%s%s)\" % (source(t[1]), t[0], source(t[2]))\ncode, fn, real = flatten(tree), closures(tree), eval(\"lambda x: \" + source(tree))\nprint(code); times = {}\nfor name, f in ((\"walk the tree\", lambda x: walk(tree, x)), (\"bytecode\", lambda x: run(code, x)), (\"closures\", fn), (\"let Python compile it\", real)):\n    t = time.perf_counter(); ok = all(f(x) == (x + 2) * x for x in range(30000)); times[name] = time.perf_counter() - t; print(\"%-22s right: %s\" % (name, ok))\nprint(\"fastest:\", min(times, key=times.get))"
+    },
+    {
+      "type": "prose",
+      "text": "You can see Python's own bytecode with import dis; dis.dis(f). Lua and Android use imaginary registers and not a stack: fewer orders, each a little longer."
+    },
+    {
+      "type": "prose",
+      "text": "In a real interpreter written in C most time goes not into the work but into finding out what to do next: fetch the order, jump to its piece of code. The processor must guess that jump. Python 3.14 made its interpreter a few per cent faster just by arranging these jumps better."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Making machine code"
+    },
+    {
+      "type": "prose",
+      "text": "A just-in-time compiler writes bytes into memory, marks the page as executable, and jumps there. That is all."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import ctypes, mmap, platform\ndef native(tree):\n    \"\"\"Compile an expression in x to x86-64. The argument is in rdi, the result in rax.\"\"\"\n    out = bytearray()\n    def go(t):\n        if t == \"x\": out.extend(b\"\\x57\")                                    # push rdi\n        elif isinstance(t, int): out.extend(b\"\\x68\" + t.to_bytes(4, \"little\", signed=True))   # push number\n        else:\n            go(t[1]); go(t[2]); out.extend(b\"\\x59\\x58\")                      # pop rcx; pop rax\n            out.extend(b\"\\x48\\x01\\xc8\" if t[0] == \"+\" else b\"\\x48\\x0f\\xaf\\xc1\"); out.extend(b\"\\x50\")   # add or imul; push rax\n    go(tree); out.extend(b\"\\x58\\xc3\")                                        # pop rax; ret\n    page = mmap.mmap(-1, 4096, prot=mmap.PROT_READ | mmap.PROT_WRITE | mmap.PROT_EXEC); page.write(bytes(out))\n    f = ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_long)(ctypes.addressof(ctypes.c_char.from_buffer(page))); f.page = page\n    return f, out\nif platform.machine() == \"x86_64\" and platform.system() == \"Linux\":\n    f, code = native((\"*\", (\"+\", \"x\", 2), \"x\"))\n    print(code.hex(\" \")); print([f(x) for x in (0, 1, 5, 1000)])\nelse: print(\"this sample writes code for x86-64 under Linux only\")"
+    },
+    {
+      "type": "prose",
+      "text": "Twenty-two bytes. A better compiler would need no stack and about half of them."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Guessing types"
+    },
+    {
+      "type": "prose",
+      "text": "In JavaScript a + b may add numbers, join strings or call a function of yours. Checking each time is slow. But at one place in a program, the types are nearly always the same. So:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Watch. At each place, note which types come by. For reading a field, note the shape of the object and where the field was. Next time compare the shape and take it directly. This is an inline cache, from Smalltalk in 1984.",
+        "Bet. Compile code for the types seen, with a quick check in front.",
+        "Fall back. If the check fails, throw the code away, rebuild the state of the interpreter at this very point, and go on there. This is deoptimisation, from Self in 1992."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "So the compiler may assume things that are not certain, which a compiler ahead of time never may. This is how a JIT can sometimes beat it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Warming up"
+    },
+    {
+      "type": "prose",
+      "text": "Compiling well takes time. So there are several levels."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Which way is quickest?",
+        "params": [
+          {
+            "key": "work",
+            "label": "one call, interpreted (µs)",
+            "control": "range",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "default": 20
+          },
+          {
+            "key": "base",
+            "label": "quick compiler (ms)",
+            "control": "range",
+            "min": 0.1,
+            "max": 10,
+            "step": 0.1,
+            "default": 0.5
+          },
+          {
+            "key": "opt",
+            "label": "good compiler (ms)",
+            "control": "range",
+            "min": 1,
+            "max": 200,
+            "step": 1,
+            "default": 30
+          },
+          {
+            "key": "gain",
+            "label": "good code is faster by",
+            "control": "range",
+            "min": 5,
+            "max": 100,
+            "step": 1,
+            "default": 40
+          },
+          {
+            "key": "n",
+            "label": "your calls (power of ten)",
+            "control": "range",
+            "min": 0,
+            "max": 7,
+            "step": 0.1,
+            "default": 4
+          }
+        ],
+        "config": {
+          "sim": "jit-warmup",
+          "xLabel": "calls (power of ten)",
+          "yLabel": "total time (ms, power of ten)",
+          "yMin": -3.0,
+          "yMax": 6.0
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Level in V8 (Chrome, Node.js)",
+        "What"
+      ],
+      "rows": [
+        [
+          "Ignition",
+          "Interpreter for bytecode"
+        ],
+        [
+          "Sparkplug",
+          "Quick machine code, one order after another"
+        ],
+        [
+          "Maglev",
+          "SSA, some optimisation"
+        ],
+        [
+          "TurboFan",
+          "All the stops pulled out"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A function called once should be interpreted. One called a million times deserves the best. Counters decide. Do not measure the first second of a Java or JavaScript program if you want to know how fast it is."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who does what"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "System",
+        "Way"
+      ],
+      "rows": [
+        [
+          "CPython",
+          "Interpreter that specialises its bytecode for the types it sees, since 3.11. A small JIT, still marked experimental in 3.15 of October 2026, adds 7 to 12%"
+        ],
+        [
+          "PyPy",
+          "Records the path that a hot loop takes and compiles it. Often 3 times faster than CPython or more"
+        ],
+        [
+          "Java HotSpot",
+          "Interpreter, C1, C2"
+        ],
+        [
+          "Lua: LuaJIT",
+          "One person's masterpiece, by Mike Pall"
+        ],
+        [
+          "WebAssembly",
+          "Types are known, so it is compiled at once, quickly, then again, well"
+        ],
+        [
+          "GraalVM",
+          "Give it an interpreter for your language and it derives a compiler"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The last line sounds like magic and is a theorem. Yoshihiko Futamura saw in 1971: if you have a program that specialises other programs to a part of their input, then specialising an interpreter to a source program gives a compiled program. Specialising the specialiser to the interpreter gives a compiler."
+    },
+    {
+      "type": "callout",
+      "text": "Pages that are both writable and executable are what attackers dream of. Browsers keep them apart, and phones forbid them to most apps. Turning the JIT off costs speed and closes many holes, which is what the lockdown mode of iPhones does."
+    },
+    {
+      "type": "problem",
+      "title": "Stack",
+      "text": "Write the bytecode for a * b + c * d, and say how deep the stack gets.",
+      "solution": [],
+      "answer": "load a, load b, multiply, load c, load d, multiply, add. At most 3."
+    },
+    {
+      "type": "problem",
+      "title": "Break even",
+      "text": "Interpreting takes 20 µs a call. Compiling takes 30 ms, and then a call takes 0.5 µs. From how many calls on does it pay?",
+      "solution": [
+        "30,000 / 19.5."
+      ],
+      "answer": "About 1540."
+    },
+    {
+      "type": "problem",
+      "title": "A bad bet",
+      "text": "A function was compiled for whole numbers. Once in a while it gets a string. What happens, and what if it keeps happening?",
+      "solution": [],
+      "answer": "The check fails, the code is dropped, and the interpreter goes on. After several times the compiler makes a general version, or gives up on the function."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Deutsch, L. P. & Schiffman, A. M. (1984), Efficient implementation of the Smalltalk-80 system, POPL; Hölzle, U., Chambers, C. & Ungar, D. (1992), Debugging optimized code with dynamic deoptimization, PLDI; Futamura, Y. (1971), Partial evaluation of computation process; Bolz, C. F. et al. (2009), Tracing the meta-level: PyPy's tracing JIT compiler, ICOOOLPS; Python documentation, What's New in Python 3.14 and 3.15; V8 documentation, Ignition, Sparkplug, Maglev, TurboFan."
+    }
+  ]
+}

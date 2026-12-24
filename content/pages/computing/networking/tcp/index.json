@@ -1,0 +1,338 @@
+{
+  "title": "TCP",
+  "intro": "The network below loses packets, doubles them and mixes up their order. The program above wants a pipe: what goes in at one end comes out at the other, complete and in order. TCP builds the second from the first. It also does something harder. Millions of senders share the lines of the world, no one is in charge, and yet it does not collapse.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Numbers and answers"
+    },
+    {
+      "type": "prose",
+      "text": "Each byte has a number. The receiver answers with the number of the next byte it expects: I have everything up to here. What is not confirmed in time is sent again. Doubles are recognised by their numbers and dropped. That is all it takes to be reliable."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/networking/handshake.svg",
+      "alt": "Time runs downward between a client and a server. SYN with number 1000, SYN and ACK with number 7000 and acknowledgement 1001, ACK 7001. Then data 1001 to 1500, its acknowledgement 1501, a segment that is lost, a repeat of it, and at the end FIN in both directions.",
+      "caption": "Opening, a loss, and closing."
+    },
+    {
+      "type": "prose",
+      "text": "Three messages open a connection, since both sides must learn the other's first number and know that theirs has arrived. The first numbers are random, so that a stranger cannot guess them and slip in something. A listening server that keeps a note for each half-open connection can be drowned with them (SYN flood). The cure is to keep no note but to hide it in its own first number: a SYN cookie."
+    },
+    {
+      "type": "prose",
+      "text": "How long should one wait before sending again? Too short floods the network, too long wastes time. Van Jacobson's rule of 1988 keeps a running mean of the round-trip time and of its deviation:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{wait} = \\text{mean} + 4 \\cdot \\text{deviation}"
+    },
+    {
+      "type": "prose",
+      "text": "Faster is a hint from the other side. If three answers in a row say I still expect 1501, then 1501 is lost, though later ones arrived. Send it again at once. Modern answers also list which later pieces are there (SACK)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\ndef transfer(data, loss, window, seed=1):\n    \"\"\"Sliding window with cumulative answers and three-duplicate retransmission. Time in ticks, 10 ticks for a round trip.\"\"\"\n    r = random.Random(seed); sent, base, nxt, got, dup, now, last = 0, 0, 0, {}, 0, 0, 0\n    wire, out, expect = [], [], 0\n    while base < len(data):\n        while nxt < min(base + window, len(data)): wire.append((now + 5, \"data\", nxt)); sent += 1; nxt += 1\n        now += 1\n        for w in [w for w in wire if w[0] <= now]:\n            wire.remove(w); _, kind, n = w\n            if r.random() < loss: continue\n            if kind == \"data\":\n                got[n] = data[n]\n                while expect in got: out.append(got.pop(expect)); expect += 1\n                wire.append((now + 5, \"ack\", expect))\n            elif n > base: base, dup, last = n, 0, now; nxt = max(nxt, base)\n            elif n == base:\n                dup += 1\n                if dup == 3: wire.append((now + 5, \"data\", base)); sent += 1; last = now\n        if now - last > 25: wire.append((now + 5, \"data\", base)); sent += 1; last = now; dup = 0\n    return \"\".join(out), now, sent\ntext = \"The quick brown fox jumps over the lazy dog. \" * 10\nfor loss, w in ((0, 1), (0, 20), (0.05, 20), (0.2, 20)):\n    got, ticks, sent = transfer(text, loss, w)\n    print(\"loss %2.0f%%, window %2d: right %s, %4d ticks, %3d sent for %d\" % (100 * loss, w, got == text, ticks, sent, len(text)))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fill the pipe"
+    },
+    {
+      "type": "prose",
+      "text": "If you wait for each answer before you send the next, you use the line for one packet in each round trip. So send many ahead. How many? As many as fit on the way:"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{window} = \\text{bandwidth} \\times \\text{round trip}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What a window and losses allow",
+        "params": [
+          {
+            "key": "bw",
+            "label": "line (Mb/s, power of ten)",
+            "control": "range",
+            "min": 1,
+            "max": 4,
+            "step": 0.1,
+            "default": 3
+          },
+          {
+            "key": "w",
+            "label": "window (kB, power of ten)",
+            "control": "range",
+            "min": 1,
+            "max": 5,
+            "step": 0.1,
+            "default": 1.8
+          },
+          {
+            "key": "p",
+            "label": "loss (%, power of ten)",
+            "control": "range",
+            "min": -5,
+            "max": 1,
+            "step": 0.1,
+            "default": -2
+          },
+          {
+            "key": "at",
+            "label": "your round trip (ms)",
+            "control": "range",
+            "min": 1,
+            "max": 300,
+            "step": 1,
+            "default": 90
+          }
+        ],
+        "config": {
+          "sim": "tcp-ceiling",
+          "xLabel": "round trip (ms, power of ten)",
+          "yLabel": "speed (Mb/s, power of ten)",
+          "yMin": -1.0,
+          "yMax": 4.2
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "On a line with 1 Gb/s and 90 ms that is 11 MB. The original field for the window ends at 64 KB, which allows 5.8 Mb/s, whatever the line can do. A multiplier agreed on at the start (1992) lifts the limit to 1 GB. The receiver also uses this window to say slow down, my buffer is full."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The collapse, and the cure"
+    },
+    {
+      "type": "prose",
+      "text": "In October 1986 the speed between two buildings in Berkeley, 400 yards apart, fell from 32,000 to 40 bits a second. Everyone was repeating lost packets, which filled the queues, which lost more packets. Van Jacobson found that the machines had to slow down by themselves. No one tells them how much room there is. All they see is whether their answers come back."
+    },
+    {
+      "type": "prose",
+      "text": "So each sender keeps a second window. Begin small and double in each round trip (called slow start, though it is anything but slow). After a loss, halve. Then add one packet in each round trip."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One sender on one line",
+        "params": [
+          {
+            "key": "alg",
+            "label": "kind",
+            "control": "select",
+            "options": [
+              "Reno",
+              "CUBIC",
+              "delay-based"
+            ],
+            "default": "Reno"
+          },
+          {
+            "key": "bw",
+            "label": "line (packets in each ms)",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "rtt",
+            "label": "round trip (ms)",
+            "control": "range",
+            "min": 10,
+            "max": 200,
+            "step": 10,
+            "default": 50
+          },
+          {
+            "key": "buf",
+            "label": "queue (share of what fits on the line)",
+            "control": "range",
+            "min": 0.1,
+            "max": 3,
+            "step": 0.1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "tcp-window",
+          "xLabel": "time (s)",
+          "yLabel": "window (packets)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Why halve and add, and not the other way? With two senders on one line, adding moves both by the same amount. Halving takes more from the one who has more. So their shares come together (Chiu and Jain, 1989)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Two senders find their share",
+        "params": [
+          {
+            "key": "a",
+            "label": "first begins with",
+            "control": "range",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "default": 80
+          },
+          {
+            "key": "b",
+            "label": "second begins with",
+            "control": "range",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "dec",
+            "label": "after a loss keep (%)",
+            "control": "range",
+            "min": 10,
+            "max": 90,
+            "step": 5,
+            "default": 50
+          },
+          {
+            "key": "ratio",
+            "label": "second one's round trip is longer (times)",
+            "control": "range",
+            "min": 1,
+            "max": 4,
+            "step": 0.5,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "tcp-fair",
+          "xLabel": "first sender",
+          "yLabel": "second sender",
+          "yMin": 0.0,
+          "yMax": 105.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With unequal round trips the shares are unequal: whoever is near gets more."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Signal",
+        "Way",
+        "Where"
+      ],
+      "rows": [
+        [
+          "Reno (1990)",
+          "Loss",
+          "Halve, add one",
+          "Textbooks"
+        ],
+        [
+          "CUBIC (2008, RFC 9438)",
+          "Loss",
+          "Grows along a cubic curve in time, quickly far from the last limit and gently near it",
+          "The usual one in Linux, Windows and Apple's systems"
+        ],
+        [
+          "BBR (Google, 2016)",
+          "Measured speed and least delay",
+          "Sends as fast as things arrive",
+          "Google, YouTube, many servers"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "For Reno one can work out the speed from the loss rate $p$ (Mathis and others, 1997):"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{speed} \\approx \\frac{1.22 \\cdot \\text{packet size}}{\\text{round trip} \\cdot \\sqrt{p}}"
+    },
+    {
+      "type": "prose",
+      "text": "With 1460 bytes, 90 ms and one loss in 10,000, it is 16 Mb/s, on a line of any size. So over long distances loss is what matters."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Queues that are too good"
+    },
+    {
+      "type": "prose",
+      "text": "A router with a large queue loses few packets. That sounds good and is bad. Senders that slow down only on loss will fill any queue, and then everyone waits behind it. A home line can go from 15 ms to over a second while someone uploads photos. This is bufferbloat. The cure is to drop, or mark, early, when packets have waited too long (CoDel), and to give each conversation a queue of its own ($fq_{codel}$). It helps more than a faster line (#/computing/networking/home-lab)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Small things that bite"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Nagle's rule holds back small packets until the last one is confirmed. The receiver holds back its answer to save packets. Together they can wait for each other for 40 ms or more. Programs that need quick answers switch it off (TCP_NODELAY).",
+        "After closing, one side remembers the connection for a minute, so that late packets do not fall into a new one with the same numbers. A server restarted at once may hear that its address is in use.",
+        "One read does not return one write. TCP has no messages, only bytes. You must mark where each message ends.",
+        "A connection on which nothing is said looks the same whether the other side is silent or dead."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Pipe",
+      "text": "How much is on its way on a line with 100 Mb/s and 40 ms?",
+      "solution": [],
+      "answer": "500 kB."
+    },
+    {
+      "type": "problem",
+      "title": "Ceiling",
+      "text": "A server allows a window of 256 kB. How fast can you load from it at 80 ms?",
+      "solution": [
+        "256,000 · 8 / 0.08."
+      ],
+      "answer": "25.6 Mb/s."
+    },
+    {
+      "type": "problem",
+      "title": "How long?",
+      "text": "A sender begins with 10 packets and doubles. After how many round trips has it sent 1 MB, in packets of 1460 bytes, without loss?",
+      "solution": [
+        "685 packets. 10 + 20 + 40 + … = 10(2^k − 1) ≥ 685."
+      ],
+      "answer": "7. At 90 ms that is 0.63 s, on a line of any speed. That is why small pages matter."
+    },
+    {
+      "type": "problem",
+      "title": "Loss",
+      "text": "A line with 90 ms has a loss of 0.1%. What does Reno reach?",
+      "solution": [
+        "1.22 · 1460 · 8 / (0.09 · 0.0316)."
+      ],
+      "answer": "5 Mb/s."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Cerf, V. & Kahn, R. (1974), A protocol for packet network intercommunication, IEEE Trans. Commun. 22, 637; Jacobson, V. (1988), Congestion avoidance and control, SIGCOMM; Chiu, D.-M. & Jain, R. (1989), Analysis of the increase and decrease algorithms for congestion avoidance, Computer Networks and ISDN Systems 17, 1; Mathis, M. et al. (1997), The macroscopic behavior of the TCP congestion avoidance algorithm, ACM CCR 27(3), 67; Eddy, W. (2022), RFC 9293: TCP; Xu, L. et al. (2023), RFC 9438: CUBIC; Cardwell, N. et al. (2016), BBR, ACM Queue 14(5); Gettys, J. & Nichols, K. (2012), Bufferbloat, CACM 55(1), 57."
+    }
+  ]
+}

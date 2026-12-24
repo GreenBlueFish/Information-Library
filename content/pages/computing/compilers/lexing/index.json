@@ -1,0 +1,156 @@
+{
+  "title": "Lexing",
+  "intro": "To a computer, your program is a row of characters. The first step is to see words in it: this is a name, this a number, this a sign for at least. It sounds trivial, and it takes a good part of a compiler's time, since it is the only step that must look at every single character.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tokens"
+    },
+    {
+      "type": "prose",
+      "text": "The text rate = 3.5 * (x+1) becomes a row of tokens:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Text"
+      ],
+      "rows": [
+        [
+          "name",
+          "rate"
+        ],
+        [
+          "equals",
+          "="
+        ],
+        [
+          "number",
+          "3.5"
+        ],
+        [
+          "star",
+          "*"
+        ],
+        [
+          "open",
+          "("
+        ],
+        [
+          "name",
+          "x"
+        ],
+        [
+          "plus",
+          "+"
+        ],
+        [
+          "number",
+          "1"
+        ],
+        [
+          "close",
+          ")"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Spaces and comments vanish. Each token keeps its line and column, for the error messages."
+    },
+    {
+      "type": "prose",
+      "text": "Which words are allowed is described by regular expressions. A name is a letter or underscore, followed by any number of letters, digits and underscores: [A-Za-z_][A-Za-z0-9_]*."
+    },
+    {
+      "type": "prose",
+      "text": "Two rules settle all doubts. Take the longest match: >= is one token, not two, and iffy is a name, not the word if followed by fy. Among equally long ones the first rule in the list wins, so if is a keyword and not a name."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import re\nRULES = [(\"number\", r\"\\d+(\\.\\d+)?\"), (\"word\", r\"(if|else|while|let|fn)\\b\"), (\"name\", r\"[A-Za-z_]\\w*\"),\n         (\"op\", r\"==|<=|>=|!=|[-+*/=<>(){};,]\"), (\"skip\", r\"[ \\t]+|#.*\"), (\"line\", r\"\\n\")]\nBIG = re.compile(\"|\".join(\"(?P<%s>%s)\" % r for r in RULES))\ndef lex(text):\n    at, line, start, out = 0, 1, 0, []\n    while at < len(text):\n        m = BIG.match(text, at)\n        if not m: raise SyntaxError(\"line %d, column %d: what is %r?\" % (line, at - start + 1, text[at]))\n        if m.lastgroup == \"line\": line += 1; start = m.end()\n        elif m.lastgroup != \"skip\": out.append((m.lastgroup, m.group(), line, at - start + 1))\n        at = m.end()\n    return out\nfor t in lex(\"let iffy = 3.5  # a comment\\nif iffy >= 2 { go(iffy) }\"): print(t[0] + \":\" + t[1], end=\"  \")\nprint()\ntry: lex(\"let a = 1\\nlet b = 2 $ 3\")\nexcept SyntaxError as e: print(e)"
+    },
+    {
+      "type": "prose",
+      "text": "A trap in this program: a Python pattern with bars takes the first alternative that fits, not the longest. So == must stand before =. A true lexer generator does it by the rule."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "From pattern to machine"
+    },
+    {
+      "type": "prose",
+      "text": "How does one check a pattern without trying around? Turn it into a machine with states. Each pattern becomes a small machine that may be in several states at once (Thompson, 1968). Then treat each set of states as one state of a new machine. This one is always in exactly one state, and needs one table look-up for each character."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def nfa(p):\n    \"\"\"Patterns with letters, | ( ) * + ? as a list of states: (letter or None, next states).\"\"\"\n    S = []\n    def new(c=None, *n): S.append([c, list(n)]); return len(S) - 1\n    def alt(i):\n        a, b, i = seq(i)\n        while i < len(p) and p[i] == \"|\":\n            c, d, i = seq(i + 1); a, e = new(None, a, c), new(); S[b][1].append(e); S[d][1].append(e); b = e\n        return a, b, i\n    def seq(i):\n        a = b = new()\n        while i < len(p) and p[i] not in \"|)\":\n            if p[i] == \"(\": c, d, i = alt(i + 1); i += 1\n            else: d = new(); c = new(p[i], d); i += 1\n            if i < len(p) and p[i] in \"*+?\":\n                e = new(); S[d][1].append(e)\n                if p[i] in \"*+\": S[d][1].append(c)\n                c = new(None, c, e) if p[i] in \"*?\" else c\n                d = e; i += 1\n            S[b][1].append(c); b = d\n        return a, b, i\n    a, b, _ = alt(0); return S, a, b\ndef dfa(p, letters):\n    S, a, b = nfa(p)\n    def close(xs):\n        seen, todo = set(xs), list(xs)\n        while todo:\n            letter, nexts = S[todo.pop()]\n            for n in nexts if letter is None else []:                 # steps that need no letter\n                if n not in seen: seen.add(n); todo.append(n)\n        return frozenset(seen)\n    start = close([a]); table, todo = {}, [start]\n    while todo:\n        q = todo.pop()\n        if q in table: continue\n        table[q] = {c: close([n for s in q if S[s][0] == c for n in S[s][1]]) for c in letters}; todo += table[q].values()\n    return table, start, b\ndef accepts(m, text):\n    table, q, end = m\n    for c in text: q = table[q][c]\n    return end in q\nimport itertools, re\np = \"(a|b)*abb?\"\nm = dfa(p, \"ab\")\nprint(len(m[0]), \"states\")\nprint(\"agrees with the library:\", all(accepts(m, \"\".join(w)) == bool(re.fullmatch(p, \"\".join(w))) for n in range(9) for w in itertools.product(\"ab\", repeat=n)))"
+    },
+    {
+      "type": "prose",
+      "text": "Each set can only be one of $2^n$, so the machine is finite, though in bad cases huge: for the pattern the fifth letter from the end is an a, it needs 32 states. In practice it stays small. States that behave alike can be merged. The result, the smallest machine for the pattern, is unique, which also gives a way to decide whether two patterns mean the same."
+    },
+    {
+      "type": "prose",
+      "text": "Why not use the library's method? Because many libraries try one way and back up, which can take exponential time (#/computing/algorithms/strings)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What patterns cannot do"
+    },
+    {
+      "type": "prose",
+      "text": "A machine with finitely many states cannot count without limit. So no regular expression can tell whether brackets match at any depth. Suppose one with $n$ states could. Feed it $n + 1$ opening brackets. By then it has been in some state twice, after $i$ and after $j$ of them. From there on it cannot tell the two cases apart, so it accepts $j$ opening with $i$ closing ones too. That is wrong. For brackets we need the next page (#/computing/compilers/parsing)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Real languages are messier"
+    },
+    {
+      "type": "list",
+      "items": [
+        "In Python the depth of indentation matters. The lexer keeps a stack of depths and makes up tokens for deeper and back.",
+        "In C, a * b; is a product if a is a variable, and declares b as a pointer if a is a type. The lexer must be told by the parser which names are types.",
+        "In C++ before 2011, two closing angle brackets in a row were read as a shift, by the rule of the longest match. People wrote a space between them for years.",
+        "In JavaScript a slash may divide or begin a pattern. It depends on the token before.",
+        "Names may contain letters of all scripts. Then one can hide a Cyrillic а among Latin ones."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Production lexers are mostly written by hand: a big switch on the next character, a loop for names, a small hash table for keywords. They read some hundred megabytes a second."
+    },
+    {
+      "type": "problem",
+      "title": "Longest match",
+      "text": "How does a C lexer cut a+++b?",
+      "solution": [],
+      "answer": "a, ++, +, b. The rule of the longest match decides, whether you meant it or not."
+    },
+    {
+      "type": "problem",
+      "title": "A pattern",
+      "text": "Write a pattern for whole numbers without leading zeros, with an optional minus.",
+      "solution": [],
+      "answer": "-?(0|[1-9][0-9]*)"
+    },
+    {
+      "type": "problem",
+      "title": "Comments",
+      "text": "Why can one pattern describe comments that run from /* to the next */, but not comments that may be nested?",
+      "solution": [],
+      "answer": "The first kind ends at the first closing sign. For nested ones the machine would have to count how deep it is."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Thompson, K. (1968), Regular expression search algorithm, CACM 11, 419; Rabin, M. O. & Scott, D. (1959), Finite automata and their decision problems, IBM J. Res. Dev. 3, 114; Hopcroft, J. E. (1971), An n log n algorithm for minimizing states in a finite automaton; Aho, A. V. et al. (2006), Compilers, 2nd ed., ch. 3; Cox, R. (2007), Regular expression matching can be simple and fast."
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "title": "Intermediate Representation",
+  "intro": "Source code is made for people, machine code for a processor. For thinking about a program neither is good. So compilers translate into a third language that nobody was meant to write: small steps, endless names, no nesting, and every jump in plain sight.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Small steps"
+    },
+    {
+      "type": "prose",
+      "text": "Each instruction does one thing and gives the result a name. Loops and conditions become tests and jumps. A piece of code that is entered only at the top and left only at the bottom is a basic block. Blocks and the jumps between them form the control-flow graph."
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "source                      three-address code\n                            entry: i = 0\nsum = 0                            sum = 0\ni = 0                       test:  t1 = i < n\nwhile i < n:                       if t1 goto body else done\n    sum = sum + i * i       body:  t2 = i * i\n    i = i + 1                      sum = sum + t2\n                                   i = i + 1\n                                   goto test\n                            done:  return sum"
+    },
+    {
+      "type": "prose",
+      "text": "Since most programs spend their time in loops, finding them matters. A block A dominates B if every way from the start to B passes A. An edge that goes back to a block which dominates its start closes a loop. Here the edge from body to test does."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Each name only once"
+    },
+    {
+      "type": "prose",
+      "text": "In the code above, i means different things at different places. That makes every question hard. So give each assignment a new name: i1, i2, i3. Where two ways meet, and the value depends on where one came from, put in a special instruction, φ, that picks the right one."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/compilers/ssa.svg",
+      "alt": "Four blocks. Entry sets i1 to 0 and s1 to 0. It leads to test, where i2 is phi of i1 and i3, s2 is phi of s1 and s3, and t is i2 less than n. From test one arrow leads to body, which computes u, s3 and i3 and goes back to test. The other leads to done, which returns s2.",
+      "caption": "The same loop in static single assignment form."
+    },
+    {
+      "type": "prose",
+      "text": "This is static single assignment, SSA, worked out at IBM in the late 1980s and used by LLVM, GCC, Go, V8 and Java's compiler. Its value: each use of a name points to exactly one place where it was made. The code has become a graph of values, and many clever analyses turn into following an arrow."
+    },
+    {
+      "type": "prose",
+      "text": "Where must φ stand? At the first places where the reach of a definition ends because another way joins. These form its dominance frontier. Simpler is the way of Braun and others (2013): build SSA while reading the code. When a name is asked for in a block, look in the block. If it is not there, ask the blocks before it, and if there are several, make a φ."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class SSA:\n    \"\"\"Braun and others 2013: build SSA directly while walking the blocks.\"\"\"\n    def __init__(self, preds): self.preds, self.defs, self.phi, self.n = preds, {}, {}, {}\n    def write(self, var, block, value): self.defs[var, block] = value\n    def fresh(self, var): self.n[var] = self.n.get(var, 0) + 1; return \"%s%d\" % (var, self.n[var])\n    def read(self, var, block):\n        if (var, block) in self.defs: return self.defs[var, block]\n        p = self.preds[block]\n        if len(p) == 1: v = self.read(var, p[0])\n        else:\n            v = self.fresh(var); self.defs[var, block] = v              # set first: breaks the circle of a loop\n            args = [self.read(var, b) for b in p]\n            real = {a for a in args if a != v}\n            if len(real) == 1: v = real.pop()                            # a phi of one value is no phi\n            else: self.phi[v] = args\n        self.defs[var, block] = v; return v\ns = SSA({\"entry\": [], \"test\": [\"entry\", \"body\"], \"body\": [\"test\"], \"done\": [\"test\"]})\ns.write(\"i\", \"entry\", \"0\"); s.write(\"s\", \"entry\", \"0\"); s.write(\"n\", \"entry\", \"n\")\ni, acc = s.fresh(\"i\"), s.fresh(\"s\")\ns.defs[\"i\", \"body\"], s.defs[\"s\", \"body\"] = i, acc                        # the loop's new values, named in advance\nprint(\"test: t =\", s.read(\"i\", \"test\"), \"<\", s.read(\"n\", \"test\"))\nprint(\"body: u = %s * %s; %s = %s + u; %s = %s + 1\" % ((s.defs[\"i\", \"test\"],) * 2 + (acc, s.read(\"s\", \"test\"), i, s.defs[\"i\", \"test\"])))\nprint(\"done: return\", s.read(\"s\", \"done\"))\nfor v, a in s.phi.items(): print(\"test: %s = phi(%s from entry, %s from body)\" % (v, *a))"
+    },
+    {
+      "type": "prose",
+      "text": "Note that n got no φ: both ways bring the same value."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Asking questions"
+    },
+    {
+      "type": "prose",
+      "text": "Many questions have the same shape: some fact holds at a point if it holds at the points before, or after, and the block changes it in a known way. Write one equation for each block, start with a safe guess, and repeat until nothing changes."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "Direction",
+        "At a meeting of ways",
+        "Used for"
+      ],
+      "rows": [
+        [
+          "Which values may still be needed? (live)",
+          "Backward",
+          "Any",
+          "Registers"
+        ],
+        [
+          "Which definitions may arrive here?",
+          "Forward",
+          "Any",
+          "Warnings"
+        ],
+        [
+          "Which results are surely known already?",
+          "Forward",
+          "All",
+          "Not computing twice"
+        ],
+        [
+          "Which names surely hold a constant?",
+          "Forward",
+          "All agree",
+          "Folding"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "code = {\"entry\": ([(\"i\", ()), (\"s\", ())], [\"test\"]), \"test\": ([(\"t\", (\"i\", \"n\")), (None, (\"t\",))], [\"body\", \"done\"]),\n        \"body\": ([(\"u\", (\"i\", \"i\")), (\"s\", (\"s\", \"u\")), (\"i\", (\"i\",))], [\"test\"]), \"done\": ([(None, (\"s\",))], [])}\nlive, rounds, change = {b: set() for b in code}, 0, True\nwhile change:\n    change = False; rounds += 1\n    for b, (ins, nexts) in code.items():\n        now = set().union(*(live[n] for n in nexts))\n        for target, used in reversed(ins): now = (now - {target}) | set(used)\n        if now != live[b]: live[b] = now; change = True\nprint({b: sorted(v) for b, v in live.items()}, \"after\", rounds, \"rounds\")"
+    },
+    {
+      "type": "prose",
+      "text": "At entry only n is needed: it is a parameter. If some other name were live there, it would be used before it has a value, and the compiler could warn. Why does it always end? The sets only grow, and they cannot grow for ever (Kildall, 1973)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Several levels"
+    },
+    {
+      "type": "prose",
+      "text": "One language in the middle is no longer enough. Rust checks lifetimes on one of its own (MIR) before going to LLVM. MLIR, part of LLVM since 2019, lets one define many levels side by side, from operations on whole matrices down to loops and registers. Compilers for machine learning are built on it. WebAssembly is a middle language too, made to be shipped: compact, checked before it runs, the same on all machines."
+    },
+    {
+      "type": "problem",
+      "title": "Blocks",
+      "text": "How many basic blocks has a function that consists of one if with an else, and some code before and after?",
+      "solution": [],
+      "answer": "4: before, then, else, after."
+    },
+    {
+      "type": "problem",
+      "title": "A φ",
+      "text": "In if c then x = 1 else x = 2, followed by print x, write the last part in SSA.",
+      "solution": [],
+      "answer": "x3 = φ(x1, x2), print x3."
+    },
+    {
+      "type": "problem",
+      "title": "Dominance",
+      "text": "In a graph with edges A→B, A→C, B→D, C→D, D→E, which blocks dominate E?",
+      "solution": [],
+      "answer": "A, D and E itself. Not B or C, since each can be avoided."
+    },
+    {
+      "type": "problem",
+      "title": "Dead",
+      "text": "A value is assigned and at that point not live. What may the compiler do?",
+      "solution": [],
+      "answer": "Remove the assignment, provided that computing the value has no other effect, such as printing or a possible trap."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Cytron, R. et al. (1991), Efficiently computing static single assignment form and the control dependence graph, ACM TOPLAS 13, 451; Braun, M. et al. (2013), Simple and efficient construction of static single assignment form, CC '13; Kildall, G. A. (1973), A unified approach to global program optimization, POPL; Lattner, C. et al. (2021), MLIR: scaling compiler infrastructure for domain specific computation, CGO; Haas, A. et al. (2017), Bringing the web up to speed with WebAssembly, PLDI."
+    }
+  ]
+}

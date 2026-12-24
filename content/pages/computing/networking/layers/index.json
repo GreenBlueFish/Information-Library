@@ -1,0 +1,245 @@
+{
+  "title": "Layers",
+  "intro": "You write a letter without thinking of aeroplanes. The postman carries it without reading it. The pilot does not know that there are letters on board. Each does one job, relies on the one below, and could be replaced without the others noticing. Networks are built in the same way.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The layers"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Layer",
+        "Its unit",
+        "Its promise",
+        "Examples",
+        "Address"
+      ],
+      "rows": [
+        [
+          "Application",
+          "Message",
+          "Whatever the two programs agree on",
+          "HTTP, DNS, SSH",
+          "Names"
+        ],
+        [
+          "Transport",
+          "Segment",
+          "From program to program, perhaps reliably",
+          "TCP, UDP, QUIC",
+          "Port"
+        ],
+        [
+          "Network",
+          "Packet",
+          "From machine to machine, across networks. Best effort",
+          "IP",
+          "IP address"
+        ],
+        [
+          "Link",
+          "Frame",
+          "To the next machine on the same wire or radio",
+          "Ethernet, Wi-Fi",
+          "MAC address"
+        ],
+        [
+          "Physical",
+          "Bits",
+          "A bit goes in, usually the same comes out",
+          "Fibre, copper, radio",
+          "None"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A textbook model with seven layers (OSI, 1984) adds two between transport and application. The protocols made for it lost, its numbers stayed: people say layer 2 for Ethernet, layer 3 for IP, layer 4 for TCP, and layer 7 for the application."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Envelopes"
+    },
+    {
+      "type": "prose",
+      "text": "Each layer takes what comes from above, puts its own header in front, and hands it down."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/networking/layers.svg",
+      "alt": "Two stacks of layers at the left and right end, with a switch and a router between them. The message goes down on the left, gaining a header at each layer, passes the switch at the link layer and the router at the network layer, and goes up on the right.",
+      "caption": "The switch looks at the outermost envelope, the router at the next one. Only the ends open them all."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import struct\ndef checksum(b):\n    \"\"\"The Internet checksum: add 16-bit words, fold the carry, flip all bits.\"\"\"\n    b += b\"\\0\" * (len(b) % 2); s = sum(struct.unpack(\">%dH\" % (len(b) // 2), b))\n    while s >> 16: s = (s & 0xFFFF) + (s >> 16)\n    return ~s & 0xFFFF\nip = lambda t: bytes(map(int, t.split(\".\")))\ndata = b\"hello\"\nudp = struct.pack(\">HHHH\", 50000, 7, 8 + len(data), 0) + data\nhead = struct.pack(\">BBHHHBBH4s4s\", 0x45, 0, 20 + len(udp), 1, 0, 64, 17, 0, ip(\"192.168.1.10\"), ip(\"192.168.1.20\"))\nhead = head[:10] + struct.pack(\">H\", checksum(head)) + head[12:]\nframe = bytes.fromhex(\"0200000000200200000000100800\") + head + udp\nprint(frame.hex(\" \"))\ndef open_up(f):\n    kind = struct.unpack(\">H\", f[12:14])[0]; p = f[14:]; size = (p[0] & 15) * 4\n    print(\"link:      to %s, inside is %04x (IPv4)\" % (f[:6].hex(\":\"), kind))\n    print(\"network:   %s to %s, may pass %d routers, header good: %s\" % (\".\".join(map(str, p[12:16])), \".\".join(map(str, p[16:20])), p[8], checksum(p[:size]) == 0))\n    a, b, n, _ = struct.unpack(\">HHHH\", p[size:size + 8])\n    print(\"transport: port %d to port %d, %d bytes\" % (a, b, n - 8)); print(\"message:  \", p[size + 8:size + n])\nopen_up(frame)"
+    },
+    {
+      "type": "prose",
+      "text": "Each header holds a note that says what is inside. So a receiver can open one envelope after the other. The checksum has a pretty property: computed over a header that contains it, the result is zero."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What envelopes cost"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Your share of each packet",
+        "params": [
+          {
+            "key": "ipv",
+            "label": "network",
+            "control": "select",
+            "options": [
+              "IPv4",
+              "IPv6"
+            ],
+            "default": "IPv4"
+          },
+          {
+            "key": "tr",
+            "label": "transport",
+            "control": "select",
+            "options": [
+              "TCP",
+              "UDP",
+              "QUIC"
+            ],
+            "default": "TCP"
+          },
+          {
+            "key": "tun",
+            "label": "tunnel",
+            "control": "select",
+            "options": [
+              "none",
+              "WireGuard",
+              "VXLAN"
+            ],
+            "default": "none"
+          },
+          {
+            "key": "n",
+            "label": "your data (bytes)",
+            "control": "range",
+            "min": 1,
+            "max": 1420,
+            "step": 1,
+            "default": 1200
+          }
+        ],
+        "config": {
+          "sim": "header-share",
+          "xLabel": "your data in each packet (bytes)",
+          "yLabel": "your data (% of what goes over the wire)",
+          "yMin": -4.0,
+          "yMax": 104.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "For a voice packet of 40 bytes the envelopes weigh more than the letter. For a big download they cost 5%. The largest frame that a link takes is its MTU, 1500 bytes for Ethernet. If a tunnel adds an envelope, less fits inside. If someone on the way takes only smaller packets, he should send a note back, and if a firewall throws away the notes, large packets vanish without a sound. You see it as pages that begin to load and then hang."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Ports and sockets"
+    },
+    {
+      "type": "prose",
+      "text": "A machine has one address and many programs. So each conversation also has a port at each end, a number up to 65,535. A connection is known by five things: protocol, both addresses, both ports. Thus one server at port 443 can talk with a million clients at the same time, and with you twice."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Port",
+        "Who listens"
+      ],
+      "rows": [
+        [
+          "22",
+          "SSH"
+        ],
+        [
+          "53",
+          "DNS"
+        ],
+        [
+          "80 and 443",
+          "HTTP and HTTPS"
+        ],
+        [
+          "49152 to 65535",
+          "Clients take a free one from here (Linux: from 32768)"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import socket, threading\ndef server(s):\n    c, who = s.accept()\n    with c: c.sendall(b\"you said: \" + c.recv(100))\ns = socket.create_server((\"127.0.0.1\", 0)); port = s.getsockname()[1]\nthreading.Thread(target=server, args=(s,)).start()\nwith socket.create_connection((\"127.0.0.1\", port)) as c:\n    c.sendall(b\"good morning\"); print(c.recv(100).decode())\n    mine, theirs = c.getsockname(), c.getpeername()\n    print(\"five things make it unique: tcp,\", mine[0], \"a free port:\", mine[1] != port, \",\", theirs[0], theirs[1] == port)"
+    },
+    {
+      "type": "prose",
+      "text": "The socket interface comes from BSD Unix of 1983 and has hardly changed since."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where the picture breaks"
+    },
+    {
+      "type": "prose",
+      "text": "Real networks break the rules when it pays."
+    },
+    {
+      "type": "list",
+      "items": [
+        "NAT boxes read and change the ports of layer 4 (#/computing/networking/ip-and-routing).",
+        "Firewalls look deep into packets, and fail when something is new. That is why new protocols now encrypt all they can: what nobody in the middle can read, nobody can freeze.",
+        "QUIC puts transport, secrecy and streams into one layer, in the application.",
+        "Network cards cut large pieces into packets themselves, which is the job of TCP."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Layers are a way to think and to divide work. They are not a law of nature."
+    },
+    {
+      "type": "problem",
+      "title": "Overhead",
+      "text": "How much of the wire do the envelopes of TCP and IPv4 take for full frames of 1500 bytes, and for single key strokes in SSH of 36 bytes?",
+      "solution": [
+        "1460 / 1538 = 95%. For 36: 36 / (36 + 40 + 38) = 32%."
+      ],
+      "hint": "An Ethernet frame costs 38 bytes besides its 1500.",
+      "answer": "5% and 68%."
+    },
+    {
+      "type": "problem",
+      "title": "Which layer?",
+      "text": "At which layer do these work: a repeater, a switch, a router, a web proxy?",
+      "solution": [],
+      "answer": "1, 2, 3, 7."
+    },
+    {
+      "type": "problem",
+      "title": "Two tabs",
+      "text": "You open the same page in two tabs. How does your computer know which answer belongs to which?",
+      "solution": [],
+      "answer": "If there are two connections, they have different source ports. If both share one connection, the numbers of the streams inside it tell."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Zimmermann, H. (1980), OSI reference model, IEEE Trans. Commun. 28, 425; Stevens, W. R., Fall, K. R. (2011), TCP/IP Illustrated, vol. 1, 2nd ed.; Braden, R. et al. (1988), RFC 1071: Computing the Internet checksum; Stevens, W. R., Fenner, B. & Rudoff, A. M. (2003), UNIX Network Programming, vol. 1, 3rd ed.; IANA, Service Name and Transport Protocol Port Number Registry."
+    }
+  ]
+}

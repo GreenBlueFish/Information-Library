@@ -1,0 +1,236 @@
+{
+  "title": "BGP",
+  "intro": "The Internet is some eighty thousand separate networks, run by companies, universities and states that compete with each other and sometimes hate each other. No one is in charge. Each tells its neighbours whom it can reach, and each believes what it is told. That this has worked for thirty years is astonishing. How easily it can be fooled is alarming.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Autonomous systems"
+    },
+    {
+      "type": "prose",
+      "text": "Each such network has a number: 15169 is Google, 577 is Bell Canada, 12093 is the University of Waterloo. Inside it does as it likes. At the edges it speaks the Border Gateway Protocol with its neighbours, over ordinary TCP connections set up by hand."
+    },
+    {
+      "type": "prose",
+      "text": "An announcement says: through me you can reach 129.97.0.0/16, and the way is 577, 12093. Each network that passes it on puts its own number in front. If a network finds its own number in the way, it drops the announcement. So there are no circles, and no counting to infinity (#/computing/networking/ip-and-routing)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Money decides"
+    },
+    {
+      "type": "prose",
+      "text": "There are two kinds of link. A customer pays a provider to be connected to everything. Two peers exchange their own customers' traffic for free, since it saves both money. From this follow rules that almost everyone obeys, though nobody ever decreed them:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "A route learned from",
+        "is passed on to",
+        "Why"
+      ],
+      "rows": [
+        [
+          "A customer",
+          "Everyone",
+          "This traffic is paid for"
+        ],
+        [
+          "A peer",
+          "Only customers",
+          "No one carries strangers for free between two others"
+        ],
+        [
+          "A provider",
+          "Only customers",
+          "It would mean paying for others"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "And if there are several ways to one place: customer first, then peer, then provider. Only then the shorter way. Lixin Gao and Jennifer Rexford proved in 2001 that with these rules the whole always comes to rest. Without them it need not."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/networking/as-graph.svg",
+      "alt": "Networks as circles on three levels. Two large ones on top joined by a peering line. Below them three middle ones, two of them joined by a peering line. At the bottom three small ones, each a customer of a middle one. A way goes up, across at most once, and down.",
+      "caption": "Lines going down are customers, level lines are peers. A valid way never goes down and then up again."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "KIND = {(\"A\", \"C\"): \"customer\", (\"A\", \"D\"): \"customer\", (\"B\", \"D\"): \"customer\", (\"B\", \"E\"): \"customer\", (\"C\", \"F\"): \"customer\",\n        (\"D\", \"G\"): \"customer\", (\"E\", \"H\"): \"customer\", (\"A\", \"B\"): \"peer\", (\"C\", \"D\"): \"peer\"}\nrel = {}\nfor (x, y), k in KIND.items(): rel[x, y] = k; rel[y, x] = {\"customer\": \"provider\", \"peer\": \"peer\"}[k]\nrank = {\"self\": 0, \"customer\": 1, \"peer\": 2, \"provider\": 3}\ndef routes(origins, believes=lambda me, path: True):\n    best = {o: (\"self\", (o,)) for o in origins}; change = True\n    while change:\n        change = False\n        for (me, nb), k in sorted(rel.items()):\n            if nb not in best: continue\n            how, path = best[nb]\n            if how not in (\"self\", \"customer\") and rel[nb, me] != \"customer\": continue      # the rule for passing on\n            if me in path or not believes(me, path): continue\n            new = (k, (me,) + path)\n            if me not in best or (rank[k], len(new[1]), new[1]) < (rank[best[me][0]], len(best[me][1]), best[me][1]): best[me] = new; change = True\n    return best\nfor who, (how, path) in sorted(routes([\"H\"]).items()): print(\"%s reaches H by %-9s %s\" % (who, how, \"-\".join(path)))\nfooled = routes([\"H\", \"F\"])\nprint(\"F claims H's addresses. Fooled:\", sorted(w for w, (h, p) in fooled.items() if p[-1] == \"F\" and w != \"F\"))\nguard = routes([\"H\", \"F\"], believes=lambda me, path: me not in \"ABD\" or path[-1] == \"H\")\nprint(\"A, B and D check the origin. Fooled:\", sorted(w for w, (h, p) in guard.items() if p[-1] == \"F\" and w != \"F\"))"
+    },
+    {
+      "type": "prose",
+      "text": "Look at the last two lines. C is fooled in both cases: it hears the lie from its own customer. But where the large ones check, the lie does not travel."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Lies and accidents"
+    },
+    {
+      "type": "prose",
+      "text": "Anyone can announce anything. And since the longest match wins (#/computing/networking/ip-and-routing), whoever announces a more precise prefix gets all the traffic, wherever he sits."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "When",
+        "What"
+      ],
+      "rows": [
+        [
+          "February 2008",
+          "Pakistan wanted to block YouTube at home and announced a piece of its addresses. The announcement got out, and YouTube was gone for the world for two hours"
+        ],
+        [
+          "April 2018",
+          "Someone hijacked addresses of Amazon's name servers for two hours, sent visitors of a wallet site to a false copy and took cryptocurrency worth 150,000 dollars"
+        ],
+        [
+          "June 2019",
+          "A small company in Pennsylvania passed on routes it should have kept. Much of Cloudflare and Amazon went through its thin line"
+        ],
+        [
+          "October 2021",
+          "Facebook withdrew itself (#/computing/networking/dns)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Most are typing errors."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Signatures"
+    },
+    {
+      "type": "prose",
+      "text": "Since about 2011 the owner of addresses can sign a statement: this prefix may be announced by this network, up to this length (RPKI). Routers that check drop announcements that contradict one."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Who believes a false route?",
+        "params": [
+          {
+            "key": "who",
+            "label": "checking begins with",
+            "control": "select",
+            "options": [
+              "the largest",
+              "anyone at random"
+            ],
+            "default": "the largest"
+          },
+          {
+            "key": "big",
+            "label": "large networks",
+            "control": "range",
+            "min": 5,
+            "max": 30,
+            "step": 5,
+            "default": 10
+          },
+          {
+            "key": "n",
+            "label": "small networks",
+            "control": "range",
+            "min": 50,
+            "max": 300,
+            "step": 50,
+            "default": 150
+          },
+          {
+            "key": "seed",
+            "label": "another Internet",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "hijack-spread",
+          "xLabel": "networks that check the origin (%)",
+          "yLabel": "networks fooled (%)",
+          "yMin": 0.0,
+          "yMax": 70.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The plot is a made-up small Internet in which thief and owner announce the same prefix. If a few large networks check, the lie finds hardly any way to travel."
+    },
+    {
+      "type": "prose",
+      "text": "In September 2026 about 70% of all announced prefixes were covered by a valid signature, up from 54% a year before. False announcements by mistake now rarely get far. But the statement covers only the last network in the way. An attacker can put the true owner's number at the end of a false way, and in August 2026 somebody did so with addresses of the hoster Hetzner. The next step is to sign as well who one's providers are (ASPA). Then a way that goes down and up again can be recognised. The number of networks that do so grew 25-fold within a year, to over three thousand, which is still a small part."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where networks meet"
+    },
+    {
+      "type": "prose",
+      "text": "At an Internet exchange hundreds of networks stand in one building, joined to the same large switches. The one in Frankfurt passed 21 terabits a second for the first time in October 2026. Toronto has one of the largest in North America. Before there was one, a message between two neighbours in the same city might have gone by way of Chicago."
+    },
+    {
+      "type": "prose",
+      "text": "Between continents run some 600 cables on the sea floor, as thick as a garden hose. They carry nearly all traffic. Satellites are good for ships, villages and wars."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The same address in many places"
+    },
+    {
+      "type": "prose",
+      "text": "Nothing stops a network from announcing the same prefix in a hundred cities. Each packet goes to the one that is nearest in the sense of BGP. This is anycast. The DNS root, the resolvers 1.1.1.1 and 8.8.8.8 and the large content networks work like this. A flood from all over the world is then spread over all sites by itself."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A table that grows"
+    },
+    {
+      "type": "prose",
+      "text": "A router at the core knows over a million prefixes for IPv4 and some hundreds of thousands for IPv6. In August 2014 the table passed 512,000, the size that many older routers had set aside, and parts of the Internet stumbled for a day."
+    },
+    {
+      "type": "problem",
+      "title": "Valid?",
+      "text": "Is this way allowed by the rules: customer, provider, peer, peer, customer?",
+      "solution": [],
+      "answer": "No. The first peer would pass on a route learned from a peer to another peer. Only one level step is allowed."
+    },
+    {
+      "type": "problem",
+      "title": "More precise",
+      "text": "You own 203.0.112.0/22 and announce it. A thief announces 203.0.113.0/24. Who gets what?",
+      "solution": [],
+      "answer": "He gets the traffic for these 256 addresses, wherever his route is accepted. You can answer by announcing the /24 yourself. Most networks accept nothing more precise than /24, so then it is a draw decided by distance."
+    },
+    {
+      "type": "problem",
+      "title": "Signature",
+      "text": "You sign that network 64500 may announce 203.0.112.0/22, up to length /24. Why is that dangerous if you announce only the /22?",
+      "solution": [],
+      "answer": "A thief can announce a /24 with your number at its end. It is valid and more precise than yours. Sign only the length you really use."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Rekhter, Y., Li, T. & Hares, S. (2006), RFC 4271: BGP-4; Gao, L. & Rexford, J. (2001), Stable Internet routing without global coordination, IEEE/ACM Trans. Networking 9, 681; Lepinski, M. & Kent, S. (2012), RFC 6480: RPKI; RIPE NCC (2008), YouTube hijacking: a RIPE NCC RIS case study; IPinfo (October 2026), RPKI now protects 70% of Internet routes; Cloudflare (December 2026), 2026 Radar Year in Review; Huston, G., BGP reports, bgp.potaroo.net; DE-CIX (October 2026), traffic record at Frankfurt; TeleGeography (September 2026), How many submarine cables are there, anyway?"
+    }
+  ]
+}
