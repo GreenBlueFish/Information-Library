@@ -116,6 +116,8 @@ import "./widgets/types/column-voting.js";
 import "./widgets/types/orientation-map.js";
 // The VGA scanline stepper for the communication-protocols topic.
 import "./widgets/types/vga-scanline.js";
+// Electric machines to take apart, for the power-electronics topic.
+import "./widgets/types/machine-3d.js";
 import "./widgets/types/music-player.js";
 import "./widgets/types/bloch-sphere.js";
 import "./widgets/types/qubit-circuit.js";

@@ -1,0 +1,220 @@
+{
+  "title": "Wi-Fi and Channel State",
+  "intro": "Every Wi-Fi receiver measures the room before it can read a packet. It must know how walls and furniture bent the signal, to undo it. Normally that knowledge is thrown away. Keep it, and the room becomes readable.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Channel state"
+    },
+    {
+      "type": "prose",
+      "text": "Wi-Fi splits its band into many narrow carriers (#/electronics/rf-and-sdr/modulation). For each one the receiver finds how strong it arrived and with what phase. This list of complex numbers is the channel state information, CSI."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Channel width",
+        "Carriers",
+        "Tells apart, in path length"
+      ],
+      "rows": [
+        [
+          "20 MHz",
+          "56 used",
+          "15 m"
+        ],
+        [
+          "80 MHz",
+          "242",
+          "3.7 m"
+        ],
+        [
+          "160 MHz",
+          "484",
+          "1.9 m"
+        ],
+        [
+          "320 MHz (Wi-Fi 7)",
+          "968",
+          "0.9 m"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "So Wi-Fi is poor at distance: a whole room is one cell. But it is excellent at change."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Ripples"
+    },
+    {
+      "type": "prose",
+      "text": "The signal comes straight, and also by way of you. When the detour is a whole number of waves longer, both add. Half a wave more, and they cancel. As you walk, the strength goes up and down."
+    },
+    {
+      "type": "math",
+      "tex": "|H| = \\left| 1 + a\\,e^{-2\\pi j\\,\\Delta/\\lambda} \\right|",
+      "caption": "Δ is how much longer the way round is, a how strong the reflection."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Somebody walks past",
+        "params": [
+          {
+            "key": "f",
+            "label": "frequency (GHz)",
+            "control": "range",
+            "min": 2.4,
+            "max": 7,
+            "step": 0.1,
+            "default": 5.2
+          },
+          {
+            "key": "v",
+            "label": "walking speed (m/s)",
+            "control": "range",
+            "min": 0,
+            "max": 2,
+            "step": 0.05,
+            "default": 1
+          },
+          {
+            "key": "a",
+            "label": "strength of the reflection",
+            "control": "range",
+            "min": 0,
+            "max": 0.9,
+            "step": 0.05,
+            "default": 0.3
+          },
+          {
+            "key": "y",
+            "label": "closest distance to the line (m)",
+            "control": "range",
+            "min": 0.2,
+            "max": 3,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "n",
+            "label": "noise (dB)",
+            "control": "range",
+            "min": 0,
+            "max": 2,
+            "step": 0.05,
+            "default": 0.2
+          }
+        ],
+        "config": {
+          "sim": "csi-ripple",
+          "xLabel": "time (s)",
+          "yLabel": "strength of the signal (dB)",
+          "yMin": -14.0,
+          "yMax": 8.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The ripples come fastest when the path length changes fastest, and stop for a moment when you cross the middle. At 5.2 GHz a wave is 5.8 cm, so one step makes some twenty ripples. Counting them gives speed."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Try it"
+    },
+    {
+      "type": "prose",
+      "text": "Two ESP32 boards are enough. Espressif publishes a CSI tool, and each packet gives one row of numbers. Then:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Step",
+        "Why"
+      ],
+      "rows": [
+        [
+          "Send 50 to 100 packets a second",
+          "Breathing needs 10, walking needs 50 or more"
+        ],
+        [
+          "Use strength before phase",
+          "The two boards have different clocks, so raw phase is nearly random"
+        ],
+        [
+          "Divide one antenna by another, or carrier by carrier",
+          "The clock error is the same in both, and cancels"
+        ],
+        [
+          "Take off the average",
+          "The furniture goes away"
+        ],
+        [
+          "Look at the spread within each second",
+          "A simple and good detector of movement"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nrng = np.random.default_rng(2)\nt = np.arange(0, 60, 0.05)                                        # 20 packets a second, one minute\nchest = 0.0025 * np.sin(2 * np.pi * 0.25 * t)                     # 15 breaths a minute, 5 mm\nH = 1 + 0.2 * np.exp(-2j * np.pi * (3.2 + 2 * chest) / 0.0577)    # 5.2 GHz\nclock = np.exp(2j * np.pi * rng.random(t.size))                   # random phase of each packet\nseen = np.abs(H * clock) + rng.normal(0, 0.01, t.size)\ns = np.abs(np.fft.rfft((seen - seen.mean()) * np.hanning(t.size), 16384))\nf = np.fft.rfftfreq(16384, 0.05)\nok = (f > 0.1) & (f < 0.6)\nprint(\"breaths a minute: %.1f\" % (60 * f[ok][s[ok].argmax()]))"
+    },
+    {
+      "type": "prose",
+      "text": "Strength survives the random clock, and the breath is there."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/wireless-sensing/csi-room.svg",
+      "alt": "A room from above with a router and a receiver. One straight path and several that bounce off walls. A person adds one more, which changes as they walk.",
+      "caption": "The room is a sum of paths. One of them is you."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A standard at last"
+    },
+    {
+      "type": "prose",
+      "text": "For ten years every maker did this in its own way. IEEE 802.11bf, published in September 2025, adds sensing to Wi-Fi properly: devices can agree when to measure and how to report, below 7 GHz and also at 60 GHz, where bands are wide enough for real distance. Products were only beginning to appear in 2026."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Believing a paper"
+    },
+    {
+      "type": "prose",
+      "text": "Many papers report 95% or more for gestures or activities. Ask: same room? same person? same day? Move a chair, and a model trained on that room often falls apart. That problem is not solved."
+    },
+    {
+      "type": "problem",
+      "title": "Ripples",
+      "text": "You walk straight towards a router that is also the receiver, at 1 m/s. How many ripples a second at 5.2 GHz?",
+      "solution": [
+        "$2/0.058$"
+      ],
+      "hint": "The way there and back changes by 2 m each second.",
+      "answer": "About 35."
+    },
+    {
+      "type": "problem",
+      "title": "Cell",
+      "text": "How wide must a channel be to separate paths that differ by 50 cm?",
+      "solution": [],
+      "answer": "$c/0.5 = 600$ MHz. More than Wi-Fi has below 7 GHz, but easy at 60 GHz."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Ma, Y., Zhou, G. & Wang, S. (2019), WiFi sensing with channel state information: a survey, ACM Computing Surveys 52 (3), 46; Wang, W. et al. (2015), Understanding and modeling of WiFi signal based human activity recognition, MobiCom; IEEE Std 802.11bf-2025, Enhancements for Wireless LAN Sensing; Espressif, esp-csi (software and documentation)."
+    }
+  ]
+}

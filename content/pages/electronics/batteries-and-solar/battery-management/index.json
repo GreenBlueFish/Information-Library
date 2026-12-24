@@ -1,0 +1,271 @@
+{
+  "title": "Battery Management",
+  "intro": "A single cell is easy. A hundred in a row are a choir: if one falls behind, all must stop. The battery management system, the BMS, listens to each of them.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it does"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Task",
+        "How"
+      ],
+      "rows": [
+        [
+          "Watch each cell's voltage",
+          "To within a few millivolts"
+        ],
+        [
+          "Watch the current",
+          "A small resistor or a magnetic sensor"
+        ],
+        [
+          "Watch the temperature",
+          "At several places"
+        ],
+        [
+          "Switch off",
+          "Transistors or contactors in the main line"
+        ],
+        [
+          "Balance",
+          "Bring all cells to the same charge"
+        ],
+        [
+          "Estimate",
+          "How full? How healthy?"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The limits are alike for all lithium cells:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Limit",
+        "Charge",
+        "Discharge"
+      ],
+      "rows": [
+        [
+          "Cell too full, too empty",
+          "Stop",
+          "Stop"
+        ],
+        [
+          "Too cold (below 0 °C)",
+          "Stop",
+          "Allowed, with less current"
+        ],
+        [
+          "Too hot (above 45 to 60 °C)",
+          "Stop",
+          "Slow down, then stop"
+        ],
+        [
+          "Short",
+          "Off within a millisecond",
+          "Off within a millisecond"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The weakest rules"
+    },
+    {
+      "type": "prose",
+      "text": "Cells in a row all carry the same current. The smallest is empty first, and full first."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Four cells in a row",
+        "params": [
+          {
+            "key": "spread",
+            "label": "they start apart by (%)",
+            "control": "range",
+            "min": 0,
+            "max": 30,
+            "step": 1,
+            "default": 12
+          },
+          {
+            "key": "cap",
+            "label": "one cell is smaller by (%)",
+            "control": "range",
+            "min": 0,
+            "max": 40,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "cyc",
+            "label": "after so many cycles",
+            "control": "range",
+            "min": 0,
+            "max": 200,
+            "step": 5,
+            "default": 0
+          },
+          {
+            "key": "bal",
+            "label": "balancing",
+            "control": "select",
+            "options": [
+              "on",
+              "off"
+            ],
+            "default": "on"
+          },
+          {
+            "key": "state",
+            "label": "pack is",
+            "control": "select",
+            "options": [
+              "full",
+              "empty"
+            ],
+            "default": "full"
+          }
+        ],
+        "config": {
+          "sim": "pack-balance",
+          "xLabel": "cell",
+          "yLabel": "charge (%)",
+          "yMin": 0.0,
+          "yMax": 105.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With balancing on, cells that started apart come together, a little in each cycle. A smaller cell stays smaller. No balancing can give it back what it has lost."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "How",
+        "Note"
+      ],
+      "rows": [
+        [
+          "Passive",
+          "A resistor burns the surplus of the fullest cells",
+          "Simple, slow, in nearly all packs"
+        ],
+        [
+          "Active",
+          "Moves it to the emptiest",
+          "More parts. For large packs"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How much is left?"
+    },
+    {
+      "type": "prose",
+      "text": "There is no gauge in a cell. You can only guess."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Good",
+        "Bad"
+      ],
+      "rows": [
+        [
+          "Look at the voltage",
+          "Simple, right after a rest",
+          "Nearly useless for LFP between 20 and 90%"
+        ],
+        [
+          "Count what goes in and out",
+          "Works at once",
+          "Small errors add up"
+        ],
+        [
+          "Both, joined by a filter",
+          "What good ones do",
+          "Needs a model"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nrandom.seed(3)\nocv = lambda s: 3.0 + 1.2 * s - 0.6 * s * (1 - s)               # a simple voltage curve\ncap, true, est, var = 3.0, 0.9, 0.6, 0.1                        # Ah; the guess starts wrong\nonly_count = est\nfor sec in range(3600):\n    amps = 1.5 if sec % 600 < 400 else 0.0\n    true -= amps / 3600 / cap\n    seen = amps + 0.05 + random.gauss(0, 0.02)                  # a sensor that reads 50 mA too much\n    only_count -= seen / 3600 / cap\n    est -= seen / 3600 / cap; var += 1e-9\n    volts = ocv(true) - 0.03 * amps + random.gauss(0, 0.005)\n    slope = 1.2 - 0.6 * (1 - 2 * est)\n    gain = var * slope / (slope * slope * var + 0.005 ** 2)\n    est += gain * (volts - (ocv(est) - 0.03 * seen)); var *= 1 - gain * slope\nprint(\"true %.1f%%, counting alone %.1f%%, with the filter %.1f%%\" % (100 * true, 100 * only_count, 100 * est))"
+    },
+    {
+      "type": "prose",
+      "text": "This is a small Kalman filter: it trusts the count from second to second, and the voltage in the long run."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How healthy?"
+    },
+    {
+      "type": "prose",
+      "text": "State of health compares today's capacity with that of a new cell. At 70 to 80% a car battery is called worn. It can still serve for years in a building."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "In a car"
+    },
+    {
+      "type": "prose",
+      "text": "The pack has 400 or 800 V. Two contactors cut it off in a crash or when you switch off. Another circuit checks all the time that no point of it touches the car's body. Heating and cooling water runs under the cells. Below freezing a fast charger first gives little, since the car is warming its cells."
+    },
+    {
+      "type": "callout",
+      "text": "A pack above 60 V DC can kill and cannot be switched off, only disconnected. Work on it needs training, insulated tools and a second person."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "For your own project"
+    },
+    {
+      "type": "list",
+      "items": [
+        "For one cell: buy cells with a protection board, and use a charger chip made for lithium.",
+        "For several: a ready-made BMS for just your chemistry and number of cells. One for NMC will ruin LFP, and the other way round it is dangerous.",
+        "A fuse right at the pack, always.",
+        "Set the limits inside those of the cell maker."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "One bad",
+      "text": "Ten cells of 100 Ah stand in a row, but one has only 80. How much can the pack give?",
+      "solution": [],
+      "answer": "80 Ah."
+    },
+    {
+      "type": "problem",
+      "title": "Slow",
+      "text": "A passive balancer burns 50 mA. How long does it need for a cell that is 5 Ah too full?",
+      "solution": [],
+      "answer": "100 hours."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Plett, G. L. (2015), Battery Management Systems, vol. 1 and 2, Artech House; Andrea, D. (2010), Battery Management Systems for Large Lithium-Ion Battery Packs, Artech House."
+    }
+  ]
+}

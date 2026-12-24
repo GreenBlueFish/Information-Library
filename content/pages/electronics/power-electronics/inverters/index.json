@@ -1,0 +1,198 @@
+{
+  "title": "Inverters",
+  "intro": "A solar panel gives a steady voltage. The grid wants a sine, sixty times a second. An inverter draws that sine with nothing but switches, by changing how long each pulse lasts.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The bridge"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/power-electronics/h-bridge.svg",
+      "alt": "Four switches in the shape of an H between a battery's two poles. The load is the crossbar. Two switches on one diagonal are closed, and the current goes through the load from left to right.",
+      "caption": "An H-bridge. The other diagonal turns the current round."
+    },
+    {
+      "type": "prose",
+      "text": "Four switches let you connect the load either way round. So from 12 V you get +12, 0 or −12. The same circuit drives a motor both ways."
+    },
+    {
+      "type": "callout",
+      "text": "The two switches on one side must never be on together. That is a short across the battery. Drivers leave a small pause between them, the dead time."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Drawing a sine"
+    },
+    {
+      "type": "prose",
+      "text": "Compare the sine you want with a fast triangle wave. When the sine is higher, switch on."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A sine made of pulses",
+        "params": [
+          {
+            "key": "m",
+            "label": "size of the sine",
+            "control": "range",
+            "min": 0.1,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.8
+          },
+          {
+            "key": "n",
+            "label": "pulses for each period",
+            "control": "range",
+            "min": 5,
+            "max": 60,
+            "step": 1,
+            "default": 21
+          },
+          {
+            "key": "show",
+            "label": "show",
+            "control": "select",
+            "options": [
+              "pulses",
+              "after the coil"
+            ],
+            "default": "pulses"
+          },
+          {
+            "key": "lc",
+            "label": "filter lets through (times the sine)",
+            "control": "range",
+            "min": 1.5,
+            "max": 10,
+            "step": 0.5,
+            "default": 3
+          }
+        ],
+        "config": {
+          "sim": "pwm-sine",
+          "xLabel": "time (one period = 1)",
+          "yLabel": "voltage",
+          "yMin": -1.3,
+          "yMax": 1.3
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "A coil smooths the pulses, since its current cannot jump. With more pulses the rest lies at higher frequencies and a smaller coil will do. Real ones use 5,000 to 100,000 pulses a second. The hum of a tram as it starts is this rate changing."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Output",
+        "Use"
+      ],
+      "rows": [
+        [
+          "Square",
+          "On, off",
+          "Very cheap ones. Bad for motors and some chargers"
+        ],
+        [
+          "Modified sine",
+          "Three steps",
+          "Camping. Many devices buzz"
+        ],
+        [
+          "Pure sine",
+          "PWM and filter",
+          "Everything"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How much voltage?"
+    },
+    {
+      "type": "prose",
+      "text": "From a DC voltage V the bridge can make a sine with a peak of V, so an effective value of $V/\\sqrt{2}$. For 120 V you need at least 170 V. For 240 V, 340 V. So a small inverter first boosts the battery to about 380 V."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three phases"
+    },
+    {
+      "type": "prose",
+      "text": "Motors and large solar plants use six switches in three pairs, and make three sines a third of a turn apart (#/electronics/power-grid/three-phase). By choosing how fast these run, the inverter sets the speed of the motor."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Feeding the grid"
+    },
+    {
+      "type": "prose",
+      "text": "A solar inverter must fall in step with the grid: same frequency, same phase, slightly ahead. It watches the voltage with a PLL and pushes current into it. Such an inverter follows. If the grid goes, it must switch off within a fraction of a second up to two seconds. Otherwise it could kill a line worker who thinks the line is dead. This is anti-islanding."
+    },
+    {
+      "type": "prose",
+      "text": "So most solar houses go dark in a power cut too, unless they have a battery and a switch that cuts them off from the street."
+    },
+    {
+      "type": "prose",
+      "text": "Newer inverters can lead. A grid-forming inverter sets the voltage itself, as a generator does. As coal and gas plants close, grids need more of these (#/electronics/power-grid/balancing)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is lost"
+    },
+    {
+      "type": "prose",
+      "text": "Good ones reach 97 to 99%. A 5 kW inverter at 97% must get rid of 150 W: it needs cooling, and shade."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Harmonics"
+    },
+    {
+      "type": "prose",
+      "text": "What is not a pure sine disturbs others. The total harmonic distortion compares all the rest with the fundamental. For feeding the grid it must be below 5%."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nn, pulses, m = 200000, 21, 0.8\nt = np.arange(n) / n\nsine = m * np.sin(2 * np.pi * t)\ntri = 2 * np.abs(2 * ((pulses * t + 0.25) % 1) - 1) - 1\nout = np.where(sine > tri, 1.0, -1.0)\nF = np.abs(np.fft.rfft(out)) * 2 / n\nprint(\"sine in the output: %.3f (wanted %.1f)\" % (F[1], m))\nprint(\"largest others at:\", sorted(int(k) for k in np.argsort(F[2:])[-3:] + 2))"
+    },
+    {
+      "type": "prose",
+      "text": "The sine is exact, and the rest sits round 21 times the frequency and its multiples."
+    },
+    {
+      "type": "problem",
+      "title": "Voltage",
+      "text": "A battery of 48 V feeds a bridge directly. What is the largest effective sine?",
+      "solution": [],
+      "answer": "34 V."
+    },
+    {
+      "type": "problem",
+      "title": "Camping",
+      "text": "A 12 V battery runs an inverter with 90% and a load of 600 W. Which current flows from the battery?",
+      "solution": [
+        "$600/(0.9 \\times 12)$"
+      ],
+      "answer": "56 A. That takes cables as thick as a finger, and a fuse close to the battery."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Mohan, N., Undeland, T. M. & Robbins, W. P. (2003), Power Electronics, ch. 8; Holmes, D. G. & Lipo, T. A. (2003), Pulse Width Modulation for Power Converters, Wiley; IEEE Std 1547-2018, Interconnection and Interoperability of Distributed Energy Resources."
+    }
+  ]
+}

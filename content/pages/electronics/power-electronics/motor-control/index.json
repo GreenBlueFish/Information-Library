@@ -1,0 +1,245 @@
+{
+  "title": "Motor Control",
+  "intro": "A motor left alone slows down when you load it. A cordless drill does not. Inside, something measures and corrects, thousands of times a second.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Open loop"
+    },
+    {
+      "type": "prose",
+      "text": "Change the average voltage by PWM and the speed follows, roughly. At 20 kHz you cannot hear it. For a fan this is enough. For a robot it is not."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Closing it"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Measure",
+        "With"
+      ],
+      "rows": [
+        [
+          "Position",
+          "An encoder: a disk with slits or magnets"
+        ],
+        [
+          "Speed",
+          "Change of position with time"
+        ],
+        [
+          "Current",
+          "A small resistor or a magnetic sensor"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A controller compares what is with what should be. The usual one has two parts:"
+    },
+    {
+      "type": "math",
+      "tex": "u = K_p\\,e + K_i\\int e\\,dt",
+      "caption": "e is the error. The first acts now. The second removes what is left over."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A motor starts, then gets a load for a while",
+        "params": [
+          {
+            "key": "kp",
+            "label": "gain P",
+            "control": "range",
+            "min": 0,
+            "max": 0.2,
+            "step": 0.002,
+            "default": 0.02
+          },
+          {
+            "key": "ki",
+            "label": "gain I",
+            "control": "range",
+            "min": 0,
+            "max": 2,
+            "step": 0.02,
+            "default": 0.4
+          },
+          {
+            "key": "set",
+            "label": "wanted speed (rad/s)",
+            "control": "range",
+            "min": 50,
+            "max": 500,
+            "step": 10,
+            "default": 300
+          },
+          {
+            "key": "load",
+            "label": "load from 0.5 to 0.8 s (mNm)",
+            "control": "range",
+            "min": 0,
+            "max": 200,
+            "step": 5,
+            "default": 60
+          },
+          {
+            "key": "lim",
+            "label": "voltage available (V)",
+            "control": "range",
+            "min": 6,
+            "max": 24,
+            "step": 1,
+            "default": 12
+          },
+          {
+            "key": "aw",
+            "label": "limit the memory",
+            "control": "select",
+            "options": [
+              "yes",
+              "no"
+            ],
+            "default": "yes"
+          }
+        ],
+        "config": {
+          "sim": "speed-loop",
+          "xLabel": "time (s)",
+          "yLabel": "speed (rad/s)",
+          "yMin": 0.0,
+          "yMax": 600.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With P only, it stays below the goal, and falls further under load. Add I and it comes back. Too much, and it swings."
+    },
+    {
+      "type": "prose",
+      "text": "Then set the voltage available to 7 V and switch the memory limit off. While the load holds the motor back, the integral keeps filling up. When the load goes, the speed shoots far over the goal. This is wind-up. Every real controller guards against it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Loops within loops"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/power-electronics/cascade.svg",
+      "alt": "Three controllers in a row. Position gives the wanted speed, speed gives the wanted current, current gives the voltage for the motor. Each has its own measurement coming back. The innermost is the fastest.",
+      "caption": "Each loop gives orders to the next."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Loop",
+        "Runs at",
+        "Limits"
+      ],
+      "rows": [
+        [
+          "Current, so torque",
+          "10 to 40 kHz",
+          "The largest current"
+        ],
+        [
+          "Speed",
+          "1 to 5 kHz",
+          "The largest speed"
+        ],
+        [
+          "Position",
+          "0.1 to 1 kHz",
+          "–"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Tune from the inside out. Each loop should be five to ten times faster than the one round it. And since current is torque, a limit on current protects motor, gears and fingers at once."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Field-oriented control"
+    },
+    {
+      "type": "prose",
+      "text": "A brushless motor has three currents that swing as sines. Seen from the turning rotor they stand still. A rotation of the coordinates turns three moving things into two steady ones:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Name",
+        "Does"
+      ],
+      "rows": [
+        [
+          "$I_q$",
+          "Makes torque"
+        ],
+        [
+          "$I_d$",
+          "Strengthens or weakens the field. Usually kept at 0"
+        ]
+      ]
+    },
+    {
+      "type": "math",
+      "tex": "\\begin{pmatrix} I_d \\\\ I_q \\end{pmatrix} = \\begin{pmatrix} \\cos\\theta & \\sin\\theta \\\\ -\\sin\\theta & \\cos\\theta \\end{pmatrix}\\begin{pmatrix} I_\\alpha \\\\ I_\\beta \\end{pmatrix}",
+      "caption": "Park's transform. α and β come from the three currents, θ is the rotor's angle."
+    },
+    {
+      "type": "prose",
+      "text": "Two simple PI controllers do the rest, and the result is turned back."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nth = np.linspace(0, 2 * np.pi, 7)[:-1]\nIq = 5.0\na, b, c = (-Iq * np.sin(th - s) for s in (0, 2 * np.pi / 3, -2 * np.pi / 3))\nalpha, beta = (2 * a - b - c) / 3, (b - c) / np.sqrt(3)\nd, q = np.cos(th) * alpha + np.sin(th) * beta, -np.sin(th) * alpha + np.cos(th) * beta\nprint(\"phase a:\", np.round(a, 2))\nprint(\"d:\", np.round(np.abs(d), 2), \" q:\", np.round(q, 2))"
+    },
+    {
+      "type": "prose",
+      "text": "Phase a goes up and down, and q stays at 5. The motor runs smoothly and quietly, down to standstill. With a negative $I_d$ the magnets are weakened, and the motor can go faster than its voltage would allow. Electric cars use this on the highway."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The order to try things"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Current limit first. Test it with the shaft held.",
+        "Then turn slowly, open loop. Is the direction right? Does the encoder count the same way? If not, the loop will run away.",
+        "Then the speed loop at low gain, then position.",
+        "Have a switch in your hand that cuts the power, and keep hair, sleeves and fingers away. A small motor breaks a finger easily."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Why not?",
+      "text": "With P only and gain 0.05 V for each rad/s, a motor needs 6 V to run at the wanted speed. How large is the error that stays?",
+      "solution": [],
+      "answer": "120 rad/s. The controller makes 6 V only if there is an error of 6/0.05."
+    },
+    {
+      "type": "problem",
+      "title": "Which first?",
+      "text": "A robot arm trembles at high frequency around its goal. Which loop do you suspect, and what do you change?",
+      "solution": [],
+      "answer": "The inner ones: too much gain in current or speed, or a noisy speed signal. Lower the gain there before you touch the position loop."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Hughes, A. & Drury, B. (2019), Electric Motors and Drives, ch. 4 and 9; Åström, K. J. & Murray, R. M. (2021), Feedback Systems, 2nd ed., Princeton; Park, R. H. (1929), Two-reaction theory of synchronous machines, Transactions of the AIEE 48, 716; Blaschke, F. (1972), The principle of field orientation as applied to the new Transvektor closed-loop control system for rotating-field machines, Siemens Review 34, 217."
+    }
+  ]
+}

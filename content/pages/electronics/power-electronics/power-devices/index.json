@@ -1,0 +1,250 @@
+{
+  "title": "Power Devices",
+  "intro": "A perfect switch would lose nothing. A real one has some resistance when it is on, takes some time to change, and may not get hotter than about 150 °C. Choosing one is a bargain among these three.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The family"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Device",
+        "Up to",
+        "Good at",
+        "Found in"
+      ],
+      "rows": [
+        [
+          "Schottky diode",
+          "100 V",
+          "Fast, small drop of 0.4 V",
+          "Small supplies"
+        ],
+        [
+          "Silicon MOSFET",
+          "900 V",
+          "Fast, low resistance at low voltage",
+          "Nearly everything below 200 V"
+        ],
+        [
+          "IGBT",
+          "6500 V",
+          "High voltage and current, slower",
+          "Trains, stoves, older electric cars"
+        ],
+        [
+          "Silicon carbide (SiC) MOSFET",
+          "1700 V and more",
+          "High voltage and fast",
+          "Electric cars, solar"
+        ],
+        [
+          "Gallium nitride (GaN)",
+          "650 V",
+          "Fastest",
+          "Small chargers, servers"
+        ],
+        [
+          "Thyristor",
+          "8000 V and more",
+          "Huge power. Turns off only when the current stops",
+          "Long DC lines"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two kinds of loss"
+    },
+    {
+      "type": "math",
+      "tex": "P = I^2 R_{\\text{on}} D + \\frac{1}{2}\\,V I\\,(t_r + t_f)\\,f",
+      "caption": "On, and changing. The second grows with the rate."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/power-electronics/switching-loss.svg",
+      "alt": "Voltage across a switch and current through it against time. When it turns on, the current rises before the voltage has fallen. In that moment both are large, and a hump of power appears. The same happens when it turns off.",
+      "caption": "In the moment of change, voltage and current overlap."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Which device, at which rate?",
+        "params": [
+          {
+            "key": "v",
+            "label": "voltage (V)",
+            "control": "range",
+            "min": 50,
+            "max": 1200,
+            "step": 10,
+            "default": 400
+          },
+          {
+            "key": "i",
+            "label": "current (A)",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 15
+          },
+          {
+            "key": "show",
+            "label": "show",
+            "control": "select",
+            "options": [
+              "all three",
+              "silicon carbide only"
+            ],
+            "default": "all three"
+          }
+        ],
+        "config": {
+          "sim": "device-loss",
+          "xLabel": "rate (kHz, power of ten)",
+          "yLabel": "loss (W)",
+          "yMin": 0.0,
+          "yMax": 120.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The three are typical parts of similar price class, for 650 V or so. At low rates the IGBT is as good as any. At 100 kHz it would melt. GaN carries on to a megahertz. The curves are models and not data sheets."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why new materials?"
+    },
+    {
+      "type": "prose",
+      "text": "To block a voltage, a layer without free charges is needed. Silicon tears at 0.3 MV/cm, silicon carbide at about 3 and gallium nitride at 3.3. So the layer can be ten times thinner, and have a hundred times as many carriers. Resistance falls several hundredfold in theory. This is a gift of the wide band gap (#/physics/solid-state/semiconductors)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Driving the gate"
+    },
+    {
+      "type": "prose",
+      "text": "The gate of a MOSFET is a capacitor. To switch in 20 ns, a charge of 40 nC needs"
+    },
+    {
+      "type": "math",
+      "tex": "I = \\frac{Q}{t} = 2\\ \\text{A}"
+    },
+    {
+      "type": "prose",
+      "text": "A pin of a microcontroller gives 0.02. So a driver chip sits between. And check the voltage: many MOSFETs need 10 V on the gate. For 3.3 V you need a \"logic level\" type, with its resistance given at 2.5 or 4.5 V. The threshold voltage in the table is where it barely begins."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Heat"
+    },
+    {
+      "type": "prose",
+      "text": "Heat flows like current. Temperature is the voltage, and power the current."
+    },
+    {
+      "type": "math",
+      "tex": "T_{\\text{chip}} = T_{\\text{air}} + P\\,(R_{jc} + R_{cs} + R_{sa})",
+      "caption": "Chip to case, case to heat sink, heat sink to air. In °C for each watt."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way out",
+        "°C/W, roughly"
+      ],
+      "rows": [
+        [
+          "TO-220 case, standing free",
+          "60"
+        ],
+        [
+          "Same, small heat sink",
+          "15"
+        ],
+        [
+          "Surface part on 6 cm² of copper",
+          "40"
+        ],
+        [
+          "Large sink with a fan",
+          "0.5"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Rule of thumb: 10 °C cooler doubles the life of many parts, electrolytic capacitors above all."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def chip_temp(P, chain, air=40): return air + P * sum(chain)\nprint(\"TO-220 free, 2 W: %.0f °C\" % chip_temp(2, [62]))\nprint(\"with sink, 10 W: %.0f °C\" % chip_temp(10, [1.5, 0.5, 6]))"
+    },
+    {
+      "type": "prose",
+      "text": "2 W in a free-standing part come close to the limit already."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Protection"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Danger",
+        "Guard"
+      ],
+      "rows": [
+        [
+          "Voltage spike from stray inductance",
+          "Short loops, a snubber (R and C)"
+        ],
+        [
+          "Too much current",
+          "Measure and switch off within microseconds"
+        ],
+        [
+          "Gate over 20 V",
+          "Zener diode"
+        ],
+        [
+          "Coil switched off",
+          "A diode across it"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "On-loss",
+      "text": "A MOSFET with 5 mΩ carries 20 A all the time. How much heat?",
+      "solution": [],
+      "answer": "2 W."
+    },
+    {
+      "type": "problem",
+      "title": "Change-loss",
+      "text": "It switches 48 V and 20 A in 15 ns each way at 200 kHz. How much more?",
+      "solution": [
+        "$0.5 \\times 48 \\times 20 \\times 30 \\times 10^{-9} \\times 200{,}000$"
+      ],
+      "answer": "2.9 W. More than the first."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Baliga, B. J. (2019), Fundamentals of Power Semiconductor Devices, 2nd ed., Springer; Erickson, R. W. & Maksimović, D. (2020), Fundamentals of Power Electronics, ch. 4; Lidow, A. et al. (2020), GaN Transistors for Efficient Power Conversion, 3rd ed., Wiley."
+    }
+  ]
+}

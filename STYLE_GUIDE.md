@@ -589,6 +589,9 @@ widget card, controls, and `.widget__plot` host, and add:
   (series 2), `--inhibitory` (series-2 outline), `--overlap` (series 4),
   `--highlight` (`--stroke-width-plot-thick` heading-colored outline).
 - Bars: `.sim-bar` (series 1) and `.sim-bar--winner` (series 3).
+- Machine view (the `machine-3d` widget): `.m3-stage` (plot background),
+  `.m3-tag` (part name at the pointer), `.m3-part` buttons with `--on`
+  (picked) and `--off` (taken off, struck through).
 - VGA frame (the `vga-scanline` widget): `.vga-area` (blanking,
   `--color-surface-alt` on `--color-border`), `.vga-area--visible`
   (`--color-accent-subtle` on `--color-accent`), `.vga-area--sync`

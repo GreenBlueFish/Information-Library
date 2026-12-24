@@ -1,0 +1,206 @@
+{
+  "title": "FMCW Radar",
+  "intro": "Whistle a note that rises steadily and listen to the echo. By the time it returns, your own note is already higher. The gap between the two is the distance. Nearly all small radars work like this.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The chirp"
+    },
+    {
+      "type": "prose",
+      "text": "FMCW means frequency-modulated continuous wave. The radar sends all the time, and its frequency climbs by B within a time T. The echo is a late copy. Mixing the two (#/electronics/rf-and-sdr/receivers) gives a steady beat:"
+    },
+    {
+      "type": "math",
+      "tex": "f_b = \\frac{2R}{c}\\cdot\\frac{B}{T}",
+      "caption": "Delay times how fast the chirp climbs."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/wireless-sensing/chirp.svg",
+      "alt": "Frequency against time. A slanted line for the sent chirp and a parallel one, shifted right, for the echo. The vertical gap between them is marked as the beat frequency and the horizontal gap as the delay.",
+      "caption": "Late in time means lower in frequency."
+    },
+    {
+      "type": "prose",
+      "text": "So a problem of nanoseconds becomes one of kilohertz, which a cheap converter can handle. Several objects give several beats at once, and a Fourier transform sorts them."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Radar",
+        "Sweep B",
+        "Tells apart"
+      ],
+      "rows": [
+        [
+          "24 GHz module",
+          "250 MHz",
+          "60 cm"
+        ],
+        [
+          "60 GHz module",
+          "4 GHz",
+          "3.75 cm"
+        ],
+        [
+          "77 GHz car, long range",
+          "0.5 to 1 GHz",
+          "15 to 30 cm"
+        ],
+        [
+          "79 GHz car, short range",
+          "4 GHz",
+          "3.75 cm"
+        ]
+      ]
+    },
+    {
+      "type": "math",
+      "tex": "\\Delta R = \\frac{c}{2B},\\quad R_{\\max} = \\frac{f_s\\,c\\,T}{2B}",
+      "caption": "The second holds for a converter with I and Q at rate f_s."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Two objects, one sweep",
+        "params": [
+          {
+            "key": "b",
+            "label": "sweep (GHz)",
+            "control": "range",
+            "min": 0.1,
+            "max": 4,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "r1",
+            "label": "first object (m)",
+            "control": "range",
+            "min": 0.5,
+            "max": 18,
+            "step": 0.1,
+            "default": 6
+          },
+          {
+            "key": "gap",
+            "label": "second one farther by (cm)",
+            "control": "range",
+            "min": 2,
+            "max": 200,
+            "step": 1,
+            "default": 40
+          },
+          {
+            "key": "weak",
+            "label": "second one weaker by (dB)",
+            "control": "range",
+            "min": 0,
+            "max": 50,
+            "step": 1,
+            "default": 6
+          },
+          {
+            "key": "win",
+            "label": "window",
+            "control": "select",
+            "options": [
+              "none",
+              "Hann"
+            ],
+            "default": "Hann"
+          }
+        ],
+        "config": {
+          "sim": "fmcw-range",
+          "xLabel": "distance (m)",
+          "yLabel": "strength (dB)",
+          "yMin": -80.0,
+          "yMax": 5.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Widen the sweep until the two part. Then make the second one 40 dB weaker and switch the window off: it drowns in the side lobes of the first."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A radar in Python"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import numpy as np\nc, f0, B, T, N, M = 3e8, 77e9, 1e9, 50e-6, 256, 128        # 128 chirps of 256 samples\nt, rng = np.arange(N) / N * T, np.random.default_rng(1)\ntargets = [(12.0, 0.0, 1.0), (12.0, -8.0, 0.5), (30.0, 5.0, 0.3)]   # metres, metres a second, strength\nbeat = np.zeros((M, N), complex)\nfor R, v, a in targets:\n    for m in range(M):\n        d = 2 * (R + v * (m * T + t)) / c\n        beat[m] += a * np.exp(2j * np.pi * (f0 * d + B / T * d * t))\nbeat += (rng.normal(size=beat.shape) + 1j * rng.normal(size=beat.shape)) * 0.5\nw = np.hanning(M)[:, None] * np.hanning(N)\ngrid = np.abs(np.fft.fftshift(np.fft.fft2(beat * w), axes=0))\ndr, dv = c / 2 / B, c / f0 / 2 / (M * T)\nfor _ in targets:\n    i, j = np.unravel_index(grid.argmax(), grid.shape)\n    print(\"distance %.1f m, speed %+.1f m/s\" % (j * dr, (i - M // 2) * dv))\n    grid[max(0, i - 4):i + 5, max(0, j - 4):j + 5] = 0"
+    },
+    {
+      "type": "prose",
+      "text": "One transform along each chirp gives distance. A second one, across the chirps, gives speed. The result is a map with distance on one axis and speed on the other. Two objects at the same distance come apart because one of them moves."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/wireless-sensing/range-doppler.png",
+      "alt": "A map with distance across and speed up. Three bright spots: two at 12 metres with different speeds, one at 30 metres.",
+      "caption": "The map from the program above."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What goes wrong"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Trouble",
+        "Looks like",
+        "Cure"
+      ],
+      "rows": [
+        [
+          "The sent signal leaks into the receiver",
+          "A large hump at zero distance",
+          "Filter the lowest beats"
+        ],
+        [
+          "The chirp is not straight",
+          "Every spot smears",
+          "A good PLL (#/electronics/analog-design/phase-locked-loops)"
+        ],
+        [
+          "Another car's radar",
+          "A raised floor, or a ghost",
+          "Change the timing of each chirp"
+        ],
+        [
+          "Too far",
+          "Folds back to a wrong place",
+          "Filter before the converter"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Beat",
+      "text": "A chirp climbs 1 GHz in 50 µs. Which beat comes from 30 m?",
+      "solution": [
+        "Delay 200 ns, climb 20 MHz for each µs"
+      ],
+      "answer": "4 MHz."
+    },
+    {
+      "type": "problem",
+      "title": "Resolution",
+      "text": "A tank gauge shall measure to within 7.5 cm between two surfaces. How much sweep?",
+      "solution": [],
+      "answer": "$B = c/(2 \\times 0.075) = 2$ GHz."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Stove, A. G. (1992), Linear FMCW radar techniques, IEE Proceedings F 139, 343; Rao, S. (2017), Introduction to mmwave sensing: FMCW radars, Texas Instruments training series; Richards, M. A. (2014), Fundamentals of Radar Signal Processing, 2nd ed., McGraw-Hill."
+    }
+  ]
+}

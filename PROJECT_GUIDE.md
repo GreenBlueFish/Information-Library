@@ -86,7 +86,7 @@ Where content, code, CSS, and governance material live:
 │       ├── registry.js          # registerWidget(type, mountFn) + mountWidget(spec, container).
 │       ├── plot.js              # Shared plotting primitive (makePlot) used by widget types.
 │       ├── sims/                # Simulators parameter-plot runs via `config.sim` (§7.1):
-│       │                        #   neurons, plasticity, coding, cortex, foundations, neurotheory, general, advanced-math, discrete-math, fractals-stats-mechanics, modern-physics, matter-light-flow-sound, space-and-cpu, chips-and-radio; index.js names them.
+│       │                        #   neurons, plasticity, coding, cortex, foundations, neurotheory, general, advanced-math, discrete-math, fractals-stats-mechanics, modern-physics, matter-light-flow-sound, space-and-cpu, chips-and-radio, sensing-power-fab; index.js names them. machines.js holds the solids of §7.4b.
 │       ├── sim-kit.js           # Shared kit for simulation widgets: frame, controls, buttons,
 │       │                        #   readout, SVG stage, seeded RNG, play/pause ticker (§7.3).
 │       └── types/               # One module per widget type; each self-registers on import.
@@ -97,6 +97,7 @@ Where content, code, CSS, and governance material live:
 │           ├── sdr-overlap.js
 │           ├── temporal-memory.js
 │           ├── column-voting.js
+│           ├── machine-3d.js     # Electric machines to turn, cut, take apart and run (WebGL, §7.4b).
 │           └── vga-scanline.js   # VGA beam stepper (communication-protocols/vga, §7.4).
 ├── content/                     # The DATA layer — pure JSON, no presentation logic.
 │   ├── topics.json              # The root of the topic tree: lists the shelves (§3.1).
@@ -723,6 +724,21 @@ the module's exported `MODES`: `"640x480 at 60 Hz"`, `"800x600 at 60 Hz"`,
 `"1 line"`, `"10 lines"`). It takes no `config`. Adding a mode is one entry in
 `MODES` with its VESA DMT timing. `tests/src/integration/communication-protocols-content.test.js`
 checks the page's keys and options.
+
+---
+
+### 7.4b The electric machine widget
+
+`machine-3d` (`src/widgets/types/machine-3d.js`, example pages
+`electronics/power-electronics/dc-machines` and `ac-machines`) shows a motor or
+generator in 3D: drag to turn, `Take apart` pulls its parts off along the shaft,
+a click on a part or its button tells what it does, and `Run` turns the rotor
+with currents in colour (red towards you, blue away) and the fields as arrows.
+Shapes, texts and currents are pure functions in `src/widgets/sims/machines.js`.
+`config.machines` lists the names to offer (keys of `MACHINES`; all if absent);
+`params` may be left out. It draws with WebGL and no library; without WebGL the
+part list and texts remain. To add a machine, write a function that returns
+`{ parts, pieces, state, fields }` and give it a name in `MACHINES`.
 
 ---
 
