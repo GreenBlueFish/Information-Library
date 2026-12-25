@@ -1,0 +1,292 @@
+{
+  "title": "How They Fly",
+  "intro": "Push air down, and the air pushes you up. That is all. But to go forwards a quadcopter must first tilt, to tilt it must turn two motors faster and two slower, and to stop tilting it must do the opposite in time. Balancing a broom on your hand is the same task.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Thrust"
+    },
+    {
+      "type": "prose",
+      "text": "A propeller takes air and throws it down. Thrust is the mass of air each second times the speed it gets. The power needed follows from that."
+    },
+    {
+      "type": "math",
+      "tex": "P = \\sqrt{\\frac{T^3}{2 \\rho A}}",
+      "caption": "Least power for thrust T with air density ρ and swept area A (hovering)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import pi, sqrt\ndef hover(mass, inch, n=4, eff=0.55):\n    A = n * pi * (inch * 0.0254 / 2) ** 2; T = mass * 9.81; return sqrt(T ** 3 / (2 * 1.225 * A)) / eff\nfor m, d in ((0.25, 5), (0.6, 5), (1.5, 9), (1.5, 15)): print(\"%.2f kg on %2d inch: %4.0f W, %3.0f W for each kg\" % (m, d, hover(m, d), hover(m, d) / m))"
+    },
+    {
+      "type": "prose",
+      "text": "Large slow propellers are thrifty, small fast ones are nimble. That is why a rescue helicopter has a rotor of eleven metres, and a racing drone empties its battery in four minutes."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How long does it stay up?",
+        "params": [
+          {
+            "key": "f",
+            "label": "everything else (g)",
+            "control": "range",
+            "min": 50,
+            "max": 3000,
+            "step": 50,
+            "default": 450
+          },
+          {
+            "key": "d",
+            "label": "propeller (inch)",
+            "control": "range",
+            "min": 2,
+            "max": 18,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "e",
+            "label": "battery (Wh for each kg)",
+            "control": "range",
+            "min": 120,
+            "max": 280,
+            "step": 10,
+            "default": 160
+          },
+          {
+            "key": "b",
+            "label": "your battery (g)",
+            "control": "range",
+            "min": 20,
+            "max": 3000,
+            "step": 20,
+            "default": 220
+          }
+        ],
+        "config": {
+          "sim": "hover-time",
+          "xLabel": "battery (g)",
+          "yLabel": "time in the air (min)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The curve has a top. Beyond it a bigger battery only carries itself. The best is a battery twice as heavy as everything else, and long before that the drone gets too sluggish."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Four movements"
+    },
+    {
+      "type": "prose",
+      "text": "Two propellers turn to the left, two to the right, the same kind on each diagonal. So their twists cancel."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/drones/mixer.svg",
+      "alt": "A quadcopter from above in four pictures. All four motors fast: it climbs. The two rear ones faster: it tilts forwards. The two left ones faster: it rolls to the right. The pair on one diagonal faster: it turns on the spot. Arrows show the sense of rotation.",
+      "caption": "Four movements from four speeds."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Movement",
+        "Which motors faster",
+        "Name"
+      ],
+      "rows": [
+        [
+          "Up",
+          "All",
+          "Throttle"
+        ],
+        [
+          "Forwards",
+          "The rear ones",
+          "Pitch"
+        ],
+        [
+          "To the right",
+          "The left ones",
+          "Roll"
+        ],
+        [
+          "Turn on the spot",
+          "One diagonal",
+          "Yaw"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def mix(up, roll, pitch, yaw):\n    \"\"\"Motor speeds (0 to 1): front left, front right, rear left, rear right. Front left and rear right turn clockwise.\"\"\"\n    m = [up + roll - pitch - yaw, up - roll - pitch + yaw, up + roll + pitch + yaw, up - roll + pitch - yaw]\n    over = max(0, max(m) - 1); return [round(max(0, v - over), 2) for v in m]\nprint(mix(0.5, 0, 0.1, 0)); print(mix(0.95, 0.2, 0, 0))"
+    },
+    {
+      "type": "prose",
+      "text": "In the second line there is too much throttle for the roll. The mixer lowers all four, since keeping upright matters more than height."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tilted"
+    },
+    {
+      "type": "prose",
+      "text": "Tilt by an angle, and part of the thrust points forwards. The rest must still carry the weight, so the thrust must grow by one over the cosine."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Tilt",
+        "Thrust needed",
+        "Pushes forwards with"
+      ],
+      "rows": [
+        [
+          "10°",
+          "1.02 times the weight",
+          "0.18 times the weight"
+        ],
+        [
+          "30°",
+          "1.15",
+          "0.58"
+        ],
+        [
+          "45°",
+          "1.41",
+          "1.00"
+        ],
+        [
+          "60°",
+          "2.00",
+          "1.73"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Tilt and speed",
+        "params": [
+          {
+            "key": "t",
+            "label": "tilt (degrees)",
+            "control": "range",
+            "min": 0,
+            "max": 70,
+            "step": 1,
+            "default": 30
+          },
+          {
+            "key": "m",
+            "label": "mass (g)",
+            "control": "range",
+            "min": 100,
+            "max": 2000,
+            "step": 50,
+            "default": 600
+          },
+          {
+            "key": "s",
+            "label": "frontal area (cm²)",
+            "control": "range",
+            "min": 20,
+            "max": 400,
+            "step": 10,
+            "default": 100
+          },
+          {
+            "key": "r",
+            "label": "most thrust (weights)",
+            "control": "range",
+            "min": 1.5,
+            "max": 12,
+            "step": 0.5,
+            "default": 4
+          }
+        ],
+        "config": {
+          "sim": "tilt-speed",
+          "xLabel": "speed (km/h)",
+          "yLabel": "force (weights)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Racing drones have ten times their weight in thrust. Camera drones about two. Below 1.5 a gust becomes dangerous."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three effects to know"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Effect",
+        "When",
+        "What to do"
+      ],
+      "rows": [
+        [
+          "Ground effect",
+          "Lower than one propeller's width: lift grows",
+          "Expect a cushion when landing"
+        ],
+        [
+          "Own downwash (vortex ring)",
+          "Sinking fast straight down: it falls into its own air",
+          "Always move sideways while sinking"
+        ],
+        [
+          "Wind above",
+          "At 100 m it blows harder than at the ground",
+          "Fly out against the wind, home with it"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Hover",
+      "text": "A drone weighs 800 g. Each of four motors gives at most 500 g of thrust. How many times its weight is that?",
+      "solution": [],
+      "answer": "2.5."
+    },
+    {
+      "type": "problem",
+      "title": "Which motors?",
+      "text": "It should turn to the left. Which pair runs faster: the one that turns clockwise or the other?",
+      "solution": [],
+      "answer": "The clockwise one. The body turns the opposite way."
+    },
+    {
+      "type": "problem",
+      "title": "Tilt",
+      "text": "At which tilt does a drone with twice its weight in thrust no longer hold its height?",
+      "solution": [],
+      "answer": "Beyond 60 degrees."
+    },
+    {
+      "type": "problem",
+      "title": "Twice as wide",
+      "text": "You double the propeller's diameter at the same thrust. The power?",
+      "solution": [],
+      "answer": "Half."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Leishman, J. G. (2006), Principles of Helicopter Aerodynamics, 2nd ed.; Mahony, Kumar & Corke (2012); Quan, Q. (2017), Introduction to Multicopter Design and Control."
+    }
+  ]
+}

@@ -1,0 +1,318 @@
+{
+  "title": "Indexes",
+  "intro": "A book of 900 pages has an index of ten. Without it you would read the whole book to find one name. With it you look twice. But someone had to make it, it takes paper, and with every new edition it must be made again. An index in a database is the same bargain.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The tree"
+    },
+    {
+      "type": "prose",
+      "text": "Nearly every database uses the B-tree (#/computing/algorithms/trees), more exactly the B+ tree: all entries lie sorted in the leaves, the leaves are linked, and the pages above only show the way. A page has 4 to 16 kilobytes and holds hundreds of entries. So the tree is very flat."
+    },
+    {
+      "type": "math",
+      "tex": "\\text{height} = \\left\\lceil \\log_{b} N \\right\\rceil",
+      "caption": "b is the number of entries in a page."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Reads to find one row",
+        "params": [
+          {
+            "key": "b",
+            "label": "entries in a page",
+            "control": "range",
+            "min": 10,
+            "max": 1000,
+            "step": 10,
+            "default": 300
+          },
+          {
+            "key": "n",
+            "label": "your rows (power of ten)",
+            "control": "range",
+            "min": 1,
+            "max": 12,
+            "step": 0.1,
+            "default": 9
+          },
+          {
+            "key": "c",
+            "label": "levels kept in memory",
+            "control": "range",
+            "min": 0,
+            "max": 4,
+            "step": 1,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "index-height",
+          "xLabel": "rows (power of ten)",
+          "yLabel": "pages read",
+          "yMin": -0.6,
+          "yMax": 12.4
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With 300 entries in a page, four levels reach over eight thousand million rows. The upper two levels have 301 pages and stay in memory. Two reads remain, about 0.2 ms, instead of a minute or more for reading everything."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What one tree can do"
+    },
+    {
+      "type": "prose",
+      "text": "Sorted by surname, then first name, a telephone book answers many questions and refuses others."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "Index on (surname, first name) helps?"
+      ],
+      "rows": [
+        [
+          "surname = 'Lee'",
+          "Yes"
+        ],
+        [
+          "surname = 'Lee' and first name = 'Ann'",
+          "Yes, best"
+        ],
+        [
+          "surname between 'La' and 'Le'",
+          "Yes, the leaves are linked"
+        ],
+        [
+          "ORDER BY surname, first name",
+          "Yes, no sorting needed"
+        ],
+        [
+          "first name = 'Ann'",
+          "No. The Anns are scattered"
+        ],
+        [
+          "surname LIKE '%son'",
+          "No. The beginning is missing"
+        ],
+        [
+          "UPPER(surname) = 'LEE'",
+          "No, unless there is an index on UPPER(surname)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "So the order of columns matters: first those with equality, then one with a range."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import sqlite3\ndb = sqlite3.connect(\":memory:\")\ndb.execute(\"CREATE TABLE person(id INTEGER PRIMARY KEY, last TEXT, first TEXT, born INTEGER)\")\ndb.executemany(\"INSERT INTO person(last, first, born) VALUES (?, ?, ?)\", (((\"name%05d\" % (i * 7919 % 20000)), \"f%d\" % (i % 50), 1950 + i % 60) for i in range(20000)))\ndb.execute(\"CREATE INDEX by_name ON person(last, first)\"); db.execute(\"ANALYZE\")\nfor q in (\"last = 'name00042'\", \"last = 'name00042' AND first = 'f3'\", \"last > 'name19990'\", \"first = 'f3'\", \"upper(last) = 'X'\"):\n    print(\"%-36s %s\" % (q, \"searches the index\" if \"SEARCH\" in db.execute(\"EXPLAIN QUERY PLAN SELECT born FROM person WHERE \" + q).fetchone()[3] else \"reads all rows\"))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When everything is asked for"
+    },
+    {
+      "type": "prose",
+      "text": "An index leads to single rows, scattered over the disk. If a question needs a tenth of all rows, it is faster to read the whole table in one go."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Index or whole table?",
+        "params": [
+          {
+            "key": "n",
+            "label": "rows (power of ten)",
+            "control": "range",
+            "min": 4,
+            "max": 10,
+            "step": 0.1,
+            "default": 8
+          },
+          {
+            "key": "r",
+            "label": "random read (µs)",
+            "control": "range",
+            "min": 5,
+            "max": 10000,
+            "step": 5,
+            "default": 100
+          },
+          {
+            "key": "s",
+            "label": "reading in a row (MB/s)",
+            "control": "range",
+            "min": 100,
+            "max": 7000,
+            "step": 100,
+            "default": 2000
+          },
+          {
+            "key": "at",
+            "label": "your share (%, power of ten)",
+            "control": "range",
+            "min": -6,
+            "max": 2,
+            "step": 0.1,
+            "default": -3
+          }
+        ],
+        "config": {
+          "sim": "scan-or-seek",
+          "xLabel": "rows wanted (% of all, power of ten)",
+          "yLabel": "time (s, power of ten)",
+          "yMin": -5.0,
+          "yMax": 6.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With these numbers the border lies at a twentieth of a percent. On a turning disk it is lower still. An SSD that is asked for many pages at once, or rows that happen to lie close together, move it up to a few percent. A planner that has wrong ideas of your data chooses the wrong side."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Covering"
+    },
+    {
+      "type": "prose",
+      "text": "If the index contains all columns that are asked for, the table need not be opened at all. An index on (last, first, born) answers our question by itself."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Clustered or not"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Rows lie",
+        "Used by"
+      ],
+      "rows": [
+        [
+          "Clustered",
+          "In the leaves of the primary key's tree",
+          "InnoDB (MySQL), SQLite"
+        ],
+        [
+          "Heap",
+          "Anywhere. All indexes point to a place",
+          "PostgreSQL"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In a clustered table the choice of the primary key decides where new rows go. Increasing numbers are added at the end. Random identifiers go into random pages, so that nearly each insertion reads and writes a different page. That is why newer identifiers (UUID version 7) begin with the time."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it costs"
+    },
+    {
+      "type": "prose",
+      "text": "Each index is another tree that must be changed with each insertion. With six indexes one new row means seven trees. A table that is mostly written should have few. Look now and then at which ones have never been used, and drop them."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Other kinds"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Finds",
+        "Example"
+      ],
+      "rows": [
+        [
+          "Hash",
+          "Equality only",
+          "Keys in memory"
+        ],
+        [
+          "Inverted",
+          "Documents that contain a word",
+          "Search engines"
+        ],
+        [
+          "R-tree",
+          "Everything in a rectangle",
+          "Maps"
+        ],
+        [
+          "Bitmap",
+          "Combinations of a few values",
+          "Analyses"
+        ],
+        [
+          "BRIN",
+          "Blocks whose smallest and largest value fit",
+          "Huge tables in order of time"
+        ],
+        [
+          "Bloom filter (#/computing/algorithms/hashing)",
+          "Surely not here",
+          "Storage engines"
+        ],
+        [
+          "HNSW graph",
+          "Similar vectors, nearly always the right ones",
+          "Search by meaning"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Height",
+      "text": "A page holds 200 entries. How many levels does a tree with 100 million rows need?",
+      "solution": [
+        "200^3 is 8 million, 200^4 is 1600 million."
+      ],
+      "answer": "4."
+    },
+    {
+      "type": "problem",
+      "title": "Order",
+      "text": "Questions ask for a city and a range of ages. Index on (city, age) or (age, city)?",
+      "solution": [],
+      "answer": "(city, age): within one city the ages lie side by side. The other way round, all ages in the range must be searched for the city."
+    },
+    {
+      "type": "problem",
+      "title": "Not used",
+      "text": "There is an index on date, and the question says WHERE year(date) = 2026. Why is it not used, and how do you write it instead?",
+      "solution": [],
+      "answer": "The function hides the order. Write date >= '2026-01-01' AND date < '2027-01-01'."
+    },
+    {
+      "type": "problem",
+      "title": "Worth it?",
+      "text": "A question wants half of all rows. Does an index on its condition help?",
+      "solution": [],
+      "answer": "Hardly, unless it covers the question. Reading the table in a row is faster."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bayer, R. & McCreight, E. (1972), Organization and maintenance of large ordered indexes, Acta Informatica 1, 173; Comer, D. (1979), The ubiquitous B-tree, ACM Computing Surveys 11, 121; Winand, M. (2012), SQL Performance Explained; Graefe, G. (2011), Modern B-tree techniques; Malkov, Y. & Yashunin, D. (2020), HNSW, IEEE TPAMI 42, 824; Davis, K. et al. (2024), RFC 9562: UUIDs."
+    }
+  ]
+}

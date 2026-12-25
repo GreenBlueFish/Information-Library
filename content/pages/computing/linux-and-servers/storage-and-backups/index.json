@@ -1,0 +1,368 @@
+{
+  "title": "Storage and Backups",
+  "intro": "Every disk you will ever own will fail. The only question is whether you will have replaced it by then. About one in seventy dies each year, some on the first day, some after twelve years. And disks are not even the main danger. That is you, on a tired evening, with a wrong command.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What can happen"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Accident",
+        "Mirror helps",
+        "Snapshot helps",
+        "Copy elsewhere helps"
+      ],
+      "rows": [
+        [
+          "A disk fails",
+          "Yes",
+          "No",
+          "Yes"
+        ],
+        [
+          "You delete the wrong thing",
+          "No",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "A program ruins the data slowly",
+          "No",
+          "Yes, if you notice in time",
+          "Yes, if it goes back far enough"
+        ],
+        [
+          "Ransomware (#/computing/security/malware-history)",
+          "No",
+          "Perhaps",
+          "Yes, if it cannot be overwritten"
+        ],
+        [
+          "Fire, theft, lightning",
+          "No",
+          "No",
+          "Yes"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Only the last column has five times yes. If you have time for one thing, take that."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Several disks"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Arrangement",
+        "Disks",
+        "Usable",
+        "May fail"
+      ],
+      "rows": [
+        [
+          "Mirror (RAID 1)",
+          "2",
+          "1 of 2",
+          "1"
+        ],
+        [
+          "RAID 5, RAIDZ1",
+          "3 to 5",
+          "All but one",
+          "1"
+        ],
+        [
+          "RAID 6, RAIDZ2",
+          "5 to 10",
+          "All but two",
+          "2"
+        ],
+        [
+          "Mirrored pairs (RAID 10)",
+          "4, 6, ...",
+          "Half",
+          "1 of each pair"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In RAID 5 one disk holds the sum (XOR) of the others. From any that are left the missing one can be computed."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from functools import reduce\nxor = lambda *b: bytes(reduce(lambda x, y: x ^ y, t) for t in zip(*b))\na, b, c = b\"photos of\", b\" the lake\", b\" in July.\"; p = xor(a, b, c)\nprint(\"disk 2 dies, computed from the rest:\", xor(a, c, p))"
+    },
+    {
+      "type": "callout",
+      "text": "RAID is not a backup. It keeps the service running when a disk dies. It repeats every mistake of yours on all disks within a microsecond."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A second one before the first is replaced",
+        "params": [
+          {
+            "key": "n",
+            "label": "disks",
+            "control": "range",
+            "min": 2,
+            "max": 12,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "r",
+            "label": "may fail",
+            "control": "range",
+            "min": 0,
+            "max": 3,
+            "step": 1,
+            "default": 1
+          },
+          {
+            "key": "days",
+            "label": "replaced and filled again after (days)",
+            "control": "range",
+            "min": 0.5,
+            "max": 30,
+            "step": 0.5,
+            "default": 3
+          },
+          {
+            "key": "b",
+            "label": "failures come together (times as likely)",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "f",
+            "label": "your disks fail (% in a year)",
+            "control": "range",
+            "min": 0.5,
+            "max": 15,
+            "step": 0.5,
+            "default": 1.5
+          }
+        ],
+        "config": {
+          "sim": "raid-loss",
+          "xLabel": "rate of failure in a year (%)",
+          "yLabel": "data lost within five years (%, power of ten)",
+          "yMin": -9.0,
+          "yMax": 2.3
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "File systems that check"
+    },
+    {
+      "type": "prose",
+      "text": "ext4 is fast and reliable and believes the disk. ZFS and Btrfs keep a checksum for each block. If a bit has tipped over, they notice it, and if there is a mirror they repair it. Both also make snapshots in a moment: old blocks are simply not overwritten (copy on write, #/computing/operating-systems/file-systems). A snapshot every hour, kept for two days, and one a day for a month cost little and take the terror out of the wrong command."
+    },
+    {
+      "type": "prose",
+      "text": "Let the file system read everything once a month (scrub). A fault that is found during the repair of another is one too many."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Copies: 3, 2, 1"
+    },
+    {
+      "type": "prose",
+      "text": "Three copies in all, on two kinds of device, one of them in another place. Today one adds: one that cannot be changed from the network, and zero faults at the last test."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Tool",
+        "Does"
+      ],
+      "rows": [
+        [
+          "restic, Borg",
+          "Encrypted, only what is new, old states are kept"
+        ],
+        [
+          "rclone",
+          "Copies to nearly every storage provider"
+        ],
+        [
+          "zfs send",
+          "Passes on snapshots, only the differences"
+        ],
+        [
+          "rsync",
+          "A plain mirror, no old states"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "export RESTIC_REPOSITORY=sftp:friend@box.example:/backup/ann RESTIC_PASSWORD_FILE=/root/.restic\nrestic backup /srv /etc /home --exclude-caches\nrestic forget --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune\nrestic check --read-data-subset=5%"
+    },
+    {
+      "type": "prose",
+      "text": "Where to? To a box at a friend's house (you keep his), to a storage provider for some dollars a month for each terabyte, or onto two disks that take turns, one of them in a drawer elsewhere. Without the key an encrypted backup is noise. Print it and put it into an envelope."
+    },
+    {
+      "type": "prose",
+      "text": "Databases must not simply be copied while running: half would be from now and half from a second ago. Dump them first ($pg_{dump}$, or the backup command of sqlite3) or take a snapshot."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why only the new?"
+    },
+    {
+      "type": "prose",
+      "text": "The tool cuts files into pieces at places that depend on the content, and stores each piece only once, under its hash. If you insert a line at the beginning of a large file, only the first piece changes."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hashlib, random\ndef pieces(b, mask=0x3F):\n    out, start = [], 0\n    for i in range(7, len(b)):\n        w = sum(b[i - 7:i + 1]) * 2654435761 >> 8                # depends only on the last eight bytes\n        if i - start >= 16 and w & mask == 0: out.append(b[start:i + 1]); start = i + 1\n    return out + [b[start:]]\nr = random.Random(1); old = bytes(r.randrange(256) for _ in range(20000)); new = old[:50] + b\"one more line\" + old[50:]\nH = lambda P: {hashlib.sha256(p).digest(): len(p) for p in P}; fixed = lambda b: [b[i:i + 80] for i in range(0, len(b), 80)]\nfor name, f in ((\"cut by content\", pieces), (\"cut every 80 bytes\", fixed)): a, b = H(f(old)), H(f(new)); print(\"%-19s %d of %d bytes are new\" % (name + \":\", sum(n for k, n in b.items() if k not in a), len(new)))"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How far back can you go?",
+        "params": [
+          {
+            "key": "d",
+            "label": "daily",
+            "control": "range",
+            "min": 0,
+            "max": 60,
+            "step": 1,
+            "default": 7
+          },
+          {
+            "key": "w",
+            "label": "weekly",
+            "control": "range",
+            "min": 0,
+            "max": 52,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "m",
+            "label": "monthly",
+            "control": "range",
+            "min": 0,
+            "max": 36,
+            "step": 1,
+            "default": 12
+          },
+          {
+            "key": "y",
+            "label": "yearly",
+            "control": "range",
+            "min": 0,
+            "max": 5,
+            "step": 1,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "keep-states",
+          "xLabel": "days ago",
+          "yLabel": "states kept (added up)"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two numbers"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "Name",
+        "Example"
+      ],
+      "rows": [
+        [
+          "How much work may be lost?",
+          "RPO",
+          "A day: back up nightly"
+        ],
+        [
+          "How long may it take until it runs again?",
+          "RTO",
+          "An evening"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "And how long does fetching take? Two terabytes over a line of 50 Mbit/s: nearly four days. Know that beforehand."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The test"
+    },
+    {
+      "type": "prose",
+      "text": "Once a quarter fetch back a random file and look at it. Once a year act as if the machine had burnt down: take another, and set everything up from the copies alone. The first time something is always missing: a password, a database, the note on how it was done. Better on a Sunday in May."
+    },
+    {
+      "type": "problem",
+      "title": "Usable",
+      "text": "Six disks of 8 TB in RAIDZ2. How much space, and how many may fail?",
+      "solution": [],
+      "answer": "32 TB. Any two."
+    },
+    {
+      "type": "problem",
+      "title": "Which helps?",
+      "text": "On Friday you notice that a program has been damaging your music since Monday. Mirror, hourly snapshots for two days, or daily copies for 30 days?",
+      "solution": [],
+      "answer": "Only the last."
+    },
+    {
+      "type": "problem",
+      "title": "The sum",
+      "text": "A disk holds 1011, another 0110, the third the XOR. The first dies. What did it hold?",
+      "solution": [
+        "The third holds 1101. 0110 XOR 1101."
+      ],
+      "answer": "1011."
+    },
+    {
+      "type": "problem",
+      "title": "How long?",
+      "text": "500 GB over 100 Mbit/s?",
+      "solution": [
+        "4 × 10^12 bits / 10^8."
+      ],
+      "answer": "40,000 s, eleven hours."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Patterson, D. A., Gibson, G. & Katz, R. H. (1988), A case for redundant arrays of inexpensive disks, SIGMOD; Backblaze, Drive Stats (2024 to 2026); OpenZFS documentation; restic and Borg documentation; Krogh, P. (2009), The DAM Book; Bairavasundaram, L. N. et al. (2008), An analysis of data corruption in the storage stack, FAST; CISA, Data backup options."
+    }
+  ]
+}

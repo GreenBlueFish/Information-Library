@@ -1,0 +1,262 @@
+{
+  "title": "Relational Model",
+  "intro": "In 1970 programs had to know in which order records lay on the disk and which pointer led to the next. Edgar Codd, a mathematician at IBM, proposed something outrageous: users should say what they want, and never how to find it. Data are tables. Everything else is the machine's business. His own company hesitated for ten years.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Words"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Word",
+        "Means"
+      ],
+      "rows": [
+        [
+          "Relation (table)",
+          "A set of rows with the same columns"
+        ],
+        [
+          "Row",
+          "One statement: the student 7 is called Ann and lives in Guelph"
+        ],
+        [
+          "Primary key",
+          "The column, or several, that tells rows apart"
+        ],
+        [
+          "Foreign key",
+          "A value that is a key in another table"
+        ],
+        [
+          "NULL",
+          "Unknown, or does not apply"
+        ],
+        [
+          "Schema",
+          "The description of all tables and rules"
+        ]
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/databases/schema.svg",
+      "alt": "Three tables: students with id and name, courses with code and title, and between them marks with student, course and mark. Lines join the student column to students and the course column to courses.",
+      "caption": "Many students, many courses: the table in the middle holds one row for each pair."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One fact, one place"
+    },
+    {
+      "type": "prose",
+      "text": "Look at a list as people like to keep it:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Student",
+        "City",
+        "Course",
+        "Teacher",
+        "Office",
+        "Mark"
+      ],
+      "rows": [
+        [
+          "Ann",
+          "Guelph",
+          "ECE 298",
+          "Lee",
+          "E5 401",
+          "85"
+        ],
+        [
+          "Ann",
+          "Guelph",
+          "MATH 213",
+          "Roy",
+          "MC 220",
+          "78"
+        ],
+        [
+          "Bob",
+          "Galt",
+          "ECE 298",
+          "Lee",
+          "E5 401",
+          "91"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Lee's office stands there twice. If he moves and only one row is changed, the table contradicts itself. If Bob and Ann drop the course, Lee's office is forgotten. A new teacher without students cannot be entered at all. These are the update, deletion and insertion anomalies."
+    },
+    {
+      "type": "prose",
+      "text": "The cure is called normalisation. A functional dependency A → B says: whoever knows A knows B. Here Student → City, Course → Teacher, Teacher → Office, and Student with Course → Mark. The rule (Boyce-Codd normal form): each dependency must begin at a key. So one splits:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Students (student, city)",
+        "Courses (course, teacher)",
+        "Teachers (teacher, office)",
+        "Marks (student, course, mark)"
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Bill Kent put it so: every column depends on the key, the whole key, and nothing but the key."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def closure(attrs, deps):\n    \"\"\"Everything that follows from knowing attrs.\"\"\"\n    known = set(attrs); more = True\n    while more:\n        more = False\n        for a, b in deps:\n            if set(a) <= known and not set(b) <= known: known |= set(b); more = True\n    return known\nfrom itertools import combinations\ndef keys(all_, deps):\n    out = []\n    for n in range(1, len(all_) + 1):\n        for c in combinations(sorted(all_), n):\n            if closure(c, deps) == set(all_) and not any(set(k) <= set(c) for k in out): out.append(c)\n    return out\nALL = {\"student\", \"city\", \"course\", \"teacher\", \"office\", \"mark\"}\nD = [([\"student\"], [\"city\"]), ([\"course\"], [\"teacher\"]), ([\"teacher\"], [\"office\"]), ([\"student\", \"course\"], [\"mark\"])]\nprint(\"keys:\", keys(ALL, D))\nfor a, b in D: print(\"%-20s -> %-8s %s\" % (\"+\".join(a), b[0], \"fine\" if closure(a, D) == ALL else \"breaks the rule\"))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The algebra"
+    },
+    {
+      "type": "prose",
+      "text": "Behind the questions stand a handful of operations. Each takes tables and gives a table, so they can be combined without end."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Sign",
+        "Name",
+        "Does"
+      ],
+      "rows": [
+        [
+          "σ",
+          "Selection",
+          "Keeps some rows"
+        ],
+        [
+          "π",
+          "Projection",
+          "Keeps some columns"
+        ],
+        [
+          "⋈",
+          "Join",
+          "Puts matching rows together"
+        ],
+        [
+          "∪, −",
+          "Union, difference",
+          "As for sets"
+        ],
+        [
+          "×",
+          "Product",
+          "Every row with every other"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "marks = [(\"ann\", \"ece298\", 85), (\"ann\", \"math213\", 78), (\"bob\", \"ece298\", 91)]\ncourses = [(\"ece298\", \"lee\"), (\"math213\", \"roy\")]\ndef join(R, i, S, j):\n    \"\"\"Hash join: put one table into a dictionary, run through the other.\"\"\"\n    d = {}\n    for s in S: d.setdefault(s[j], []).append(s)\n    return [r + s[:j] + s[j + 1:] for r in R for s in d.get(r[i], [])]\nprint(join(marks, 1, courses, 0))\nprint(sorted({r[0] for r in join(marks, 1, courses, 0) if r[3] == \"lee\"}))"
+    },
+    {
+      "type": "prose",
+      "text": "The order may be changed without changing the result: choose first and join later gives the same as the other way round, and is often a thousand times faster. A database looks for the cheapest order by itself. That is the prize for not having said how."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When to break the rule"
+    },
+    {
+      "type": "prose",
+      "text": "Joins cost. If one fact is read a million times a day and changes once a year, a second copy may be right. But then someone must keep the copies equal, and it should be the database, not the memory of a programmer. First normalise, then measure, then copy on purpose."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Other shapes"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Shape",
+        "Good for",
+        "Weak at"
+      ],
+      "rows": [
+        [
+          "Documents (JSON)",
+          "Things that are read as a whole: an order with its items",
+          "Questions across documents"
+        ],
+        [
+          "Key and value",
+          "Speed, sessions, caches",
+          "Any question but one"
+        ],
+        [
+          "Graph",
+          "Friends of friends, routes",
+          "Large sums"
+        ],
+        [
+          "Columns stored one by one",
+          "Sums over thousands of millions of rows",
+          "Changing single rows"
+        ],
+        [
+          "Vectors",
+          "Similar pictures and texts",
+          "Exact questions"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Most relational databases have learnt several of these by now. Begin with a relational one unless you can say precisely why not."
+    },
+    {
+      "type": "problem",
+      "title": "Which key?",
+      "text": "In a table of parking tickets there are plate, date, time, officer and place. What could be a key?",
+      "solution": [],
+      "answer": "Officer, date and time: one officer writes one ticket at a time. Plate, date and time would do as well. Often one adds a number of its own."
+    },
+    {
+      "type": "problem",
+      "title": "Closure",
+      "text": "A → B, B → C, C D → E. What follows from A and D?",
+      "solution": [
+        "A gives B, B gives C, C with D gives E."
+      ],
+      "answer": "Everything: A, B, C, D, E."
+    },
+    {
+      "type": "problem",
+      "title": "Break it up",
+      "text": "Order (number, customer, customer's address, date). Which dependency breaks the rule, and how do you split it?",
+      "solution": [],
+      "answer": "Customer → address. Orders (number, customer, date) and Customers (customer, address)."
+    },
+    {
+      "type": "problem",
+      "title": "A trap",
+      "text": "Should an invoice store the address of the customer at the time of the invoice?",
+      "solution": [],
+      "answer": "Yes. That is a different fact, where it was sent then, and must not change when the customer moves. It is not a copy."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Codd, E. F. (1970), A relational model of data for large shared data banks, CACM 13, 377; Kent, W. (1983), A simple guide to five normal forms, CACM 26, 120; Date, C. J. (2003), An Introduction to Database Systems, 8th ed.; Abiteboul, S., Hull, R. & Vianu, V. (1995), Foundations of Databases."
+    }
+  ]
+}

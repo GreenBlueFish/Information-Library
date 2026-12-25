@@ -1,0 +1,257 @@
+{
+  "title": "Storage Engines",
+  "intro": "When a database says committed, you may pull the plug. The page with your row has probably not been written yet. It lies in memory and may stay there for minutes. What is on the disk is one line in a diary: this was changed to that. The diary is enough to repeat everything.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The diary comes first"
+    },
+    {
+      "type": "prose",
+      "text": "Write-ahead logging has one rule: the description of a change must be safely on the disk before the change itself, and before the answer. The log is only ever written at its end, which is the fastest thing a disk can do. The pages follow later, in any order."
+    },
+    {
+      "type": "prose",
+      "text": "After a crash (the ARIES method, 1992) the database reads the log from the last checkpoint, repeats everything, and then undoes what was never confirmed."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def recover(pages, log):\n    \"\"\"Repeat history, then undo the unfinished. Each entry: (transaction, page, before, after) or (transaction, 'commit').\"\"\"\n    done = {e[0] for e in log if e[1] == \"commit\"}\n    for e in log:\n        if e[1] != \"commit\": pages[e[1]] = e[3]\n    for e in reversed(log):\n        if e[1] != \"commit\" and e[0] not in done: pages[e[1]] = e[2]\n    return pages\nlog = [(1, \"ann\", 50, 30), (2, \"cem\", 5, 9), (1, \"bob\", 10, 30), (1, \"commit\"), (2, \"dan\", 7, 3)]\n# At the moment of the crash the disk held a mixture: ann's page is old, cem's and dan's are already new.\nprint(recover({\"ann\": 50, \"bob\": 30, \"cem\": 9, \"dan\": 3}, log))"
+    },
+    {
+      "type": "prose",
+      "text": "Transaction 1 is complete although Ann's page had not been written. Transaction 2 has vanished although its pages had."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Many in one stroke"
+    },
+    {
+      "type": "prose",
+      "text": "Making something durable (fsync) takes from 20 microseconds to several milliseconds. If every transaction waits for its own, there are few in a second. So all that arrive during one such write share the next one."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One write for many",
+        "params": [
+          {
+            "key": "f",
+            "label": "time of one durable write (ms)",
+            "control": "range",
+            "min": 0.02,
+            "max": 10,
+            "step": 0.02,
+            "default": 2
+          },
+          {
+            "key": "each",
+            "label": "work for each one (µs)",
+            "control": "range",
+            "min": 1,
+            "max": 500,
+            "step": 1,
+            "default": 20
+          },
+          {
+            "key": "k",
+            "label": "your number together",
+            "control": "range",
+            "min": 1,
+            "max": 200,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "group-commit",
+          "xLabel": "transactions that wait for each other's log",
+          "yLabel": "transactions a second (power of ten)",
+          "yMin": 1.0,
+          "yMax": 5.5
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Without it, a disk with 2 ms gives 500 a second. With 50 together it is over 16,000, and no one waits noticeably longer."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two families"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "B-tree",
+        "LSM tree"
+      ],
+      "rows": [
+        [
+          "Changes pages where they are",
+          "Never changes. Writes new sorted files and merges them later"
+        ],
+        [
+          "Each change writes a whole page, sooner or later",
+          "Changes collect in memory, then go out in one piece"
+        ],
+        [
+          "One place for each key",
+          "Several files may have to be asked"
+        ],
+        [
+          "PostgreSQL, MySQL, SQLite",
+          "RocksDB, Cassandra, ScyllaDB"
+        ]
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/databases/lsm.svg",
+      "alt": "At the top a table in memory, below it three levels of sorted files, each about ten times larger than the one above. An arrow from the memory table down says flush, arrows between levels say merge. At the left a log.",
+      "caption": "Data sink from level to level. Deleted keys leave a marker, which finally removes the old value at the bottom."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import bisect\nclass LSM:\n    def __init__(self, limit=4): self.mem, self.files, self.limit = {}, [], limit\n    def put(self, k, v):\n        self.mem[k] = v\n        if len(self.mem) >= self.limit: self.files.insert(0, sorted(self.mem.items())); self.mem = {}\n    def get(self, k):\n        asked = 0\n        if k in self.mem: return self.mem[k], asked\n        for f in self.files:                              # newest first\n            asked += 1; i = bisect.bisect_left(f, (k,))\n            if i < len(f) and f[i][0] == k: return f[i][1], asked\n        return None, asked\n    def merge(self):\n        d = {}\n        for f in reversed(self.files): d.update(f)        # newer ones win\n        self.files = [sorted((k, v) for k, v in d.items() if v is not None)]\nt = LSM()\nfor i in range(16): t.put(\"k%02d\" % (i % 10), i)\nprint(t.get(\"k09\"), t.get(\"k15\"), len(t.files), \"files\"); t.put(\"k09\", None); [t.put(\"x%d\" % i, i) for i in range(3)]\nt.merge(); print(t.get(\"k09\"), t.get(\"k05\"), len(t.files), \"file\")"
+    },
+    {
+      "type": "prose",
+      "text": "To avoid asking every file in vain, each has a Bloom filter (#/computing/algorithms/hashing): ten bits for each key keep 99% of the useless reads away."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three prices"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Amplification",
+        "Means"
+      ],
+      "rows": [
+        [
+          "Write",
+          "Bytes written to disk for each byte you store"
+        ],
+        [
+          "Read",
+          "Places looked at for one answer"
+        ],
+        [
+          "Space",
+          "Bytes on disk for each byte that counts"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "You can make two small, never all three (the RUM conjecture, 2016). With levels that grow by a factor of ten, each byte is rewritten about ten times on each level."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The price of merging",
+        "params": [
+          {
+            "key": "n",
+            "label": "data (times the memory table, power of ten)",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 0.1,
+            "default": 4
+          },
+          {
+            "key": "style",
+            "label": "merging",
+            "control": "select",
+            "options": [
+              "by levels",
+              "by size"
+            ],
+            "default": "by levels"
+          },
+          {
+            "key": "k",
+            "label": "your growth factor",
+            "control": "range",
+            "min": 2,
+            "max": 30,
+            "step": 1,
+            "default": 10
+          }
+        ],
+        "config": {
+          "sim": "lsm-cost",
+          "xLabel": "growth from level to level",
+          "yLabel": "cost"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Merging by levels writes much and reads little. Merging by size (several files side by side until there are enough) writes little and reads much."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rows or columns"
+    },
+    {
+      "type": "prose",
+      "text": "A table with a hundred columns, and a question that sums one of them. If the rows lie one after the other, the disk delivers a hundred times too much. If each column lies by itself, only one is read. And equal values stand next to each other, so that they compress very well."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from itertools import groupby\ncity = [\"Galt\"] * 5000 + [\"Guelph\"] * 3000 + [\"Waterloo\"] * 2000\nruns = [(k, len(list(g))) for k, g in groupby(city)]\nprint(len(city), \"values become\", len(runs), \"runs:\", runs); print(\"how many in Guelph?\", sum(n for k, n in runs if k == \"Guelph\"))"
+    },
+    {
+      "type": "prose",
+      "text": "Thus there are two worlds. Many small changes (OLTP): rows. Large sums over everything (OLAP): columns, as in DuckDB, ClickHouse and in Parquet files. DuckDB is for analyses what SQLite is for applications: one library, no server."
+    },
+    {
+      "type": "problem",
+      "title": "Which is durable?",
+      "text": "The log is on the disk, the page is not, and the power fails. Is a confirmed change lost?",
+      "solution": [],
+      "answer": "No. It is repeated from the log."
+    },
+    {
+      "type": "problem",
+      "title": "Fsyncs",
+      "text": "A durable write takes 4 ms, and on average 25 transactions share one. How many a second?",
+      "solution": [
+        "250 writes a second times 25."
+      ],
+      "answer": "6250."
+    },
+    {
+      "type": "problem",
+      "title": "Which family?",
+      "text": "Sensors send 200,000 values a second, and they are seldom read. B-tree or LSM?",
+      "solution": [],
+      "answer": "LSM: writes collect and go out in long runs."
+    },
+    {
+      "type": "problem",
+      "title": "Columns",
+      "text": "A table has 50 columns of 8 bytes and 100 million rows. How much must be read to sum one column, stored by rows and by columns?",
+      "solution": [],
+      "answer": "40 GB and 0.8 GB, before compression."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Mohan, C. et al. (1992), ARIES, ACM TODS 17, 94; O'Neil, P. et al. (1996), The log-structured merge-tree, Acta Informatica 33, 351; Athanassoulis, M. et al. (2016), Designing access methods: the RUM conjecture, EDBT; Dayan, N., Athanassoulis, M. & Idreos, S. (2017), Monkey: optimal navigable key-value store, SIGMOD; Stonebraker, M. et al. (2005), C-Store, VLDB; Raasveldt, M. & Mühleisen, H. (2019), DuckDB, SIGMOD."
+    }
+  ]
+}

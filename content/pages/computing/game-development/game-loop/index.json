@@ -1,0 +1,228 @@
+{
+  "title": "Game Loop",
+  "intro": "On old computers some games ran at double speed as soon as the machine was twice as fast. They moved one step for each picture and drew as many as they could. A game must know how much time has passed. That sounds trivial. It is the first place where nearly everyone goes wrong.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The loop"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Read what the player does.",
+        "Move the world on by a bit of time.",
+        "Draw it.",
+        "Again."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "At 60 pictures a second there are 16.7 ms for all of it, at 144 only 6.9. If it takes 17, the picture misses its turn, and on a fixed screen the player sees each one twice: 30 a second instead of 59."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One millisecond too many",
+        "params": [
+          {
+            "key": "hz",
+            "label": "screen (pictures a second)",
+            "control": "select",
+            "options": [
+              "60",
+              "120",
+              "144"
+            ],
+            "default": "60"
+          },
+          {
+            "key": "v",
+            "label": "screen waits for the picture",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          },
+          {
+            "key": "t",
+            "label": "your time (ms)",
+            "control": "range",
+            "min": 2,
+            "max": 50,
+            "step": 0.5,
+            "default": 17
+          }
+        ],
+        "config": {
+          "sim": "frame-budget",
+          "xLabel": "time for one picture (ms)",
+          "yLabel": "pictures a second",
+          "yMin": 0.0,
+          "yMax": 156.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Variable or fixed step?"
+    },
+    {
+      "type": "prose",
+      "text": "Variable: measure the time dt since the last picture and move by v dt. Simple, and wrong in detail. The result depends on the speed of the computer. In Quake III one could jump higher at 125 pictures a second than at 60, because rounding helped."
+    },
+    {
+      "type": "prose",
+      "text": "Fixed: the world always moves in steps of, say, 1/60 s. Time that has passed is put into a pot, and one step after the other is taken out of it. What remains in the pot says how far between two steps the picture should be drawn."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def loop(frame_times, dt=1 / 60, longest=0.25):\n    pot = x = old = 0.0; v = 6.0; out = []\n    for f in frame_times:\n        pot += min(f, longest)                 # after a long pause do not try to catch up everything\n        n = 0\n        while pot >= dt: old, x = x, x + v * dt; pot -= dt; n += 1\n        a = pot / dt; out.append((n, round(old + (x - old) * a, 4)))\n    return out\nfast, slow = loop([1 / 144] * 144), loop([1 / 40] * 40)\nprint(\"steps in each picture at 144 Hz:\", [n for n, _ in fast[:12]]); print(\"after one second:\", fast[-1][1], slow[-1][1])"
+    },
+    {
+      "type": "prose",
+      "text": "The world is the same on every computer. The picture lags by up to one step, 17 ms, which is the price for smoothness."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The same jump with different steps",
+        "params": [
+          {
+            "key": "n",
+            "label": "steps a second",
+            "control": "range",
+            "min": 5,
+            "max": 120,
+            "step": 5,
+            "default": 15
+          },
+          {
+            "key": "how",
+            "label": "method",
+            "control": "select",
+            "options": [
+              "velocity first",
+              "place first",
+              "exact middle"
+            ],
+            "default": "place first"
+          },
+          {
+            "key": "bounce",
+            "label": "bounces",
+            "control": "range",
+            "min": 0,
+            "max": 3,
+            "step": 1,
+            "default": 0
+          }
+        ],
+        "config": {
+          "sim": "step-error",
+          "xLabel": "time (s)",
+          "yLabel": "height"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The spiral of death: if one step takes longer to compute than it moves the world, the pot fills up faster than it empties. Hence the limit in the code. The game then slows down, but lives."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Chance that can be repeated"
+    },
+    {
+      "type": "prose",
+      "text": "If the same inputs always give the same world, a replay is a list of key presses, faults can be repeated, and networks need send only inputs (#/computing/game-development/networking). For that every random number must come from one generator with a known seed, and nothing may depend on time of day, addresses in memory or the order in a hash table. Between different processors even floating point can differ in the last bit."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Objects or tables?"
+    },
+    {
+      "type": "prose",
+      "text": "The obvious way: a class Enemy, derived from Creature, derived from Thing. Then comes a flying enemy that can be opened like a chest. Inheritance is the wrong shape. Entity-component-system turns it round:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Part",
+        "Is"
+      ],
+      "rows": [
+        [
+          "Entity",
+          "A number"
+        ],
+        [
+          "Component",
+          "Plain data: position, health, can be opened"
+        ],
+        [
+          "System",
+          "A function that runs over all entities with certain components"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "pos = {1: [0, 0], 2: [5, 5], 3: [9, 1]}; vel = {1: [1, 0], 3: [0, 2]}; health = {1: 10, 2: 3}; poisoned = {2: 2}\ndef move():\n    for e in pos.keys() & vel.keys(): pos[e][0] += vel[e][0]; pos[e][1] += vel[e][1]\ndef poison():\n    for e in list(poisoned):\n        health[e] -= 1; poisoned[e] -= 1\n        if not poisoned[e]: del poisoned[e]          # being poisoned is simply a row in a table\nfor _ in range(3): move(); poison()\nprint(pos, health, poisoned)"
+    },
+    {
+      "type": "prose",
+      "text": "If you know Relational Model (#/computing/databases/relational-model), you recognise it: tables and joins. It is also fast. A processor reads memory in pieces of 64 bytes. If positions lie side by side, one piece serves five entities. If each is an object somewhere in memory, each costs a wait of 100 ns, and with 100,000 of them that alone is ten milliseconds."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Several cores"
+    },
+    {
+      "type": "prose",
+      "text": "Physics, animation, sound and preparing the picture can run side by side. Engines cut everything into small jobs that say what they need, and let all cores take from one heap. Often the picture is computed for step n while the world is at n + 1."
+    },
+    {
+      "type": "problem",
+      "title": "Time for each",
+      "text": "How much time is there for a picture at 90 a second, as needed for virtual reality?",
+      "solution": [],
+      "answer": "11.1 ms."
+    },
+    {
+      "type": "problem",
+      "title": "Steps",
+      "text": "World at 50 steps a second, screen at 60. How many pictures in a second show no new step?",
+      "solution": [],
+      "answer": "10. Without drawing in between it judders ten times a second."
+    },
+    {
+      "type": "problem",
+      "title": "Which fault?",
+      "text": "A bomb explodes after 180 pictures. On some computers it does so after one second, on others after three. Why?",
+      "solution": [],
+      "answer": "It counts pictures instead of time."
+    },
+    {
+      "type": "problem",
+      "title": "A pause",
+      "text": "The player's computer sleeps for ten minutes. What happens without the limit on the pot?",
+      "solution": [],
+      "answer": "The game tries to compute 36,000 steps at once and seems to hang."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Fiedler, G. (2004), Fix your timestep!; Nystrom, R. (2014), Game Programming Patterns, Game loop, Component, Data locality; Gregory, J. (2018), ch. 8; Acton, M. (2014), Data-oriented design and C++, CppCon; Fabian, R. (2018), Data-Oriented Design."
+    }
+  ]
+}

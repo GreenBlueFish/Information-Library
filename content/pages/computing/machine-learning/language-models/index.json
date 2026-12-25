@@ -1,0 +1,236 @@
+{
+  "title": "Language Models",
+  "intro": "Complete the sentence: the capital of Canada is. You have just done what a language model does. Now complete: the solution of the following equation is. For this, too, the best guess requires more than having seen many texts. To predict text well, one must know something about what the text is about. How much, and what kind of knowing that is, is argued about.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tokens"
+    },
+    {
+      "type": "prose",
+      "text": "Not letters (too many steps), not words (too many kinds), but pieces in between. Byte pair encoding begins with single signs and merges the most frequent pair, again and again, until there are perhaps 50,000 to 250,000 pieces. In English a token is about three quarters of a word."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from collections import Counter\ntext = \"low lower lowest new newer newest wide wider widest \" * 3\nW = Counter(text.split()); W = {tuple(w) + (\"_\",): n for w, n in W.items()}; merges = []\nfor _ in range(8):\n    P = Counter()\n    for w, n in W.items():\n        for a, b in zip(w, w[1:]): P[a, b] += n\n    a, b = max(sorted(P), key=P.get); merges.append(a + b); N = {}\n    for w, n in W.items():\n        out, i = [], 0\n        while i < len(w):\n            if i + 1 < len(w) and (w[i], w[i + 1]) == (a, b): out.append(a + b); i += 2\n            else: out.append(w[i]); i += 1\n        N[tuple(out)] = n\n    W = N\nprint(merges); print([\" \".join(w) for w in W])"
+    },
+    {
+      "type": "prose",
+      "text": "From this come some oddities. A model does not see letters, so it was long bad at counting the r in strawberry. Numbers are cut into odd pieces. Languages with other scripts need more tokens for the same content, and cost more."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One after the other"
+    },
+    {
+      "type": "prose",
+      "text": "A text gets the probability"
+    },
+    {
+      "type": "math",
+      "tex": "P(t_1\\dots t_n)=\\prod_i P(t_i\\mid t_1\\dots t_{i-1})"
+    },
+    {
+      "type": "prose",
+      "text": "The simplest model counts which word follows which. Shannon did it by hand in 1948, with a book from the shelf."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nfrom collections import defaultdict, Counter\nT = \"\"\"the rain falls on the hill and the river runs to the sea . the wind moves over the sea and the rain falls again .\na small boat leaves the river and moves over the sea . the hill sleeps and the wind sleeps . the boat runs to the hill .\"\"\".split()\ndef model(n):\n    M = defaultdict(Counter)\n    for i in range(len(T) - n): M[tuple(T[i:i + n])][T[i + n]] += 1\n    return M\ndef write(M, n, start, k, seed):\n    r = random.Random(seed); out = list(start)\n    for _ in range(k):\n        c = M.get(tuple(out[-n:]))\n        if not c: break\n        out.append(r.choices(list(c), c.values())[0])\n    return \" \".join(out)\nprint(\"1 word back: \", write(model(1), 1, [\"the\"], 16, 4)); print(\"2 words back:\", write(model(2), 2, [\"the\", \"wind\"], 16, 4))"
+    },
+    {
+      "type": "prose",
+      "text": "With more context it becomes better and soon copies its source, since no longer sequence ever comes twice. A network can do what counting cannot: treat similar beginnings alike, also those it has never seen."
+    },
+    {
+      "type": "prose",
+      "text": "How good a model is, is said by the mean surprise per token, or as perplexity e^L: among how many equally likely tokens does it seem to waver? The counting models of 1990 had 100 to 200 for news, good ones today are in the single digits."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Dice"
+    },
+    {
+      "type": "prose",
+      "text": "The model gives probabilities. What is written is drawn from them."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Setting",
+        "Does"
+      ],
+      "rows": [
+        [
+          "Temperature T",
+          "Divides the scores by T. Towards 0 always the likeliest, above 1 bolder"
+        ],
+        [
+          "Top-k",
+          "Only the k best"
+        ],
+        [
+          "Top-p",
+          "Only as many as together have the share p"
+        ]
+      ]
+    },
+    {
+      "type": "math",
+      "tex": "p_i\\propto e^{z_i/T}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Bold or careful",
+        "params": [
+          {
+            "key": "t",
+            "label": "temperature",
+            "control": "range",
+            "min": 0.1,
+            "max": 3,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "p",
+            "label": "top-p (%)",
+            "control": "range",
+            "min": 10,
+            "max": 100,
+            "step": 5,
+            "default": 100
+          },
+          {
+            "key": "k",
+            "label": "top-k",
+            "control": "range",
+            "min": 1,
+            "max": 15,
+            "step": 1,
+            "default": 15
+          }
+        ],
+        "config": {
+          "sim": "temper-dice",
+          "xLabel": "word, likeliest first",
+          "yLabel": "probability (%)",
+          "yMin": -2.0,
+          "yMax": 102.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Always the likeliest sounds safe and leads to loops and dull prose. That is why the same question gets different answers."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Context is all it has"
+    },
+    {
+      "type": "prose",
+      "text": "The model itself does not change while you talk. All it knows of your conversation is what stands in the text before it. If something has fallen out of the window, or was said yesterday in another chat, it is gone unless someone puts it back in. A window holds from some ten thousand to over a million tokens, and what stands in the middle of a long one is used worse than the beginning and the end (Liu and others, 2023)."
+    },
+    {
+      "type": "prose",
+      "text": "Within the context something remarkable happens: show three examples of a task it has never been trained for, and it does the fourth (in-context learning). No weight has changed."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Thinking aloud"
+    },
+    {
+      "type": "prose",
+      "text": "A single pass has a fixed number of steps. A hard problem needs more. If the model may write down intermediate steps, each becomes part of the next input: a notebook. Since 2024 models have been trained to do that at length before they answer (Training LLMs, #/computing/machine-learning/training-llms). It helps greatly in mathematics and programming. What is written there is not always the true reason for the answer."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Making things up"
+    },
+    {
+      "type": "prose",
+      "text": "A model that is to continue text fluently does so also when it does not know. It has no separate box for facts, only tendencies. And as long as tests reward guessing over I do not know, guessing is what is learnt. Remedies: let it look things up and quote, let it compute with real tools, train it to say that it does not know, and check what matters."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Good at",
+        "Bad at"
+      ],
+      "rows": [
+        [
+          "Rewriting, summarising, translating what you give it",
+          "Rare facts without looking up"
+        ],
+        [
+          "Programs whose result can be tested",
+          "Knowing how sure it is"
+        ],
+        [
+          "Explaining what is well known in new words",
+          "What happened after its training"
+        ],
+        [
+          "Having many ideas",
+          "Being the only one who checks"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Is it understanding?"
+    },
+    {
+      "type": "prose",
+      "text": "One side: it only continues patterns, a stochastic parrot (Bender and others, 2021). The other: inside, one finds things that look like models of the world. In a network trained only on moves of Othello the state of the board can be read off and changed, and then it plays accordingly (Li and others, 2023). Researchers at several laboratories now trace which internal features lead to an answer and find steps such as planning a rhyme in advance. The question may be too coarse: understanding what, how well, measured by what?"
+    },
+    {
+      "type": "problem",
+      "title": "Probability",
+      "text": "A text of 4 tokens gets 0.5, 0.2, 0.8 and 0.1. How likely is it in all, and what is the perplexity?",
+      "solution": [
+        "Product 0.008. Fourth root of 1/0.008 = 125."
+      ],
+      "answer": "0.8%. 3.3."
+    },
+    {
+      "type": "problem",
+      "title": "Temperature",
+      "text": "Two words have scores 2 and 1. What share does the first get at T = 1, and at T = 0.5?",
+      "solution": [
+        "e/(1 + e). e²/(1 + e²)."
+      ],
+      "answer": "73%. 88%."
+    },
+    {
+      "type": "problem",
+      "title": "Forgotten",
+      "text": "In a long chat the assistant no longer knows what you said at the start. What happened?",
+      "solution": [],
+      "answer": "That text no longer stands in its window, or was shortened to a summary."
+    },
+    {
+      "type": "problem",
+      "title": "Letters",
+      "text": "Why is it harder for a model to spell a word backwards than to translate it?",
+      "solution": [],
+      "answer": "It sees tokens, not letters, and texts with translations are frequent, with reversed words rare."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Shannon, C. E. (1948), A mathematical theory of communication; Sennrich, R., Haddow, B. & Birch, A. (2016), Neural machine translation of rare words with subword units, ACL; Bengio, Y. et al. (2003), A neural probabilistic language model, JMLR 3, 1137; Holtzman, A. et al. (2020), The curious case of neural text degeneration, ICLR; Liu, N. F. et al. (2024), Lost in the middle, TACL 12, 157; Bender, E. M. et al. (2021), On the dangers of stochastic parrots, FAccT; Li, K. et al. (2023), Emergent world representations, ICLR; Lindsey, J. et al. (2025), On the biology of a large language model, Transformer Circuits; Kalai, A. T. et al. (2025), Why language models hallucinate."
+    }
+  ]
+}

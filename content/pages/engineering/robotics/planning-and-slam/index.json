@@ -1,0 +1,327 @@
+{
+  "title": "Planning and SLAM",
+  "intro": "To draw a map you must know where you stand. To know where you stand you need a map. A robot in a strange flat has neither. That sounds hopeless, and the way out is one of the finest ideas in robotics: do both at once, and forgive yourself later.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A map of squares"
+    },
+    {
+      "type": "prose",
+      "text": "Cut the floor into squares of five centimetres. Each holds a number: how likely is something there? Each laser beam says: here is something, and on the way there is nothing. One beam may lie. After ten the picture is clear."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import log, exp\ndef believe(readings, hit=0.7, false=0.2, start=0.5):\n    \"\"\"Add up the evidence in log odds.\"\"\"\n    l = log(start / (1 - start))\n    for r in readings: l += log(hit / false) if r else log((1 - hit) / (1 - false))\n    return 1 / (1 + exp(-l))\nprint(\"seen once: %.2f, three of four: %.2f, one of four: %.2f\" % (believe([1]), believe([1, 1, 0, 1]), believe([1, 0, 0, 0])))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding a way"
+    },
+    {
+      "type": "prose",
+      "text": "On such squares A* finds the shortest path (#/computing/game-development/ai). Before that, blow up all walls by half the width of the robot. Then the robot can be treated as a point."
+    },
+    {
+      "type": "prose",
+      "text": "For an arm with six joints squares do not work: a hundred steps for each joint would be a million million squares. Instead one throws dice. Choose a random position, go one step towards it from the nearest point of the tree you already have, if nothing is in the way. Repeat. The tree grows into all corners of the free space by itself (RRT)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A tree looks for a way",
+        "params": [
+          {
+            "key": "n",
+            "label": "throws",
+            "control": "range",
+            "min": 10,
+            "max": 2000,
+            "step": 10,
+            "default": 400
+          },
+          {
+            "key": "s",
+            "label": "step length",
+            "control": "range",
+            "min": 0.2,
+            "max": 2,
+            "step": 0.1,
+            "default": 0.6
+          },
+          {
+            "key": "g",
+            "label": "aim at the goal (%)",
+            "control": "range",
+            "min": 0,
+            "max": 50,
+            "step": 5,
+            "default": 5
+          },
+          {
+            "key": "w",
+            "label": "gap in the wall",
+            "control": "range",
+            "min": 0.4,
+            "max": 4,
+            "step": 0.2,
+            "default": 1.6
+          },
+          {
+            "key": "seed",
+            "label": "other dice",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "random-tree",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The path is crooked, so one pulls it straight afterwards. Narrow gaps are hard, because dice rarely fall into them."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Layer",
+        "Question",
+        "Every"
+      ],
+      "rows": [
+        [
+          "Mission",
+          "What do I do next?",
+          "Minutes"
+        ],
+        [
+          "Global plan",
+          "Which way through the building?",
+          "Seconds"
+        ],
+        [
+          "Local plan",
+          "Round this chair, round this foot",
+          "0.1 s"
+        ],
+        [
+          "Control",
+          "How fast does each wheel turn?",
+          "0.01 s"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where am I? With a map"
+    },
+    {
+      "type": "prose",
+      "text": "Scatter a thousand guesses over the map, each a place and a direction. When the robot moves, move all of them, each with a little error. When it measures, ask of each: what would the laser see from there? Those that fit are kept and copied, the others die. After some metres they have gathered in one place (particle filter)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A robot in a corridor with doors",
+        "params": [
+          {
+            "key": "m",
+            "label": "has gone (m)",
+            "control": "range",
+            "min": 0,
+            "max": 14,
+            "step": 0.5,
+            "default": 0
+          },
+          {
+            "key": "n",
+            "label": "guesses",
+            "control": "range",
+            "min": 50,
+            "max": 2000,
+            "step": 50,
+            "default": 600
+          },
+          {
+            "key": "e",
+            "label": "wheels slip (%)",
+            "control": "range",
+            "min": 0,
+            "max": 30,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "s",
+            "label": "sensor is wrong (%)",
+            "control": "range",
+            "min": 0,
+            "max": 40,
+            "step": 2,
+            "default": 10
+          }
+        ],
+        "config": {
+          "sim": "particle-hall",
+          "xLabel": "place (m)",
+          "yLabel": "guesses"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "In a corridor with doors at equal distances it stays unsure for a long time. Only the odd gap decides. You know that from hotels."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Without a map: SLAM"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Step",
+        "What happens"
+      ],
+      "rows": [
+        [
+          "Go",
+          "The wheels say: about 1 m forwards"
+        ],
+        [
+          "Compare",
+          "Lay the new laser picture over the old ones until it fits"
+        ],
+        [
+          "Join",
+          "Each place is a knot, each measurement a spring between two knots"
+        ],
+        [
+          "Come back",
+          "I have been here before (loop closure)"
+        ],
+        [
+          "Relax",
+          "All springs together find the best shape"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "On the way the error grows. The corridor becomes slightly crooked, and at the end of the round the beginning and the end do not meet. Then the robot recognises the start, puts a spring between the two, and the whole map snaps into place. The error is spread over the way."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A round trip closes",
+        "params": [
+          {
+            "key": "b",
+            "label": "steps turn too far (degrees each)",
+            "control": "range",
+            "min": -3,
+            "max": 3,
+            "step": 0.25,
+            "default": 1
+          },
+          {
+            "key": "n",
+            "label": "noise in turning (degrees)",
+            "control": "range",
+            "min": 0,
+            "max": 5,
+            "step": 0.5,
+            "default": 1
+          },
+          {
+            "key": "c",
+            "label": "recognises the start",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          },
+          {
+            "key": "seed",
+            "label": "another trip",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "loop-close",
+          "xLabel": "x (m)",
+          "yLabel": "y (m)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The dangerous part is recognising. Two corridors that look alike, joined by mistake, fold the whole map."
+    },
+    {
+      "type": "prose",
+      "text": "With a camera in place of the laser one does the same with corners in the picture (visual SLAM). Your telephone does it when it puts a chair into your room that is not there."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "And learning?"
+    },
+    {
+      "type": "prose",
+      "text": "Since about 2020 walking robots learn in simulation: thousands of copies stumble at the same time over random ground, with random weight and friction, and what they have learnt is then put on the real machine (Reinforcement Learning, #/computing/machine-learning/reinforcement-learning). Grasping and folding is learnt from people who steer the robot by hand. It works astonishingly well, and how reliably is the open question."
+    },
+    {
+      "type": "problem",
+      "title": "Blow up",
+      "text": "A round robot of 40 cm diameter. By how much do you grow the walls?",
+      "solution": [],
+      "answer": "At least 20 cm, better a little more."
+    },
+    {
+      "type": "problem",
+      "title": "How many squares?",
+      "text": "A flat of 10 by 10 m in squares of 5 cm.",
+      "solution": [],
+      "answer": "40,000."
+    },
+    {
+      "type": "problem",
+      "title": "Why dice?",
+      "text": "Why is A* on squares impossible for an arm with seven joints?",
+      "solution": [],
+      "answer": "The number of squares grows with the seventh power of the fineness."
+    },
+    {
+      "type": "problem",
+      "title": "False friend",
+      "text": "What happens if SLAM takes a similar corridor for the one it knows?",
+      "solution": [],
+      "answer": "It joins two places that are far apart, and the map is bent beyond use."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Thrun, Burgard & Fox (2005); LaValle, S. M. (2006), Planning Algorithms (free online); Durrant-Whyte, H. & Bailey, T. (2006), Simultaneous localization and mapping, IEEE Robot. Autom. Mag. 13 (2), 99; Cadena, C. et al. (2016), Past, present, and future of SLAM, IEEE Trans. Robot. 32, 1309; Lee, J. et al. (2020), Learning quadrupedal locomotion over challenging terrain, Sci. Robot. 5, eabc5986."
+    }
+  ]
+}

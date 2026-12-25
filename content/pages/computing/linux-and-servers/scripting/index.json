@@ -1,0 +1,248 @@
+{
+  "title": "Scripting",
+  "intro": "A script was meant to tidy up one directory. Its name stood in a variable. One day the variable was empty, and what remained of the path was the root of the whole system. Every administrator knows a version of this story, and some were in it. The shell is a wonderful tool and a treacherous language. Four habits take most of the poison out of it.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A beginning that helps"
+    },
+    {
+      "type": "prose",
+      "text": "Put this below the first line of every script: set -euo pipefail."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Setting",
+        "Without it"
+      ],
+      "rows": [
+        [
+          "-e",
+          "A failed command is passed over, and the script goes on"
+        ],
+        [
+          "-u",
+          "A mistyped variable is simply empty"
+        ],
+        [
+          "-o pipefail",
+          "Only the last command of a pipe counts"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "bash",
+      "source": "bash -c 'cp /no/such/file /tmp/ 2> /dev/null; echo \"backup done\"'\nbash -c 'set -e; cp /no/such/file /tmp/ 2> /dev/null; echo \"backup done\"' || echo \"stopped, as it should\"\nbash -c 'NAME=photos; echo \"tidying /srv/$NAEM/old\"'\nbash -c 'set -u; NAME=photos; echo \"tidying /srv/$NAEM/old\"' 2> /dev/null || echo \"stopped at the typing mistake\""
+    },
+    {
+      "type": "prose",
+      "text": "The first reports success and has done nothing. That is the most dangerous kind of script. The third works on a directory that nobody meant. For anything that deletes, go one step further and write the variable as a name with a colon and a question mark in braces: then the shell also stops if it is empty."
+    },
+    {
+      "type": "prose",
+      "text": "-e has gaps (inside an if it is off), so think anyway."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The rest of the language"
+    },
+    {
+      "type": "code",
+      "lang": "bash",
+      "source": "greet() { local who=${1:-world}; echo \"hello $who\"; }        # function with a default value\ngreet; greet Ann\nfor f in a.txt \"b c.txt\"; do echo \"[${f%.txt}]\"; done         # cut off the ending\nn=0; while (( n < 3 )); do (( n += 1 )); done; echo \"$n\"\nif [[ -d /etc && ! -e /etc/nothing ]]; then echo \"as expected\"; fi\ncase \"photo.JPG\" in *.jpg|*.JPG) echo picture;; *) echo other;; esac"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tidying up"
+    },
+    {
+      "type": "prose",
+      "text": "trap runs something at the end, however the script ends."
+    },
+    {
+      "type": "code",
+      "lang": "bash",
+      "source": "bash -c 'set -e; trap \"echo tidied up\" EXIT; echo working; false; echo never'"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A backup script that can be trusted"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "#!/usr/bin/env bash\nset -euo pipefail\nsrc=${1:?which directory?}; dst=${2:?where to?}\nexec 9> /tmp/backup.lock; flock -n 9 || { echo \"already running\"; exit 1; }\nname=\"$(basename \"$src\")-$(date +%F).tar.zst\"; part=\"$dst/$name.part\"\ntar --create --zstd --file \"$part\" --directory \"$(dirname \"$src\")\" \"$(basename \"$src\")\"\ntar --list --zstd --file \"$part\" > /dev/null        # can it be read back?\nmv \"$part\" \"$dst/$name\"                              # appears only when complete\necho \"ok: $dst/$name\""
+    },
+    {
+      "type": "prose",
+      "text": "Look at what is in it: parameters are checked, two never run at the same time, half files never carry the real name, the result is tested. Each of these lines stands there because someone once lacked it. Throwing away old states is best left to a proper backup tool (#/computing/linux-and-servers/storage-and-backups)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Do it twice, harmlessly"
+    },
+    {
+      "type": "prose",
+      "text": "A good script can be run again without damage (idempotent, #/computing/databases/stream-processing)."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Task",
+        "Fails or doubles the second time",
+        "Harmless"
+      ],
+      "rows": [
+        [
+          "Make a directory",
+          "mkdir x",
+          "mkdir -p x"
+        ],
+        [
+          "Add a line to a file",
+          "echo line >> file",
+          "First look with grep whether it is there"
+        ],
+        [
+          "Set a link",
+          "ln -s a b",
+          "ln -sfn a b"
+        ],
+        [
+          "Create a user",
+          "useradd ann",
+          "First ask with id ann"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Carry that further, and you arrive at tools such as Ansible: you describe how the machine should be, and it does only what is missing."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def apply(state, wanted):\n    \"\"\"Compare and do only what is missing. Running it again changes nothing.\"\"\"\n    todo = [(\"install\", p) for p in sorted(wanted[\"packages\"] - state[\"packages\"])] + [(\"write\", f) for f, t in sorted(wanted[\"files\"].items()) if state[\"files\"].get(f) != t]\n    state[\"packages\"] |= wanted[\"packages\"]; state[\"files\"].update(wanted[\"files\"]); return todo\nnow = {\"packages\": {\"ssh\"}, \"files\": {\"/etc/motd\": \"hi\"}}; want = {\"packages\": {\"ssh\", \"caddy\"}, \"files\": {\"/etc/motd\": \"welcome\"}}\nprint(apply(now, want)); print(apply(now, want))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Everything into Git"
+    },
+    {
+      "type": "prose",
+      "text": "/etc, scripts, compose files: put them under version control. Then you know what you changed last Tuesday, and a new machine is up in an hour. Never put passwords in. They belong in a file that Git ignores, or encrypted (sops, age)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When not the shell"
+    },
+    {
+      "type": "prose",
+      "text": "More than about a hundred lines, lists within lists, numbers with decimals, JSON deeper than one level: take Python. And let ShellCheck read every script. It finds missing quotes and a hundred other traps, and explains them."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Is it worth automating?",
+        "params": [
+          {
+            "key": "m",
+            "label": "by hand (min)",
+            "control": "range",
+            "min": 0.5,
+            "max": 60,
+            "step": 0.5,
+            "default": 5
+          },
+          {
+            "key": "h",
+            "label": "to write the script (h)",
+            "control": "range",
+            "min": 0.5,
+            "max": 40,
+            "step": 0.5,
+            "default": 3
+          },
+          {
+            "key": "e",
+            "label": "by hand something goes wrong (%)",
+            "control": "range",
+            "min": 0,
+            "max": 50,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "c",
+            "label": "a mistake costs (min)",
+            "control": "range",
+            "min": 0,
+            "max": 300,
+            "step": 5,
+            "default": 60
+          },
+          {
+            "key": "n",
+            "label": "your number",
+            "control": "range",
+            "min": 1,
+            "max": 500,
+            "step": 1,
+            "default": 50
+          }
+        ],
+        "config": {
+          "sim": "script-worth",
+          "xLabel": "times you do it",
+          "yLabel": "time (h)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Often it pays although the time says no: a script is also a description that you still understand in a year."
+    },
+    {
+      "type": "problem",
+      "title": "What does it say?",
+      "text": "A pipe from false into true. What is the result number, and what after set -o pipefail?",
+      "solution": [],
+      "answer": "0. Then 1."
+    },
+    {
+      "type": "problem",
+      "title": "Empty",
+      "text": "A variable is set but empty. Does set -u stop the script?",
+      "solution": [],
+      "answer": "No, only if it was never set. The form with colon and question mark stops in both cases."
+    },
+    {
+      "type": "problem",
+      "title": "Half a file",
+      "text": "Why write under another name first and rename at the end?",
+      "solution": [],
+      "answer": "Renaming happens in one stroke. Nobody ever sees half a file, not even after a crash."
+    },
+    {
+      "type": "problem",
+      "title": "Twice",
+      "text": "You run the script again by mistake while the first is at work. Which line above prevents trouble?",
+      "solution": [],
+      "answer": "The one with flock."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: GNU, Bash Reference Manual; Wooledge, G., BashPitfalls and BashFAQ; ShellCheck documentation; Google, Shell Style Guide; Robbins & Beebe (2005); Ansible documentation."
+    }
+  ]
+}

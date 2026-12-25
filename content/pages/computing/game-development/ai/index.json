@@ -1,0 +1,330 @@
+{
+  "title": "AI",
+  "intro": "An opponent who always hits is easy to write and no fun at all. The art of game AI is not to be clever. It is to seem clever and to lose in an interesting way. In the first Halo testers thought that enemies who simply had more health were more intelligent. Nothing else had been changed.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding the way"
+    },
+    {
+      "type": "prose",
+      "text": "A map becomes a graph: squares, or a net of walkable areas (navmesh). On it runs A* (#/computing/algorithms/graph-algorithms): take the place with the smallest sum of the way so far and the estimated rest."
+    },
+    {
+      "type": "math",
+      "tex": "f(n)=g(n)+h(n)",
+      "caption": "if h never overestimates, the way found is a shortest one"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Searching for a way",
+        "params": [
+          {
+            "key": "how",
+            "label": "search",
+            "control": "select",
+            "options": [
+              "A star",
+              "greedy",
+              "Dijkstra"
+            ],
+            "default": "A star"
+          },
+          {
+            "key": "d",
+            "label": "walls (%)",
+            "control": "range",
+            "min": 0,
+            "max": 45,
+            "step": 5,
+            "default": 25
+          },
+          {
+            "key": "w",
+            "label": "weight of the guess",
+            "control": "range",
+            "min": 1,
+            "max": 5,
+            "step": 0.5,
+            "default": 1
+          },
+          {
+            "key": "seed",
+            "label": "another map",
+            "control": "range",
+            "min": 1,
+            "max": 30,
+            "step": 1,
+            "default": 3
+          }
+        ],
+        "config": {
+          "sim": "astar-grid",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import heapq, random\ndef way(wall, s, g, W, H, weight=1.0):\n    h = lambda p: abs(p[0] - g[0]) + abs(p[1] - g[1])\n    q = [(weight * h(s), 0, s)]; cost = {s: 0}; seen = 0; done = set()\n    while q:\n        _, c, p = heapq.heappop(q)\n        if p in done: continue\n        done.add(p); seen += 1\n        if p == g: return c, seen\n        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            n = p[0] + dx, p[1] + dy\n            if 0 <= n[0] < W and 0 <= n[1] < H and n not in wall and c + 1 < cost.get(n, 1e9): cost[n] = c + 1; heapq.heappush(q, (c + 1 + weight * h(n), c + 1, n))\n    return None, seen\nr = random.Random(3); W, H = 60, 40; wall = {(r.randrange(W), r.randrange(H)) for _ in range(600)} - {(0, 0), (W - 1, H - 1)}\nfor name, w in ((\"Dijkstra\", 0), (\"A star\", 1), (\"hasty (3)\", 3)): print(\"%-10s length %s, looked at %d places\" % (name, *way(wall, (0, 0), (W - 1, H - 1), W, H, w)))"
+    },
+    {
+      "type": "prose",
+      "text": "If a thousand go to the same goal, compute once for every place the distance to it, and each just walks downhill (flow field). Afterwards the way is smoothed, or figures walk along the squares like a rook."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Deciding"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Idea",
+        "Good",
+        "Bad"
+      ],
+      "rows": [
+        [
+          "State machine",
+          "Patrol, chase, flee, with arrows between them",
+          "Easy to understand",
+          "Arrows multiply"
+        ],
+        [
+          "Behaviour tree (Halo 2, 2004)",
+          "A tree of attempts: try this, otherwise that",
+          "Easy to extend",
+          "Large ones are opaque"
+        ],
+        [
+          "Utility",
+          "Give each action points, take the best",
+          "Soft transitions",
+          "Numbers must be tuned"
+        ],
+        [
+          "Planning (F.E.A.R., 2005)",
+          "State a goal, search for a chain of actions",
+          "Surprises",
+          "Hard to control"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def seq(*k): return lambda w: all(f(w) for f in k)          # all in turn, until one fails\ndef sel(*k): return lambda w: any(f(w) for f in k)          # the first that works\nis_ = lambda key: lambda w: w[key]\ndef do(text): return lambda w: w[\"log\"].append(text) or True\nguard = sel(seq(is_(\"hurt\"), is_(\"cover near\"), do(\"hide\")), seq(is_(\"sees you\"), sel(seq(is_(\"close\"), do(\"strike\")), do(\"run to you\"))), do(\"walk the round\"))\nfor facts in ({}, {\"sees you\": 1}, {\"sees you\": 1, \"close\": 1}, {\"sees you\": 1, \"hurt\": 1, \"cover near\": 1}):\n    w = {\"hurt\": 0, \"cover near\": 0, \"sees you\": 0, \"close\": 0, \"log\": [], **facts}; guard(w); print(facts, \"->\", w[\"log\"][0])"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What does he do?",
+        "params": [
+          {
+            "key": "d",
+            "label": "distance to you (m)",
+            "control": "range",
+            "min": 0,
+            "max": 40,
+            "step": 1,
+            "default": 12
+          },
+          {
+            "key": "am",
+            "label": "ammunition (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 50
+          },
+          {
+            "key": "b",
+            "label": "courage",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "hp",
+            "label": "his health (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 60
+          }
+        ],
+        "config": {
+          "sim": "utility-choice",
+          "xLabel": "health (%)",
+          "yLabel": "points",
+          "yMin": -0.05,
+          "yMax": 1.1
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Swarms"
+    },
+    {
+      "type": "prose",
+      "text": "Craig Reynolds needed three rules in 1987 for a flock of birds: do not come too close, fly in the same direction as your neighbours, stay with them. No bird leads. Films have used it for bats, orcs and penguins."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Three rules",
+        "params": [
+          {
+            "key": "s",
+            "label": "keep apart",
+            "control": "range",
+            "min": 0,
+            "max": 2,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "a",
+            "label": "same direction",
+            "control": "range",
+            "min": 0,
+            "max": 2,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "c",
+            "label": "stay together",
+            "control": "range",
+            "min": 0,
+            "max": 2,
+            "step": 0.1,
+            "default": 0.6
+          },
+          {
+            "key": "t",
+            "label": "time",
+            "control": "range",
+            "min": 0,
+            "max": 200,
+            "step": 10,
+            "default": 80
+          },
+          {
+            "key": "seed",
+            "label": "another flock",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "boids-flock",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Senses"
+    },
+    {
+      "type": "prose",
+      "text": "An enemy should not know everything. Give him a cone of sight, hearing, and a memory that fades. And let him say what he thinks: I heard something. Must have been the wind. These sentences make the same code seem twice as clever, since they show the player that somebody is thinking there."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Losing well"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Trick",
+        "Effect"
+      ],
+      "rows": [
+        [
+          "The first shot always misses",
+          "You notice danger before it hurts"
+        ],
+        [
+          "Only two attack at a time, the others circle",
+          "A fight like in a film"
+        ],
+        [
+          "Difficulty follows your success",
+          "You always just make it. Do not let it show"
+        ],
+        [
+          "Mistakes with a pattern",
+          "You can learn something"
+        ],
+        [
+          "He tells beforehand (raises his arm)",
+          "You feel quick"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Playing to win"
+    },
+    {
+      "type": "prose",
+      "text": "Chess and Go need search in the tree of moves (#/computing/algorithms). Deep Blue beat Kasparov in 1997 with 200 million positions a second. AlphaGo beat Lee Sedol in 2016 with a network that suggests moves and a random search (MCTS). In StarCraft II (2019) and Dota 2 (2019) trained networks reached the level of professionals. In finished games one seldom finds this: such an opponent is dear to train, hard to steer, and no fun. Since about 2024 there are figures who answer freely by language models. The problem is not what they say, but keeping them in the story."
+    },
+    {
+      "type": "problem",
+      "title": "The guess",
+      "text": "On a grid without diagonals, which guess for the rest never overestimates?",
+      "solution": [],
+      "answer": "|dx| + |dy|. With diagonals at equal cost max(|dx|, |dy|)."
+    },
+    {
+      "type": "problem",
+      "title": "Too hasty",
+      "text": "What happens to A* if the guess is multiplied by 3?",
+      "solution": [],
+      "answer": "It looks at fewer places, and the way may be up to 3 times longer than the shortest. Usually it is only a little longer."
+    },
+    {
+      "type": "problem",
+      "title": "Which method?",
+      "text": "A shopkeeper has four behaviours and changes between them on clear events. Which method?",
+      "solution": [],
+      "answer": "A state machine. It is enough."
+    },
+    {
+      "type": "problem",
+      "title": "Fair?",
+      "text": "An opponent sees you through walls. Players complain that he cheats. He could simply have a map of the last places at which he saw you. Why is that better, although it makes him weaker?",
+      "solution": [],
+      "answer": "You can deceive him, and his mistakes make sense. That feels like a mind."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Hart, P. E., Nilsson, N. J. & Raphael, B. (1968), A formal basis for the heuristic determination of minimum cost paths, IEEE Trans. SSC 4, 100; Millington, I. (2019), AI for Games, 3rd ed.; Isla, D. (2005), Handling complexity in the Halo 2 AI, GDC; Orkin, J. (2006), Three states and a plan: the AI of F.E.A.R., GDC; Reynolds, C. (1987), Flocks, herds and schools, SIGGRAPH; Butcher, C. & Griesemer, J. (2002), The illusion of intelligence, GDC; Silver, D. et al. (2016), Mastering the game of Go, Nature 529, 484; Vinyals, O. et al. (2019), Grandmaster level in StarCraft II, Nature 575, 350."
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+{
+  "title": "Defences",
+  "intro": "Everything on the pages before this one was easy because someone left it easy. A device in a stranger's hands is the hardest thing to protect: the attacker has time, tools and a second one to break. You will not make it impossible. You can make it cost more than it is worth, and make sure that breaking one does not break all.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who is the attacker?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Attacker",
+        "Has",
+        "Realistic goal"
+      ],
+      "rows": [
+        [
+          "A curious owner",
+          "Screwdriver, serial adapter",
+          "Close open doors"
+        ],
+        [
+          "A laboratory of enthusiasts",
+          "Weeks, a few thousand dollars",
+          "No secrets shared between devices"
+        ],
+        [
+          "A competitor or a criminal gang",
+          "Months, a specialised firm",
+          "A secure chip for the keys"
+        ],
+        [
+          "A state",
+          "Everything",
+          "Do not promise it"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Secure boot"
+    },
+    {
+      "type": "prose",
+      "text": "The first code lies in ROM and cannot be changed. It holds a hash of the maker's public key, burnt in with fuses. It loads the next stage, checks its signature, and starts it only if that is good. That stage checks the next."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/hardware-hacking/secure-boot.svg",
+      "alt": "Four boxes in a row: ROM, boot loader, kernel, file system. Below the ROM a fuse with the hash of the public key. Arrows between the boxes say checks signature, then starts. Below the last arrow, a crossed-out box: changed kernel, refused.",
+      "caption": "Trust runs from left to right, and each link can only be as good as the one before."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hashlib, hmac\n# Toy version: a keyed hash stands for the signature. A real device stores only a public key.\nSECRET = b\"stays in the factory\"\nsign = lambda b: hmac.new(SECRET, b, \"sha256\").digest()\ndef boot(stages, fuse_version):\n    for name, version, body, sig in stages:\n        if not hmac.compare_digest(sig, sign(b\"%s|%d|\" % (name.encode(), version) + body)): return \"stopped: %s was changed\" % name\n        if version < fuse_version: return \"stopped: %s is version %d, at least %d needed\" % (name, version, fuse_version)\n    return \"running\"\nmake = lambda n, v, b: (n, v, b, sign(b\"%s|%d|\" % (n.encode(), v) + b))\ngood = [make(\"loader\", 3, b\"...\"), make(\"kernel\", 3, b\"...\"), make(\"files\", 3, b\"...\")]\nprint(boot(good, 2))\nbad = list(good); bad[1] = (\"kernel\", 3, b\".x.\", good[1][3]); print(boot(bad, 2))\nprint(boot([make(\"loader\", 1, b\"...\")] + good[1:], 2))"
+    },
+    {
+      "type": "prose",
+      "text": "The third case matters as much as the second. An old version with a known hole is perfectly signed. So the device must remember the lowest version it accepts, in fuses or in memory that cannot be turned back."
+    },
+    {
+      "type": "prose",
+      "text": "Secure boot also locks out the owner. When the maker goes out of business, the device is waste. A fair design has a switch by which the owner, holding the device in hand, can install a key of his own."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where to keep keys"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Place",
+        "Safe against"
+      ],
+      "rows": [
+        [
+          "In the program",
+          "Nobody. It is in the public update"
+        ],
+        [
+          "In the flash chip, unencrypted",
+          "Nobody with a clip"
+        ],
+        [
+          "In fuses or protected memory of the processor",
+          "Clip and console. Not against good fault attacks"
+        ],
+        [
+          "In a secure element or TPM",
+          "Most laboratories. The key never leaves it, the chip signs by itself"
+        ]
+      ]
+    },
+    {
+      "type": "callout",
+      "text": "One device, one key. If each has its own, breaking one gives the attacker one. If all share a key, it gives him all. This single decision matters more than any chip."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Closing doors"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Switch off the console, or let it only print, and nothing secret.",
+        "Lock JTAG and SWD for good, or behind a key that differs for each device.",
+        "No password in the firmware, no universal password. California and the United Kingdom have forbidden default passwords that are the same for all, by laws of 2018 and 2022.",
+        "Every service that is not needed is off.",
+        "Encrypt the flash with a key from the processor's fuses, so that a clip gets only noise."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Do not count on epoxy, missing labels or screws with odd heads. They cost a skilled person ten minutes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Updates"
+    },
+    {
+      "type": "prose",
+      "text": "Every device will have holes that are found later. So it must be able to update, and that is the most dangerous door of all. Sign the updates. Check them completely before the first byte is written. Keep two copies of the system, so that a failed update falls back to the old one. Say how long there will be updates."
+    },
+    {
+      "type": "prose",
+      "text": "In the European Union the Cyber Resilience Act makes much of this a duty. Makers have had to report actively exploited holes since 11 September 2026. The rest applies from December 2027, including security updates for the expected life of the product."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Measuring what you did"
+    },
+    {
+      "type": "prose",
+      "text": "Give a sample to someone who did not build it. List what a finder would get for an hour, a week and a month of work. Fix the first list completely, most of the second, and think about the third."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Is it worth breaking?",
+        "params": [
+          {
+            "key": "v",
+            "label": "worth of one device to the attacker ($)",
+            "control": "range",
+            "min": 1,
+            "max": 1000,
+            "step": 1,
+            "default": 20
+          },
+          {
+            "key": "c",
+            "label": "cost to break one ($, power of ten)",
+            "control": "range",
+            "min": 1,
+            "max": 6,
+            "step": 0.1,
+            "default": 4
+          },
+          {
+            "key": "n",
+            "label": "devices that share it (power of ten)",
+            "control": "range",
+            "min": 0,
+            "max": 7,
+            "step": 0.1,
+            "default": 5
+          }
+        ],
+        "config": {
+          "sim": "device-break",
+          "xLabel": "devices that share one secret (power of ten)",
+          "yLabel": "gain minus cost (power of ten of dollars)",
+          "yMin": -1.3,
+          "yMax": 10.5
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With one secret for each device the attacker gains twenty dollars for ten thousand of work and goes elsewhere. With one secret for a hundred thousand devices he has earned two million."
+    },
+    {
+      "type": "problem",
+      "title": "Worth it?",
+      "text": "Breaking a device costs 5000 dollars and brings 50. How many devices must share the key for an attacker to break even?",
+      "solution": [],
+      "answer": "100."
+    },
+    {
+      "type": "problem",
+      "title": "Old but signed",
+      "text": "Why is a correct signature not enough for an update?",
+      "solution": [],
+      "answer": "It proves who made it, not that it is recent. An old version with a known hole is also signed. A version counter that cannot be turned back is needed."
+    },
+    {
+      "type": "problem",
+      "title": "The console",
+      "text": "A maker leaves the console on but protects it with one password for all devices. Judge.",
+      "solution": [],
+      "answer": "Useless after the first person has found it in the firmware. Better: console off, or a password derived for each device from a secret in the factory."
+    },
+    {
+      "type": "problem",
+      "title": "Which first?",
+      "text": "A thermostat has an open JTAG port, a library with a known hole that can be reached from the network, and no epoxy. In which order do you repair?",
+      "solution": [],
+      "answer": "The library first, since it can be used from afar against all at once. Then JTAG, which needs the device in hand. Forget the epoxy."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Anderson, R. (2020), Security Engineering, 3rd ed., ch. 16 to 18; Regenscheid, A. (2018), NIST SP 800-193: Platform firmware resiliency guidelines; ETSI EN 303 645 (2020), Cyber security for consumer Internet of Things; Regulation (EU) 2024/2847, Cyber Resilience Act; Product Security and Telecommunications Infrastructure Act 2022 (UK); California SB-327 (2018); Trusted Computing Group, TPM 2.0 Library."
+    }
+  ]
+}

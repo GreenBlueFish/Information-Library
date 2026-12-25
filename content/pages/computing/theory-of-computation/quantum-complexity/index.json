@@ -1,0 +1,235 @@
+{
+  "title": "Quantum Complexity",
+  "intro": "A common picture says that a quantum computer tries all solutions at the same time. If that were so, it would solve NP-complete problems, and nobody believes that it can. Measuring gives one result, at random. The art is to let the wrong answers cancel each other before looking. This works when a problem has the right structure, and those are few and precious.",
+  "blocks": [
+    {
+      "type": "prose",
+      "text": "How the machines themselves work is in the quantum section of this library (#/quantum). Here the question is what they could do in principle."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The class BQP"
+    },
+    {
+      "type": "prose",
+      "text": "BQP holds the problems that a quantum computer solves in polynomial time with an error of at most 1/3."
+    },
+    {
+      "type": "math",
+      "tex": "\\mathrm{P}\\subseteq\\mathrm{BPP}\\subseteq\\mathrm{BQP}\\subseteq\\mathrm{PSPACE}"
+    },
+    {
+      "type": "prose",
+      "text": "The last step means: an ordinary computer can imitate a quantum computer, with exponential time but little memory, by adding up all paths one after the other (Feynman). So nothing that is undecidable becomes decidable."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Problem",
+        "Best known ordinary method",
+        "Quantum"
+      ],
+      "rows": [
+        [
+          "Factoring n bits",
+          "exp(c n^(1/3) (log n)^(2/3))",
+          "About n², Shor, 1994"
+        ],
+        [
+          "Searching N unsorted things",
+          "N",
+          "√N, Grover, 1996"
+        ],
+        [
+          "Simulating n particles",
+          "Exponential",
+          "Polynomial"
+        ],
+        [
+          "NP-complete problems",
+          "Exponential",
+          "Probably exponential"
+        ],
+        [
+          "Sorting",
+          "n log n",
+          "n log n"
+        ],
+        [
+          "Perfect chess, n by n",
+          "Exponential",
+          "Exponential"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Searching"
+    },
+    {
+      "type": "prose",
+      "text": "Grover's method finds one marked thing among N with about (π/4)√N questions. Each step turns the state a little towards the goal. After too many steps it turns away again."
+    },
+    {
+      "type": "math",
+      "tex": "P(k) = \\sin^2\\big((2k+1)\\,\\theta\\big),\\qquad \\sin\\theta = \\sqrt{M/N}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Turning towards the answer",
+        "params": [
+          {
+            "key": "n",
+            "label": "things to search (power of two)",
+            "control": "range",
+            "min": 2,
+            "max": 16,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "m",
+            "label": "marked ones",
+            "control": "range",
+            "min": 1,
+            "max": 4,
+            "step": 1,
+            "default": 1
+          },
+          {
+            "key": "k",
+            "label": "your questions",
+            "control": "range",
+            "min": 0,
+            "max": 400,
+            "step": 1,
+            "default": 25
+          }
+        ],
+        "config": {
+          "sim": "grover-turn",
+          "xLabel": "questions",
+          "yLabel": "chance of finding it (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import pi, sqrt\ndef grover(N, marked, k):\n    a = [1 / sqrt(N)] * N\n    for _ in range(k):\n        a = [-x if i in marked else x for i, x in enumerate(a)]      # the question\n        m = sum(a) / N; a = [2 * m - x for x in a]                   # reflect about the mean\n    return sum(a[i] ** 2 for i in marked)\nN = 1024; best = round(pi / 4 * sqrt(N) - 0.5); print(best, \"questions:\", round(grover(N, {77}, best), 4)); print(2 * best, \"questions:\", round(grover(N, {77}, 2 * best), 4))"
+    },
+    {
+      "type": "prose",
+      "text": "And it cannot be done better: Bennett, Bernstein, Brassard and Vazirani proved in 1997 that √N questions are needed. So whoever knows nothing about an NP-complete problem except how to check solutions gains only a square root. A key of 256 bits remains as strong as one of 128."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Hidden periods"
+    },
+    {
+      "type": "prose",
+      "text": "Shor's method looks for a period. The powers of a number modulo n repeat, and the length of the period reveals the divisors. A quantum Fourier transform finds periods because contributions with the right beat add up and all others cancel."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import gcd\ndef period(a, n):\n    r, x = 1, a % n\n    while x != 1: x = x * a % n; r += 1\n    return r\nfor n in (15, 21, 91, 3233):\n    for a in range(2, n):\n        if gcd(a, n) > 1: continue\n        r = period(a, n)\n        if r % 2 == 0 and pow(a, r // 2, n) != n - 1:\n            p = gcd(pow(a, r // 2, n) - 1, n); print(\"%d: the powers of %d repeat after %d, so %d x %d\" % (n, a, r, p, n // p)); break"
+    },
+    {
+      "type": "prose",
+      "text": "The search for the period is the only part that needs a quantum computer. The rest has been known for centuries. All great exponential advantages known so far use such hidden symmetries, or simulate quantum physics itself."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Is it proven?"
+    },
+    {
+      "type": "prose",
+      "text": "That BQP is larger than BPP is not proven. It would imply P ≠ PSPACE. What is proven:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Statement",
+        "By"
+      ],
+      "rows": [
+        [
+          "If one counts only questions to a black box, the gap can be exponential",
+          "Simon, 1994"
+        ],
+        [
+          "There is a black box for which BQP is not even in the polynomial hierarchy",
+          "Raz and Tal, 2019"
+        ],
+        [
+          "If random circuits could be sampled easily by ordinary computers, the hierarchy would collapse, under plausible assumptions",
+          "Aaronson and Arkhipov, 2011, and others"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The last is the idea behind the demonstrations since 2019: tasks chosen to be hard for ordinary computers, not to be useful."
+    },
+    {
+      "type": "prose",
+      "text": "It also goes the other way. Ewin Tang, then 18, set out to prove that no ordinary computer could match a certain quantum method for recommendations. She found one that does (2018). Several promised advantages in machine learning vanished in the same way."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Verifying"
+    },
+    {
+      "type": "prose",
+      "text": "How do you check a machine that computes what you cannot? With interactive proofs. Urmila Mahadev showed in 2018 how an ordinary computer can check any quantum computation, assuming that a certain lattice problem (#/computing/cryptography/lattices-and-post-quantum) is hard for quantum computers."
+    },
+    {
+      "type": "prose",
+      "text": "QMA is the quantum counterpart of NP: the certificate is a quantum state. Its standard problem: does this system of particles have a state with energy below E? So nature itself may be unable to find the ground state quickly. Glass, perhaps, is such a case."
+    },
+    {
+      "type": "problem",
+      "title": "Square root",
+      "text": "How many questions does Grover's method need for a list of a million?",
+      "solution": [
+        "0.785 times 1000."
+      ],
+      "answer": "About 785."
+    },
+    {
+      "type": "problem",
+      "title": "Key length",
+      "text": "A cipher has 128 bits. How much work is left for a quantum computer with Grover's method, and what helps?",
+      "solution": [],
+      "answer": "About 2^64 steps, one after the other. A key with 256 bits restores the distance."
+    },
+    {
+      "type": "problem",
+      "title": "All at once?",
+      "text": "What is wrong with: a quantum computer tries all solutions at once and takes the right one?",
+      "solution": [],
+      "answer": "The measurement gives a random one. Without cancelling the wrong ones it is no better than guessing."
+    },
+    {
+      "type": "problem",
+      "title": "Undecidable",
+      "text": "Can a quantum computer solve the stop problem?",
+      "solution": [],
+      "answer": "No. It can be simulated by an ordinary one, only slowly."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bernstein, E. & Vazirani, U. (1997), Quantum complexity theory, SIAM J. Comput. 26, 1411; Bennett, C. H. et al. (1997), Strengths and weaknesses of quantum computing, SIAM J. Comput. 26, 1510; Shor, P. W. (1997), Polynomial-time algorithms for prime factorization and discrete logarithms on a quantum computer, SIAM J. Comput. 26, 1484; Grover, L. K. (1996), A fast quantum mechanical algorithm for database search, STOC; Raz, R. & Tal, A. (2019), Oracle separation of BQP and PH, STOC; Tang, E. (2019), A quantum-inspired classical algorithm for recommendation systems, STOC; Mahadev, U. (2018), Classical verification of quantum computations, FOCS; Aaronson, S. (2013), Quantum Computing since Democritus."
+    }
+  ]
+}

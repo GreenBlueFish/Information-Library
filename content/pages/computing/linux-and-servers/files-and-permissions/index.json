@@ -1,0 +1,301 @@
+{
+  "title": "Files and Permissions",
+  "intro": "On Windows disks have letters. On Linux there is one tree, and everything hangs in it: disks, devices, even the inside of the kernel. The temperature of your processor is a file. You can read it with cat. Whoever has understood this can explore the whole system with the four commands ls, cat, cd and less.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What lies where"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Place",
+        "Holds"
+      ],
+      "rows": [
+        [
+          "/etc",
+          "Settings, all as text. The most important directory for you"
+        ],
+        [
+          "/home/name",
+          "Your things"
+        ],
+        [
+          "/var",
+          "What changes: logs (/var/log), databases, mail"
+        ],
+        [
+          "/usr",
+          "Programs and libraries. Belongs to the package manager. Do not touch"
+        ],
+        [
+          "/opt, /srv",
+          "What you install by hand, what the server offers"
+        ],
+        [
+          "/tmp",
+          "Away after the next start"
+        ],
+        [
+          "/root",
+          "Home of the administrator"
+        ],
+        [
+          "/dev",
+          "Devices: /dev/sda is a disk, /dev/null a hole"
+        ],
+        [
+          "/proc, /sys",
+          "Windows into the kernel, made while you read"
+        ],
+        [
+          "/boot",
+          "Kernel and boot loader"
+        ]
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/linux-and-servers/tree.svg",
+      "alt": "A tree with the root at the top. Below it etc, home, var, usr, dev and srv. Below home two users, below var the directories log and lib, below dev a disk. A second disk hangs below srv, marked as mounted.",
+      "caption": "One tree. A second disk is not a letter but a branch."
+    },
+    {
+      "type": "prose",
+      "text": "A disk is hung in at some place (mounted). Which one goes where at start is written in /etc/fstab. Names of disks can change, so write their UUID there."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Nine letters"
+    },
+    {
+      "type": "code",
+      "lang": "bash",
+      "source": "cd \"$(mktemp -d)\"\necho hi > note; chmod 640 note; stat -c '%A %a %n' note\nmkdir box; chmod 750 box; stat -c '%A %a %n' box"
+    },
+    {
+      "type": "prose",
+      "text": "The first sign is the type (d directory, l link). Then three groups of three: owner, group, all others."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Letter",
+        "Number",
+        "On a file",
+        "On a directory"
+      ],
+      "rows": [
+        [
+          "r",
+          "4",
+          "Read",
+          "List the names"
+        ],
+        [
+          "w",
+          "2",
+          "Change",
+          "Create, delete and rename in it"
+        ],
+        [
+          "x",
+          "1",
+          "Run as a program",
+          "Go in"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "So 640 means: owner reads and writes (4 + 2), group reads (4), others nothing."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Rights as numbers",
+        "params": [
+          {
+            "key": "u",
+            "label": "owner",
+            "control": "range",
+            "min": 0,
+            "max": 7,
+            "step": 1,
+            "default": 6
+          },
+          {
+            "key": "g",
+            "label": "group",
+            "control": "range",
+            "min": 0,
+            "max": 7,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "o",
+            "label": "others",
+            "control": "range",
+            "min": 0,
+            "max": 7,
+            "step": 1,
+            "default": 0
+          }
+        ],
+        "config": {
+          "sim": "mode-bits",
+          "xLabel": "read, write, run",
+          "yLabel": "who"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Surprising at first: whether you may delete a file is decided by the directory, not by the file. The name stands there (Inodes, #/computing/operating-systems/file-systems)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def may(user, groups, want, owner, group, mode):\n    \"\"\"Exactly one of the three applies: the first that fits.\"\"\"\n    bits = mode >> 6 if user == owner else mode >> 3 & 7 if group in groups else mode & 7\n    return bool(bits & {\"r\": 4, \"w\": 2, \"x\": 1}[want])\nprint(may(\"ann\", {\"family\"}, \"r\", \"ann\", \"family\", 0o070), may(\"bob\", {\"family\"}, \"r\", \"ann\", \"family\", 0o070))"
+    },
+    {
+      "type": "prose",
+      "text": "The owner is refused although she is in the group. The first match decides."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The administrator"
+    },
+    {
+      "type": "prose",
+      "text": "root may do everything, also destroy the whole system with one line. So work as an ordinary user and put sudo in front of the single command that needs more. It asks for your password and writes down what you did."
+    },
+    {
+      "type": "prose",
+      "text": "Each service gets a user of its own. If the web server is broken into, the intruder has the rights of www-data and not yours (Secure Design, #/computing/security/secure-design)."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Task",
+        "Command"
+      ],
+      "rows": [
+        [
+          "Change owner",
+          "chown ann:family file"
+        ],
+        [
+          "Change rights",
+          "chmod u=rw,g=r,o= file"
+        ],
+        [
+          "Who am I?",
+          "id"
+        ],
+        [
+          "Add someone to a group",
+          "usermod -aG family ann (the a is vital, without it all other groups are lost)"
+        ]
+      ]
+    },
+    {
+      "type": "callout",
+      "text": "If something does not work, chmod 777 is never the answer. It means: everybody may do everything. Look at which user the service runs as, and give that one what it needs."
+    },
+    {
+      "type": "prose",
+      "text": "Private keys must be readable by you alone (600), or SSH refuses to use them."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Links"
+    },
+    {
+      "type": "code",
+      "lang": "bash",
+      "source": "cd \"$(mktemp -d)\"\necho one > a; ln a b; ln -s a c      # b: a second name. c: a signpost to the name a\necho two >> b; mv a z                # the name a is gone\ncat b | tr '\\n' ' '; cat c 2> /dev/null || echo \"| the signpost points to nothing\""
+    },
+    {
+      "type": "prose",
+      "text": "b is a second name for the same content (hard link), and it lives on. c is a signpost to the name a (symbolic link), and points to nothing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Installing"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Task",
+        "Debian, Ubuntu"
+      ],
+      "rows": [
+        [
+          "Fetch the lists",
+          "sudo apt update"
+        ],
+        [
+          "Install all updates",
+          "sudo apt upgrade"
+        ],
+        [
+          "Install something",
+          "sudo apt install htop"
+        ],
+        [
+          "Which package does this file come from?",
+          "dpkg -S /usr/bin/ssh"
+        ],
+        [
+          "Security updates by themselves",
+          "sudo apt install unattended-upgrades"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Take packages from the distribution first. Instructions that fetch a script from the Internet and hand it straight to a shell with administrator's rights give a stranger your machine. Download it, read it, then run it."
+    },
+    {
+      "type": "problem",
+      "title": "Which number?",
+      "text": "A script may be read and run by all, but changed only by you.",
+      "solution": [],
+      "answer": "755."
+    },
+    {
+      "type": "problem",
+      "title": "Read it",
+      "text": "drwxr-x--- ann family. What may a member of family do, and what a stranger?",
+      "solution": [],
+      "answer": "Go in and list. Nothing."
+    },
+    {
+      "type": "problem",
+      "title": "Delete",
+      "text": "A file belongs to root with rights 600, in a directory that is yours. May you delete it?",
+      "solution": [],
+      "answer": "Yes. You may not read it. (In /tmp a special bit forbids it: there only the owner may delete.)"
+    },
+    {
+      "type": "problem",
+      "title": "A second disk",
+      "text": "You hang a disk into /srv/data, but there were already files in that directory. What happens to them?",
+      "solution": [],
+      "answer": "They are hidden as long as the disk is mounted, and still take up space on the first one."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Filesystem Hierarchy Standard 3.0 (2015); Ritchie, D. M. & Thompson, K. (1974), The UNIX time-sharing system, CACM 17, 365; Nemeth et al. (2017), ch. 5; Debian Administrator's Handbook; man pages chmod(1), hier(7), sudoers(5)."
+    }
+  ]
+}

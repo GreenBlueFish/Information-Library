@@ -1,0 +1,343 @@
+{
+  "title": "Training",
+  "intro": "You stand in the mountains in thick fog and want to go down. All you feel is the slope under your feet. So you take a step downhill. How large? Too small, and you will still be there tomorrow. Too large, and you leap across the valley to the other side, higher than before. Finding a good step length is half of the craft.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Steps"
+    },
+    {
+      "type": "math",
+      "tex": "\\mathbf{w}\\leftarrow\\mathbf{w}-\\eta\\,\\nabla L(\\mathbf{w})"
+    },
+    {
+      "type": "prose",
+      "text": "Along a direction with curvature λ each step multiplies the distance to the bottom by 1 − ηλ. Above η = 2/λ it grows. The steepest direction sets the limit, the flattest the patience (Gradient Descent, #/math/optimization/gradient-descent)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A long valley",
+        "params": [
+          {
+            "key": "e",
+            "label": "step length",
+            "control": "range",
+            "min": 0.01,
+            "max": 2.2,
+            "step": 0.01,
+            "default": 0.5
+          },
+          {
+            "key": "k",
+            "label": "how narrow",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "m",
+            "label": "momentum",
+            "control": "range",
+            "min": 0,
+            "max": 0.98,
+            "step": 0.02,
+            "default": 0
+          },
+          {
+            "key": "n",
+            "label": "steps",
+            "control": "range",
+            "min": 1,
+            "max": 200,
+            "step": 1,
+            "default": 30
+          }
+        ],
+        "config": {
+          "sim": "descent-valley",
+          "xLabel": "along",
+          "yLabel": "across"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Few at a time"
+    },
+    {
+      "type": "prose",
+      "text": "Computing the slope from all the data is exact and slow. A batch of 32 to a few thousand gives a noisy slope and a thousand times more steps. The noise falls only with the root of the size. A pass through all data is called an epoch."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Name",
+        "Idea",
+        "Year"
+      ],
+      "rows": [
+        [
+          "SGD",
+          "One batch, one step",
+          "1951"
+        ],
+        [
+          "Momentum",
+          "A heavy ball: goes on in the direction it has",
+          "1964"
+        ],
+        [
+          "RMSProp",
+          "Divide each weight's step by the usual size of its slope",
+          "2012"
+        ],
+        [
+          "Adam",
+          "Both together",
+          "2014"
+        ],
+        [
+          "AdamW",
+          "Adam, with a proper pull towards zero",
+          "2017"
+        ],
+        [
+          "Muon",
+          "Makes all directions of a matrix count alike",
+          "2024"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def adam(grad, w, rate=0.1, b1=0.9, b2=0.999, steps=200):\n    m = [0.0] * len(w); v = [0.0] * len(w)\n    for t in range(1, steps + 1):\n        g = grad(w)\n        for i in range(len(w)):\n            m[i] = b1 * m[i] + (1 - b1) * g[i]; v[i] = b2 * v[i] + (1 - b2) * g[i] ** 2\n            w[i] -= rate * (m[i] / (1 - b1 ** t)) / ((v[i] / (1 - b2 ** t)) ** 0.5 + 1e-8)\n    return w\ndef sgd(grad, w, rate, steps=200):\n    for _ in range(steps): w = [a - rate * b for a, b in zip(w, grad(w))]\n    return w\ng = lambda w: [w[0], 1000 * w[1]]          # one flat and one very steep direction\nprint(\"plain, as fast as is possible:\", [round(x, 3) + 0.0 for x in sgd(g, [5.0, 5.0], 0.0019)]); print(\"Adam:                        \", [round(x, 3) + 0.0 for x in adam(g, [5.0, 5.0])])"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A plan for the step length"
+    },
+    {
+      "type": "prose",
+      "text": "Begin small (warm-up), since at the start everything is random and the slopes are wild. Then full. Then lower it slowly, often along half a cosine. To find a good value, let it grow with every step and watch: a little below where the loss begins to jump is right."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A learning rate over time",
+        "params": [
+          {
+            "key": "w",
+            "label": "warm-up (%)",
+            "control": "range",
+            "min": 0,
+            "max": 20,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "kind",
+            "label": "then",
+            "control": "select",
+            "options": [
+              "cosine",
+              "straight",
+              "steps",
+              "constant"
+            ],
+            "default": "cosine"
+          },
+          {
+            "key": "e",
+            "label": "at the end (%)",
+            "control": "range",
+            "min": 0,
+            "max": 50,
+            "step": 1,
+            "default": 5
+          }
+        ],
+        "config": {
+          "sim": "rate-plan",
+          "xLabel": "steps (%)",
+          "yLabel": "learning rate (% of the highest)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Deep and still trainable"
+    },
+    {
+      "type": "prose",
+      "text": "Each layer multiplies the slope by something. If that is 0.8 on average, 0.8^50 is left after 50 layers: a hundred-thousandth. If it is 1.2, nine thousand. Vanishing and exploding slopes kept deep networks impossible until about 2010."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Through many layers",
+        "params": [
+          {
+            "key": "g",
+            "label": "factor of each layer",
+            "control": "range",
+            "min": 0.5,
+            "max": 1.5,
+            "step": 0.05,
+            "default": 0.85
+          },
+          {
+            "key": "res",
+            "label": "shortcuts",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          },
+          {
+            "key": "norm",
+            "label": "normalised",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          }
+        ],
+        "config": {
+          "sim": "depth-signal",
+          "xLabel": "layer",
+          "yLabel": "size of the signal (power of ten)",
+          "yMin": -16.0,
+          "yMax": 10.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Four remedies:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Start right: random weights with variance 2/n, so that the size stays the same from layer to layer (He, 2015).",
+        "Normalise: bring the values in each layer to mean 0 and width 1 (batch norm, 2015, layer norm, 2016).",
+        "Shortcuts: each layer only adds something to what comes in (ResNet, 2015). The slope can run past it."
+      ]
+    },
+    {
+      "type": "math",
+      "tex": "\\mathbf{h}_{l+1}=\\mathbf{h}_l+f_l(\\mathbf{h}_l)"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Clip slopes that are too long."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The third is perhaps the most important idea of the decade. With it 152 layers were possible at one stroke, instead of 20."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Against learning by heart"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Means",
+        "How"
+      ],
+      "rows": [
+        [
+          "More data, also made ones",
+          "Mirror, crop, add noise"
+        ],
+        [
+          "Weight decay",
+          "Pull all weights a little towards zero"
+        ],
+        [
+          "Dropout",
+          "Switch off random neurons in each step (2014)"
+        ],
+        [
+          "Stop early",
+          "When validation no longer improves"
+        ],
+        [
+          "Average",
+          "Several networks, or the weights of the last steps"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When it does not learn"
+    },
+    {
+      "type": "prose",
+      "text": "In this order:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Can it learn ten examples by heart? If not, there is a fault in the program.",
+        "Is the loss at the start what one expects? With 10 classes ln 10 = 2.3.",
+        "Look at the data exactly as the network gets them.",
+        "Learning rate times 3, divided by 3.",
+        "Only then change the model."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Limit",
+      "text": "The largest curvature is 50. How large may the step be at most?",
+      "solution": [],
+      "answer": "Less than 0.04."
+    },
+    {
+      "type": "problem",
+      "title": "Epochs",
+      "text": "50,000 pictures, batches of 128, 30 epochs. How many steps?",
+      "solution": [],
+      "answer": "390 or 391 for each epoch, about 11,700."
+    },
+    {
+      "type": "problem",
+      "title": "Four times",
+      "text": "You take batches four times as large. How much does the noise of the slope fall?",
+      "solution": [],
+      "answer": "By half."
+    },
+    {
+      "type": "problem",
+      "title": "The start",
+      "text": "A classifier with 1000 classes shows a loss of 12 at the beginning. What does that tell you?",
+      "solution": [],
+      "answer": "It should be ln 1000 = 6.9. It is confidently wrong: the starting weights of the last layer are too large, or labels are mixed up."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Robbins, H. & Monro, S. (1951), A stochastic approximation method, Ann. Math. Stat. 22, 400; Kingma, D. P. & Ba, J. (2015), Adam, ICLR; Loshchilov, I. & Hutter, F. (2019), Decoupled weight decay regularization, ICLR; He, K. et al. (2016), Deep residual learning for image recognition, CVPR; Ioffe, S. & Szegedy, C. (2015), Batch normalization, ICML; Srivastava, N. et al. (2014), Dropout, JMLR 15, 1929; Jordan, K. et al. (2024), Muon; Karpathy, A. (2019), A recipe for training neural networks."
+    }
+  ]
+}

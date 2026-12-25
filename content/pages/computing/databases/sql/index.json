@@ -1,0 +1,277 @@
+{
+  "title": "SQL",
+  "intro": "SQL is over fifty years old, reads like a form filled in by a robot, and has outlived every language that was going to replace it. The reason is that you describe the result, not the way. A question written in 1990 runs a thousand times faster today without a letter having been changed.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The order of thought"
+    },
+    {
+      "type": "prose",
+      "text": "You write SELECT first. The database reads it nearly last."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Order",
+        "Part",
+        "Does"
+      ],
+      "rows": [
+        [
+          "1",
+          "FROM, JOIN",
+          "Which tables, how put together"
+        ],
+        [
+          "2",
+          "WHERE",
+          "Which rows"
+        ],
+        [
+          "3",
+          "GROUP BY",
+          "Heaps of rows that belong together"
+        ],
+        [
+          "4",
+          "HAVING",
+          "Which heaps"
+        ],
+        [
+          "5",
+          "SELECT",
+          "Which columns, sums, names"
+        ],
+        [
+          "6",
+          "ORDER BY, LIMIT",
+          "Sort, and only the first"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "So WHERE cannot use a sum, since heaps do not exist yet at that point. That is what HAVING is for."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import sqlite3\ndb = sqlite3.connect(\":memory:\")\ndb.executescript(\"\"\"\nCREATE TABLE climber(id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE climb(climber INTEGER REFERENCES climber(id), day TEXT, grade REAL, metres INTEGER);\nINSERT INTO climber VALUES (1,'Ann'),(2,'Bob'),(3,'Cem');\nINSERT INTO climb VALUES (1,'05-01',5.9,20),(1,'05-08',5.10,25),(1,'05-15',5.9,18),(2,'05-01',5.7,20),(2,'05-20',5.8,30);\n\"\"\")\ndef ask(q):\n    c = db.execute(q); print([d[0] for d in c.description]); [print(\"  \", r) for r in c]\nask(\"\"\"SELECT name, COUNT(*) AS climbs, SUM(metres) AS metres\n       FROM climb JOIN climber ON climber.id = climb.climber\n       GROUP BY name HAVING SUM(metres) > 40 ORDER BY metres DESC\"\"\")\nask(\"SELECT name, COUNT(climb.day) AS climbs FROM climber LEFT JOIN climb ON climber.id = climb.climber GROUP BY name\")"
+    },
+    {
+      "type": "prose",
+      "text": "Cem has not climbed. An ordinary JOIN loses him without a word. LEFT JOIN keeps every row of the left table and fills up with NULL. COUNT of a column does not count NULLs, COUNT(*) counts rows and would have given him one climb."
+    },
+    {
+      "type": "prose",
+      "text": "Did you notice the trap in the grades? 5.10 as a number is 5.1, less than 5.9. A climbing grade is not a number. Choosing types is thinking about meaning."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Kinds of join"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Join",
+        "Keeps"
+      ],
+      "rows": [
+        [
+          "INNER",
+          "Only pairs that match"
+        ],
+        [
+          "LEFT",
+          "All of the left, with NULL where nothing matches"
+        ],
+        [
+          "FULL",
+          "All of both"
+        ],
+        [
+          "CROSS",
+          "Every pair"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "NULL"
+    },
+    {
+      "type": "prose",
+      "text": "NULL means unknown. Is an unknown value equal to 5? Unknown. Is it equal to another unknown value? Also unknown. So SQL has three truth values, and WHERE keeps only what is true."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import sqlite3\nq = lambda s: sqlite3.connect(\":memory:\").execute(s).fetchone()[0]\nfor s in (\"NULL = NULL\", \"NULL IS NULL\", \"NULL AND 0\", \"NULL OR 1\", \"3 NOT IN (1, 2)\", \"3 NOT IN (1, 2, NULL)\"): print(\"%-24s %s\" % (s, q(\"SELECT \" + s)))"
+    },
+    {
+      "type": "prose",
+      "text": "The last line surprises everyone once: if the list contains one NULL, NOT IN never becomes true, and the whole question gives nothing. Use NOT EXISTS."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Windows"
+    },
+    {
+      "type": "prose",
+      "text": "GROUP BY presses a heap into one row. A window function looks at the heap and leaves the rows as they are. Running sums, ranks and comparison with the row before are done in one line."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import sqlite3\ndb = sqlite3.connect(\":memory:\")\ndb.executescript(\"CREATE TABLE run(day INTEGER, km REAL); INSERT INTO run VALUES (1,5),(2,8),(3,0),(4,12),(5,6);\")\nfor r in db.execute(\"\"\"SELECT day, km, SUM(km) OVER (ORDER BY day) AS total,\n      ROUND(AVG(km) OVER (ORDER BY day ROWS 2 PRECEDING), 1) AS mean3, km - LAG(km) OVER (ORDER BY day) AS change,\n      RANK() OVER (ORDER BY km DESC) AS place FROM run ORDER BY day\"\"\"): print(r)"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Recursion"
+    },
+    {
+      "type": "prose",
+      "text": "A question may refer to itself. So SQL can walk through trees and graphs."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import sqlite3\ndb = sqlite3.connect(\":memory:\")\ndb.executescript(\"CREATE TABLE part(whole TEXT, piece TEXT, n INTEGER); INSERT INTO part VALUES ('bike','wheel',2),('wheel','spoke',32),('wheel','rim',1),('bike','frame',1);\")\nprint(db.execute(\"\"\"WITH RECURSIVE need(piece, n) AS (\n    SELECT 'bike', 1 UNION ALL SELECT part.piece, need.n * part.n FROM need JOIN part ON part.whole = need.piece)\n    SELECT piece, SUM(n) FROM need GROUP BY piece ORDER BY piece\"\"\").fetchall())"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What the database makes of it"
+    },
+    {
+      "type": "prose",
+      "text": "EXPLAIN shows the plan. Two tables can be joined in three ways:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Cost for n and m rows",
+        "Good when"
+      ],
+      "rows": [
+        [
+          "Nested loops with an index",
+          "n log m",
+          "n is small"
+        ],
+        [
+          "Hash join",
+          "n + m",
+          "Large tables, equality, one fits into memory"
+        ],
+        [
+          "Merge join",
+          "n + m if sorted, else also the sorting",
+          "Both are sorted already"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The planner estimates how many rows each step gives, from statistics about the columns. If it is wrong by a factor of a thousand, it chooses nested loops where a hash join was needed, and a question that took a second takes a night."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Which join is cheapest?",
+        "params": [
+          {
+            "key": "m",
+            "label": "rows in the second table (power of ten)",
+            "control": "range",
+            "min": 2,
+            "max": 9,
+            "step": 0.1,
+            "default": 6
+          },
+          {
+            "key": "n",
+            "label": "rows from the first (power of ten)",
+            "control": "range",
+            "min": 0,
+            "max": 9,
+            "step": 0.1,
+            "default": 3
+          },
+          {
+            "key": "mem",
+            "label": "hash table fits into memory",
+            "control": "select",
+            "options": [
+              "yes",
+              "no"
+            ],
+            "default": "yes"
+          }
+        ],
+        "config": {
+          "sim": "join-cost",
+          "xLabel": "rows from the first table (power of ten)",
+          "yLabel": "steps (power of ten)",
+          "yMin": 0.0,
+          "yMax": 14.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Habits"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Values as parameters, never glued into the text (Web Security, #/computing/security/web-security).",
+        "Name the columns. SELECT * breaks when the table changes.",
+        "Let the database compute. Fetching a million rows to add them up is the slowest way there is.",
+        "Not one question for each row of the last answer. A hundred questions of 1 ms each are a tenth of a second, one join is a millisecond.",
+        "Constraints (NOT NULL, UNIQUE, CHECK, REFERENCES) are the cheapest tests you will ever write."
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Which part?",
+      "text": "You want the cities with more than 100 students. WHERE or HAVING?",
+      "solution": [],
+      "answer": "HAVING COUNT(*) > 100, after GROUP BY city."
+    },
+    {
+      "type": "problem",
+      "title": "Lost rows",
+      "text": "A list of all customers with the sum of their orders lacks those who never ordered. Why, and what helps?",
+      "solution": [],
+      "answer": "An inner join drops them. LEFT JOIN, and COALESCE(SUM(amount), 0) for a zero instead of NULL."
+    },
+    {
+      "type": "problem",
+      "title": "Rows",
+      "text": "Table A has 1000 rows, B has 500. What are the smallest and the largest number of rows of an inner join?",
+      "solution": [],
+      "answer": "0, and 500,000 if every pair matches."
+    },
+    {
+      "type": "problem",
+      "title": "The whole and its parts",
+      "text": "In the last example each wheel gets 36 spokes instead of 32. What does the question give for spokes?",
+      "solution": [],
+      "answer": "72."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Chamberlin, D. D. & Boyce, R. F. (1974), SEQUEL: A structured English query language, SIGFIDET; ISO/IEC 9075:2023, SQL; Selinger, P. G. et al. (1979), Access path selection in a relational database management system, SIGMOD; Leis, V. et al. (2015), How good are query optimizers, really?, VLDB; Winand, M. (2012), SQL Performance Explained; SQLite documentation."
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+{
+  "title": "Linear Models",
+  "intro": "A bank weighs: income plus, debts minus, years in the job plus. Add up, compare with a limit. That is a linear model, and it decides about more people every day than any neural network. It is quick, it needs little data, and one can ask it why.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A sum with weights"
+    },
+    {
+      "type": "math",
+      "tex": "\\hat y = w_0 + w_1x_1 + \\dots + w_dx_d = \\mathbf{w}\\cdot\\mathbf{x}"
+    },
+    {
+      "type": "prose",
+      "text": "The weights with the least squared error are found by one formula (Least Squares, #/math/linear-algebra/least-squares). Each says: if this input rises by one and all others stay the same, the answer changes by so much. The second half of the sentence is the catch. If two inputs always go together, no one can say to which the effect belongs, and the weights become large and opposite."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Yes or no"
+    },
+    {
+      "type": "prose",
+      "text": "For probabilities a sum will not do: it knows no limits. So it is bent into the range from 0 to 1."
+    },
+    {
+      "type": "math",
+      "tex": "p=\\sigma(z)=\\frac{1}{1+e^{-z}},\\qquad z=\\mathbf{w}\\cdot\\mathbf{x},\\qquad \\ln\\frac{p}{1-p}=z"
+    },
+    {
+      "type": "prose",
+      "text": "The sum is the logarithm of the odds. Each unit of an input multiplies the odds by a fixed factor. The loss is the surprise: minus the logarithm of the probability that was given to what really happened. Whoever says 99% and is wrong pays dearly."
+    },
+    {
+      "type": "math",
+      "tex": "L=-\\big[y\\ln p+(1-y)\\ln(1-p)\\big],\\qquad \\frac{\\partial L}{\\partial \\mathbf{w}}=(p-y)\\,\\mathbf{x}"
+    },
+    {
+      "type": "prose",
+      "text": "The derivative is as simple as one could wish: error times input. There is no formula for the best weights, but the loss is a bowl with a single lowest point (Convexity, #/math/optimization/convexity), so downhill is enough."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nfrom math import exp, log\ndef train(D, steps=2000, rate=0.5, pen=0.0):\n    w = [0.0] * len(D[0][0]); n = len(D)\n    for _ in range(steps):\n        g = [0.0] * len(w)\n        for x, y in D:\n            p = 1 / (1 + exp(-sum(a * b for a, b in zip(w, x))))\n            for i, v in enumerate(x): g[i] += (p - y) * v / n\n        w = [a - rate * (b + pen * a) for a, b in zip(w, g)]\n    return w\nr = random.Random(2); D = []\nfor _ in range(400):\n    hours, sleep = r.uniform(0, 10), r.uniform(4, 9)\n    z = 0.8 * (hours - 5) + 0.5 * (sleep - 6.5); D.append(([1, hours - 5, sleep - 6.5], 1 if r.random() < 1 / (1 + exp(-z)) else 0))\nw = train(D); print(\"weights found:\", [round(a, 2) for a in w], \"true: 0, 0.8, 0.5\"); print(\"one more hour multiplies the odds of passing by %.1f\" % exp(w[1]))"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A border with a soft edge",
+        "params": [
+          {
+            "key": "w",
+            "label": "slope",
+            "control": "range",
+            "min": -3,
+            "max": 3,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "b",
+            "label": "shifted to",
+            "control": "range",
+            "min": -5,
+            "max": 5,
+            "step": 0.25,
+            "default": 0
+          },
+          {
+            "key": "x",
+            "label": "your value",
+            "control": "range",
+            "min": -6,
+            "max": 6,
+            "step": 0.25,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "logit-line",
+          "xLabel": "input",
+          "yLabel": "probability (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With more than two classes each gets its own sum, and softmax turns them into probabilities:"
+    },
+    {
+      "type": "math",
+      "tex": "p_k = \\frac{e^{z_k}}{\\sum_j e^{z_j}}"
+    },
+    {
+      "type": "prose",
+      "text": "It stands at the end of nearly every network and of every language model."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Penalties"
+    },
+    {
+      "type": "prose",
+      "text": "Large weights are suspicious. So one adds them to the loss."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Penalty",
+        "Adds",
+        "Effect"
+      ],
+      "rows": [
+        [
+          "Ridge (L2)",
+          "λ Σ w²",
+          "All become smaller. Those that go together share"
+        ],
+        [
+          "Lasso (L1)",
+          "λ Σ abs(w)",
+          "Many become exactly zero: it chooses"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Weights under pressure",
+        "params": [
+          {
+            "key": "kind",
+            "label": "penalty",
+            "control": "select",
+            "options": [
+              "ridge",
+              "lasso"
+            ],
+            "default": "ridge"
+          },
+          {
+            "key": "c",
+            "label": "inputs go together (%)",
+            "control": "range",
+            "min": 0,
+            "max": 98,
+            "step": 2,
+            "default": 60
+          },
+          {
+            "key": "l",
+            "label": "your penalty",
+            "control": "range",
+            "min": -3,
+            "max": 2,
+            "step": 0.1,
+            "default": -1
+          }
+        ],
+        "config": {
+          "sim": "shrink-path",
+          "xLabel": "penalty (power of ten)",
+          "yLabel": "weight"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Before that, scale all inputs to the same width, or the penalty hits what happens to be measured in millimetres."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Bending the inputs"
+    },
+    {
+      "type": "prose",
+      "text": "A line in new inputs is a curve in the old ones. Take x², x₁x₂, log x, the day of the week as seven yes-or-no columns. A circle becomes a line if one uses the distance from the centre. Finding good inputs was the real craft before networks learnt to do it by themselves."
+    },
+    {
+      "type": "prose",
+      "text": "The support vector machine drove this to the extreme: compute with an enormous, even infinite, number of new inputs without ever writing them down, only by a function that says how alike two points are (kernel trick). From about 1995 to 2010 it was the best there was."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When it is enough"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Situation",
+        "Linear?"
+      ],
+      "rows": [
+        [
+          "A few hundred rows, a table",
+          "Yes, first choice"
+        ],
+        [
+          "One must be able to explain the decision",
+          "Yes"
+        ],
+        [
+          "Texts as counts of words",
+          "Astonishingly good"
+        ],
+        [
+          "Pictures, sound, whole sentences",
+          "No"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Odds",
+      "text": "A weight is 0.7. By how much are the odds multiplied if the input rises by 2? If the probability was 50% before, what is it now?",
+      "solution": [
+        "e^1.4 = 4.06. Odds 1 become 4.06, p = 4.06/5.06."
+      ],
+      "answer": "By 4.06. 80%."
+    },
+    {
+      "type": "problem",
+      "title": "Surprise",
+      "text": "What does a wrong answer given with 99% cost, and one with 60%?",
+      "solution": [],
+      "answer": "−ln 0.01 = 4.6 and −ln 0.4 = 0.92."
+    },
+    {
+      "type": "problem",
+      "title": "Two columns",
+      "text": "Temperature is in the table in Celsius and in Fahrenheit. What happens to the weights without a penalty, and with ridge?",
+      "solution": [],
+      "answer": "Without: no unique solution, they can be huge and opposite. With: both share the effect."
+    },
+    {
+      "type": "problem",
+      "title": "Circle",
+      "text": "Points inside a circle are yes, outside no. Which one additional input makes it linear?",
+      "solution": [],
+      "answer": "x² + y²."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bishop (2006), ch. 3 and 4; Tibshirani, R. (1996), Regression shrinkage and selection via the lasso, JRSS B 58, 267; Hoerl, A. E. & Kennard, R. W. (1970), Ridge regression, Technometrics 12, 55; Cortes, C. & Vapnik, V. (1995), Support-vector networks, Machine Learning 20, 273; Rudin, C. (2019), Stop explaining black box machine learning models for high stakes decisions, Nature Mach. Intell. 1, 206."
+    }
+  ]
+}

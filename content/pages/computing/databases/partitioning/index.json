@@ -1,0 +1,295 @@
+{
+  "title": "Partitioning",
+  "intro": "First, do not. A single good server today has hundreds of cores, terabytes of memory and SSDs with millions of reads a second. It carries more than most companies will ever need. When it really no longer suffices, you cut the data into pieces. From that day on everything is harder: joins, transactions, even counting.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two ways to cut"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "By",
+        "Good",
+        "Bad"
+      ],
+      "rows": [
+        [
+          "Range of the key (A to F, G to M, ...)",
+          "Neighbours stay together, ranges are quick",
+          "If the key is the time, all writes go to the last piece"
+        ],
+        [
+          "Hash of the key",
+          "Even",
+          "Neighbours are scattered. A range must ask all"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The common middle way: hash one part of the key and sort by the rest. All messages of one person lie on one machine, in order of time."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Not with the remainder"
+    },
+    {
+      "type": "prose",
+      "text": "The obvious rule is machine = hash mod n. It works until a machine is added. Then nearly every key changes its place."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hashlib, bisect\nh = lambda s: int.from_bytes(hashlib.sha256(s.encode()).digest()[:8], \"big\")\nkeys = [\"key%d\" % i for i in range(20000)]\ndef moved(f, g): return 100 * sum(f(k) != g(k) for k in keys) / len(keys)\nmod = lambda n: lambda k: h(k) % n\ndef ring(n, v=200):\n    pts = sorted((h(\"m%d-%d\" % (m, i)), m) for m in range(n) for i in range(v)); at = [p[0] for p in pts]\n    return lambda k: pts[bisect.bisect(at, h(k)) % len(pts)][1]\ndef rendezvous(n): return lambda k: max(range(n), key=lambda m: h(\"%d|%s\" % (m, k)))\ndef slots(n, old=None, S=1024):\n    \"\"\"Fixed number of small pieces. A new machine takes some from each of the others.\"\"\"\n    t = [i % (n - 1) for i in range(S)] if old is None else old\n    want = S // n; new = t[:]; have = [t.count(m) for m in range(n)]\n    for i in range(S):\n        if have[n - 1] < want and have[t[i]] > want: new[i] = n - 1; have[t[i]] -= 1; have[n - 1] += 1\n    return (lambda k: t[h(k) % S]), (lambda k: new[h(k) % S])\nprint(\"remainder  %.0f%%\" % moved(mod(10), mod(11))); print(\"ring       %.0f%%\" % moved(ring(10), ring(11)))\nprint(\"rendezvous %.0f%%\" % moved(rendezvous(10), rendezvous(11))); print(\"slots      %.0f%%\" % moved(*slots(11)))"
+    },
+    {
+      "type": "prose",
+      "text": "From 10 to 11 machines, at least 1/11 must move, 9%. Consistent hashing (#/computing/algorithms/hashing) comes close to that. Many systems do it more simply: from the start they make far more pieces than machines, say 1024 or 16,384 (Redis Cluster), and move whole pieces."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What must move when a machine is added?",
+        "params": [
+          {
+            "key": "n",
+            "label": "your machines",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 10
+          }
+        ],
+        "config": {
+          "sim": "shard-move",
+          "xLabel": "machines before",
+          "yLabel": "keys that move (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Celebrities"
+    },
+    {
+      "type": "prose",
+      "text": "Hashing spreads keys evenly, but not requests. Popularity follows a power law (Zipf): the second is asked for half as often as the first, the third a third as often. The machine that holds the first has bad luck."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One machine sweats",
+        "params": [
+          {
+            "key": "n",
+            "label": "machines",
+            "control": "range",
+            "min": 2,
+            "max": 64,
+            "step": 1,
+            "default": 16
+          },
+          {
+            "key": "keys",
+            "label": "keys (power of ten)",
+            "control": "range",
+            "min": 2,
+            "max": 5,
+            "step": 0.5,
+            "default": 4
+          },
+          {
+            "key": "z",
+            "label": "how uneven (Zipf exponent)",
+            "control": "range",
+            "min": 0,
+            "max": 1.5,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "split",
+            "label": "the hottest keys are split",
+            "control": "select",
+            "options": [
+              "none",
+              "10 keys",
+              "100 keys"
+            ],
+            "default": "none"
+          },
+          {
+            "key": "seed",
+            "label": "another hash",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "hot-shard",
+          "xLabel": "machines, busiest first",
+          "yLabel": "load (times the average)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With more machines it gets worse, not better: the average falls, the celebrity stays. Two cures: keep the hottest keys in a cache before the database, or cut them into several parts and put these together when reading."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Questions that cross the cuts"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "Cost"
+      ],
+      "rows": [
+        [
+          "By the key that was used for cutting",
+          "One machine"
+        ],
+        [
+          "By anything else",
+          "All machines. The slowest decides"
+        ],
+        [
+          "Join of two tables cut by the same key",
+          "Each machine for itself"
+        ],
+        [
+          "Join of two tables cut differently",
+          "Data must travel"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The slowest decides: if each of 100 machines is slow in 1% of cases, a question to all is slow in 63% (1 minus 0.99 to the 100). This is the tail at scale (Dean and Barroso, 2013). One remedy: ask a second copy if the first has not answered after a short time, and take whichever comes first."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The slowest decides",
+        "params": [
+          {
+            "key": "p",
+            "label": "each is slow in (%)",
+            "control": "range",
+            "min": 0.1,
+            "max": 10,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "two",
+            "label": "second copy asked too",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          },
+          {
+            "key": "n",
+            "label": "your machines",
+            "control": "range",
+            "min": 1,
+            "max": 200,
+            "step": 1,
+            "default": 100
+          }
+        ],
+        "config": {
+          "sim": "tail-scale",
+          "xLabel": "machines asked",
+          "yLabel": "questions that meet a slow one (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "A second index can lie with the data of each machine (then a search asks all, but writing is local) or be cut by its own key (then searching asks one, but a write touches two)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Moving without a stop"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Copy a piece to its new place while the old one goes on.",
+        "Send the changes since the copy began after it, until the distance is seconds.",
+        "Hold writes to this piece for a moment, send the rest, switch the map.",
+        "Whoever comes with an old map is told the new one."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Which key?"
+    },
+    {
+      "type": "prose",
+      "text": "Choose the one that nearly every question contains, that has many values, and none of which is much larger than the rest. For a shop, the customer. For a chat, the conversation. Not the country, not the date, not a yes or no. It is the most consequential choice in this whole topic, because changing it means moving everything."
+    },
+    {
+      "type": "problem",
+      "title": "Remainder",
+      "text": "From 4 to 5 machines with hash mod n. What share of keys stays?",
+      "solution": [
+        "0, 1, 2 and 3 of the remainders modulo 20."
+      ],
+      "hint": "h mod 4 = h mod 5 for how many of 20 remainders?",
+      "answer": "4 of 20, so 20%. 80% move."
+    },
+    {
+      "type": "problem",
+      "title": "Slowest",
+      "text": "A question asks 20 machines, each slow in 2% of cases. How often is the question slow?",
+      "solution": [
+        "1 minus 0.98^20."
+      ],
+      "answer": "About 33%."
+    },
+    {
+      "type": "problem",
+      "title": "Bad key",
+      "text": "A log is cut by date, one day in each piece. What happens?",
+      "solution": [],
+      "answer": "All writes go to today's piece. One machine works, the rest watch."
+    },
+    {
+      "type": "problem",
+      "title": "Zipf",
+      "text": "With exponent 1 and 1000 keys, what share of requests goes to the most popular?",
+      "solution": [],
+      "hint": "The sum 1 + 1/2 + ... + 1/1000 is 7.49.",
+      "answer": "13%."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Karger, D. et al. (1997), Consistent hashing and random trees, STOC; Thaler, D. G. & Ravishankar, C. V. (1998), Using name-based mappings to increase hit rates, IEEE/ACM Trans. Networking 6, 1; Dean, J. & Barroso, L. A. (2013), The tail at scale, CACM 56(2), 74; Chang, F. et al. (2006), Bigtable, OSDI; Kleppmann, M. (2017), Designing Data-Intensive Applications, ch. 6; Redis, Cluster specification."
+    }
+  ]
+}

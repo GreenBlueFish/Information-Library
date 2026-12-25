@@ -1,0 +1,294 @@
+{
+  "title": "Procedural Generation",
+  "intro": "In 1984 two students at Cambridge fitted eight galaxies with 256 planets each into a home computer with 32 kilobytes. Elite did not store them. It computed each one when it was needed, always the same, from a few bytes. No Man's Sky did it in 2016 with 18 quintillion planets. And then players asked: what is there to do on them?",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A seed"
+    },
+    {
+      "type": "prose",
+      "text": "A random generator with the same start always gives the same numbers. So the world is the number. Better still is a function of place that needs no order: hash(seed, x, y). Then any spot can be computed without all those before it."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hashlib\ndef dice(seed, *place): return int.from_bytes(hashlib.sha256(repr((seed,) + place).encode()).digest()[:8], \"big\") / 2 ** 64\nA = [\"la\", \"ve\", \"ti\", \"ge\", \"za\", \"on\", \"qu\", \"ri\", \"di\", \"so\"]\ndef planet(seed, x, y):\n    n = 2 + int(dice(seed, x, y, \"n\") * 2); return \"\".join(A[int(dice(seed, x, y, i) * 10)] for i in range(n)).capitalize(), (\"water\", \"desert\", \"forest\", \"ice\")[int(dice(seed, x, y, \"kind\") * 4)]\nprint(planet(1984, 7, 3), planet(1984, 7, 4), planet(1984, 7, 3) == planet(1984, 7, 3), planet(1985, 7, 3))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Landscapes"
+    },
+    {
+      "type": "prose",
+      "text": "Several layers of noise (#/computing/computer-graphics/textures) give hills. A second noise says how rough it is where, a third how warm and wet: from both follows the biome. Rain is sent over it as a million drops that carry earth away: valleys appear where noise alone knows only bumps."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A country from a number",
+        "params": [
+          {
+            "key": "seed",
+            "label": "seed",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 7
+          },
+          {
+            "key": "sea",
+            "label": "sea level",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.4
+          },
+          {
+            "key": "e",
+            "label": "erosion (rounds)",
+            "control": "range",
+            "min": 0,
+            "max": 200,
+            "step": 10,
+            "default": 0
+          },
+          {
+            "key": "r",
+            "label": "roughness",
+            "control": "range",
+            "min": 0.2,
+            "max": 0.8,
+            "step": 0.05,
+            "default": 0.5
+          }
+        ],
+        "config": {
+          "sim": "terrain-map",
+          "xLabel": "place",
+          "yLabel": "height",
+          "yMin": -0.05,
+          "yMax": 1.15
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Caves"
+    },
+    {
+      "type": "prose",
+      "text": "Fill a grid at random, 45% rock. Then several times: a cell becomes rock if at least five of the nine around it (itself included) are rock."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Caves out of noise",
+        "params": [
+          {
+            "key": "fill",
+            "label": "rock at the start (%)",
+            "control": "range",
+            "min": 30,
+            "max": 60,
+            "step": 1,
+            "default": 45
+          },
+          {
+            "key": "n",
+            "label": "rounds",
+            "control": "range",
+            "min": 0,
+            "max": 8,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "seed",
+            "label": "another cave",
+            "control": "range",
+            "min": 1,
+            "max": 30,
+            "step": 1,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "cave-cells",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Afterwards parts may be cut off. So always test: can the exit be reached from the entrance? If not, dig, or throw it away and take the next number."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rooms and corridors"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "Idea",
+        "Known from"
+      ],
+      "rows": [
+        [
+          "Dividing",
+          "Cut a rectangle again and again, put a room into each piece, join siblings",
+          "Many roguelikes"
+        ],
+        [
+          "Walker",
+          "A drunk digs",
+          "Nuclear Throne"
+        ],
+        [
+          "Pieces by hand",
+          "Rooms made by people, put together at random",
+          "Spelunky, The Binding of Isaac"
+        ],
+        [
+          "Graph first",
+          "First the plot: key before door. Then the rooms",
+          "Unexplored"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Spelunky (2008) lays a safe way of a 4 by 4 grid of rooms from top to bottom first, and only then the rest. So every level is unknown and none is impossible."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\ndef level(seed):\n    r = random.Random(seed); x = r.randrange(4); grid = [[\".\"] * 4 for _ in range(4)]; way = []\n    for y in range(4):\n        grid[y][x] = \"#\"; way.append((x, y)); d = r.choice((-1, 1))\n        for _ in range(r.randrange(4)):\n            if 0 <= x + d < 4: x += d; grid[y][x] = \"#\"; way.append((x, y))\n    return grid, way\nfor s in (1, 2, 3): g, w = level(s); print(\"  \".join(\"\".join(row) for row in g), \"  way of\", len(w), \"rooms\")"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rules for neighbours"
+    },
+    {
+      "type": "prose",
+      "text": "Which tile may lie next to which? Begin with all possibilities everywhere. Take the place with the fewest left, choose one, strike out what no longer fits next to it, and so on (wave function collapse, Maxim Gumin, 2016). In truth it is a method for constraints from the 1970s, with a beautiful name. Townscaper and Bad North are built with it."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nFIT = {\"sea\": {\"sea\", \"coast\"}, \"coast\": {\"sea\", \"coast\", \"land\"}, \"land\": {\"coast\", \"land\", \"hill\"}, \"hill\": {\"land\", \"hill\"}}\ndef collapse(w, h, seed):\n    r = random.Random(seed); C = {(x, y): set(FIT) for x in range(w) for y in range(h)}\n    near = lambda p: [q for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)) if q in C]\n    while True:\n        rest = [p for p in C if len(C[p]) > 1]\n        if not rest: return C\n        p = min(rest, key=lambda q: (len(C[q]), r.random())); C[p] = {r.choice(sorted(C[p]))}; todo = [p]\n        while todo:\n            a = todo.pop(); ok = set().union(*(FIT[t] for t in C[a]))\n            for b in near(a):\n                if not C[b] <= ok: C[b] &= ok; todo.append(b)\nC = collapse(48, 9, 4); S = {\"sea\": \"~\", \"coast\": \".\", \"land\": \"o\", \"hill\": \"^\"}\nfor y in range(9): print(\"\".join(S[next(iter(C[x, y]))] for x in range(48)))"
+    },
+    {
+      "type": "prose",
+      "text": "Sea never touches land without a coast. No one had to say where."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Plants and stories"
+    },
+    {
+      "type": "prose",
+      "text": "Aristid Lindenmayer described the growth of algae with replacement rules in 1968: F → F[+F]F[−F]F. A few rounds, drawn as lines, and there stands a bush (#/math/fractals/self-similarity). Grammars of the same kind make houses, names, tasks and weather reports. Dwarf Fortress invents a thousand years of history before you may start."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The porridge problem"
+    },
+    {
+      "type": "prose",
+      "text": "Kate Compton asked: you can easily make ten thousand bowls of oatmeal, each different in every flake. Does that make them interesting? To the eater it is all oatmeal. Different in numbers is not different to people."
+    },
+    {
+      "type": "prose",
+      "text": "What helps: few, clearly different kinds instead of many slightly different ones. Rules under which the same things act on each other in new ways. And hands: people make the pieces, chance arranges them. Measure your generator: make a thousand levels, plot length against difficulty, and look at the empty corners."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A thousand levels at a glance",
+        "params": [
+          {
+            "key": "how",
+            "label": "generator",
+            "control": "select",
+            "options": [
+              "pure chance",
+              "with a plan",
+              "pieces by hand"
+            ],
+            "default": "pure chance"
+          },
+          {
+            "key": "n",
+            "label": "levels",
+            "control": "range",
+            "min": 50,
+            "max": 500,
+            "step": 50,
+            "default": 200
+          },
+          {
+            "key": "seed",
+            "label": "another run",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "gen-spread",
+          "xLabel": "length",
+          "yLabel": "difficulty"
+        }
+      }
+    },
+    {
+      "type": "problem",
+      "title": "The same",
+      "text": "Why should the height at a place be computed from hash(seed, x, y) and not from the next random number?",
+      "solution": [],
+      "answer": "The world must not depend on the order in which places are visited."
+    },
+    {
+      "type": "problem",
+      "title": "How many?",
+      "text": "A seed has 32 bits. How many worlds are there, and how long does it take to see each for one second?",
+      "solution": [],
+      "answer": "4.29 thousand million, 136 years."
+    },
+    {
+      "type": "problem",
+      "title": "Always possible",
+      "text": "A dungeon has a key and a door. How do you make sure that the key does not lie behind the door?",
+      "solution": [],
+      "answer": "First lay the way from start to door, put the key on the part that can be reached without it, and check by a search."
+    },
+    {
+      "type": "problem",
+      "title": "Rounds",
+      "text": "In the rule for caves: what becomes of a single rock in an open space, and of a hole of one cell in rock?",
+      "solution": [],
+      "answer": "Both vanish. The rule is a majority vote and smooths."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Shaker, N., Togelius, J. & Nelson, M. J. (2016), Procedural Content Generation in Games (free online); Johnson, L., Yannakakis, G. N. & Togelius, J. (2010), Cellular automata for real-time generation of infinite cave levels, PCG; Gumin, M. (2016), WaveFunctionCollapse; Yu, D. (2016), Spelunky, Boss Fight Books; Prusinkiewicz, P. & Lindenmayer, A. (1990), The Algorithmic Beauty of Plants (free online); Compton, K. (2016), So you want to build a generator; Short, T. X. & Adams, T. (eds., 2017), Procedural Generation in Game Design."
+    }
+  ]
+}

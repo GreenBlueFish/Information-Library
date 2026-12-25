@@ -1,0 +1,313 @@
+{
+  "title": "Replication",
+  "intro": "One machine is a single accident away from zero. So you keep a copy. As soon as there are two, a new question arises that did not exist before: which one is right? Everything on this page is an attempt to answer it without making everyone wait.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three arrangements"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Who may write",
+        "Good",
+        "Hard"
+      ],
+      "rows": [
+        [
+          "One leader",
+          "Simple. The order is clear",
+          "If the leader dies, someone must take over"
+        ],
+        [
+          "Several leaders",
+          "Each continent writes at home",
+          "Two change the same thing at the same time"
+        ],
+        [
+          "No leader",
+          "Works on when some are missing",
+          "Each read must ask several"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One leader"
+    },
+    {
+      "type": "prose",
+      "text": "All writes go to the leader. It sends its log to the followers. Reads may go anywhere."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "The leader answers",
+        "Then",
+        "If it dies"
+      ],
+      "rows": [
+        [
+          "After its own disk (asynchronous)",
+          "Fast",
+          "The last changes may be lost"
+        ],
+        [
+          "After at least one follower has it (synchronous)",
+          "Slower by one round trip",
+          "Nothing is lost"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A follower lags behind, usually by milliseconds, under load by minutes. So strange things happen:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "You see",
+        "Name of the promise that is missing"
+      ],
+      "rows": [
+        [
+          "You change your picture and still see the old one",
+          "Read your own writes"
+        ],
+        [
+          "You reload, and the newest comment is gone again",
+          "Monotonic reads"
+        ],
+        [
+          "You see an answer before the question",
+          "Consistent prefix"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Cure for the first: for a minute after a change, read from the leader. For the second: always ask the same follower."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How stale is what you read?",
+        "params": [
+          {
+            "key": "lag",
+            "label": "typical lag (ms)",
+            "control": "range",
+            "min": 1,
+            "max": 1000,
+            "step": 1,
+            "default": 50
+          },
+          {
+            "key": "f",
+            "label": "followers",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "l",
+            "label": "reads that go to the leader (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 0
+          }
+        ],
+        "config": {
+          "sim": "replica-lag",
+          "xLabel": "time since the write (ms)",
+          "yLabel": "reads that see the old value (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When the leader dies"
+    },
+    {
+      "type": "prose",
+      "text": "A follower waits some seconds without a sign of life and takes over. What if the old leader was only slow, and comes back? Then two believe that they lead: split brain. Both accept writes, and the data drift apart. In October 2018 a break of 43 seconds between two data centres led to exactly this at GitHub, and to 24 hours of repair. The remedy is that a leader needs the votes of a majority (Consensus, #/computing/databases/consensus), and that each new leader gets a higher number, so that storage refuses the old one."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Quorums"
+    },
+    {
+      "type": "prose",
+      "text": "Without a leader, write to W of N machines and read from R. If W + R > N, each read meets at least one machine that has the newest value."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/databases/quorum.svg",
+      "alt": "Five machines in a row. A write reaches the first three, a read asks the last three. The third belongs to both and is highlighted.",
+      "caption": "With five copies, three for writing and three for reading always overlap."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from itertools import combinations\nfrom math import comb\ndef always_meets(n, w, r): return all(set(a) & set(b) for a in combinations(range(n), w) for b in combinations(range(n), r))\ndef works(n, need, up): return sum(comb(n, k) * up ** k * (1 - up) ** (n - k) for k in range(need, n + 1))\nfor n, w, r in ((3, 2, 2), (3, 1, 1), (5, 3, 3), (5, 4, 2), (3, 3, 1)):\n    print(\"N=%d W=%d R=%d  meets: %-5s  writing works %.4f%%  reading %.4f%%\" % (n, w, r, always_meets(n, w, r), 100 * works(n, w, 0.99), 100 * works(n, r, 0.99)))"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How often does it work?",
+        "params": [
+          {
+            "key": "n",
+            "label": "copies",
+            "control": "range",
+            "min": 1,
+            "max": 9,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "w",
+            "label": "needed for writing",
+            "control": "range",
+            "min": 1,
+            "max": 9,
+            "step": 1,
+            "default": 2
+          },
+          {
+            "key": "r",
+            "label": "needed for reading",
+            "control": "range",
+            "min": 1,
+            "max": 9,
+            "step": 1,
+            "default": 2
+          },
+          {
+            "key": "u",
+            "label": "your machines are up (%)",
+            "control": "range",
+            "min": 50,
+            "max": 99.5,
+            "step": 0.5,
+            "default": 95
+          }
+        ],
+        "config": {
+          "sim": "quorum-up",
+          "xLabel": "each machine is up (%)",
+          "yLabel": "operation possible (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Which came first?"
+    },
+    {
+      "type": "prose",
+      "text": "Clocks on two machines differ by milliseconds or more. Last writer wins by the clock therefore throws away changes, silently. A version vector counts per machine how many changes it has seen. Of two versions one is newer if it is at least as large everywhere. If neither is, they happened side by side, and someone must merge."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def compare(a, b):\n    k = set(a) | set(b); le = all(a.get(x, 0) <= b.get(x, 0) for x in k); ge = all(a.get(x, 0) >= b.get(x, 0) for x in k)\n    return \"same\" if le and ge else \"older\" if le else \"newer\" if ge else \"side by side\"\nprint(compare({\"A\": 1}, {\"A\": 2}), \"|\", compare({\"A\": 2, \"B\": 1}, {\"A\": 2}), \"|\", compare({\"A\": 2}, {\"A\": 1, \"B\": 1}))\nclass Counter:\n    \"\"\"Each machine raises only its own number. Merging takes the larger one. The order does not matter.\"\"\"\n    def __init__(self, me): self.me, self.n = me, {}\n    def add(self, k=1): self.n[self.me] = self.n.get(self.me, 0) + k\n    def merge(self, o): self.n = {x: max(self.n.get(x, 0), o.n.get(x, 0)) for x in set(self.n) | set(o.n)}\n    def value(self): return sum(self.n.values())\na, b = Counter(\"A\"), Counter(\"B\"); a.add(3); b.add(4); a.merge(b); b.merge(a); a.merge(b); print(a.value(), b.value())"
+    },
+    {
+      "type": "prose",
+      "text": "Structures like this counter (CRDTs, 2011) always come to the same result without asking anyone. Text editors for several people are built from them, or from their relatives."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "CAP"
+    },
+    {
+      "type": "prose",
+      "text": "If the network breaks in two (P), each side has a choice: answer, perhaps wrongly (A), or refuse (C). That is all that the CAP theorem says. It is no choice of two out of three, since breaks happen whether you choose them or not. And when nothing is broken, there is still a choice between consistent and fast (PACELC)."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "System",
+        "During a break",
+        "Else"
+      ],
+      "rows": [
+        [
+          "A bank's account",
+          "Refuses",
+          "Consistent"
+        ],
+        [
+          "A shopping basket",
+          "Accepts, merges later",
+          "Fast"
+        ],
+        [
+          "DNS (#/computing/networking/dns)",
+          "Answers what it knows",
+          "Fast, stale"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Not a backup"
+    },
+    {
+      "type": "prose",
+      "text": "A copy repeats everything, also the DELETE without WHERE. A backup is old on purpose."
+    },
+    {
+      "type": "problem",
+      "title": "Overlap",
+      "text": "N = 7, W = 5. What is the smallest R for which each read meets the newest write?",
+      "solution": [
+        "5 + R > 7."
+      ],
+      "answer": "3."
+    },
+    {
+      "type": "problem",
+      "title": "Failures",
+      "text": "Five copies, W = R = 3. How many machines may fail?",
+      "solution": [],
+      "answer": "Two."
+    },
+    {
+      "type": "problem",
+      "title": "Which is newer?",
+      "text": "{A: 3, B: 1} and {A: 2, B: 2}.",
+      "solution": [],
+      "answer": "Neither. Side by side."
+    },
+    {
+      "type": "problem",
+      "title": "Lost picture",
+      "text": "You change your picture, reload and see the old one. A minute later it is right. What happened, and what is a cheap cure?",
+      "solution": [],
+      "answer": "The read went to a follower that lagged. For some time after a change, send this user's reads to the leader."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Gilbert, S. & Lynch, N. (2002), Brewer's conjecture and the feasibility of consistent, available, partition-tolerant web services, SIGACT News 33(2), 51; Abadi, D. (2012), Consistency tradeoffs in modern distributed database system design, IEEE Computer 45(2), 37; DeCandia, G. et al. (2007), Dynamo, SOSP; Lamport, L. (1978), Time, clocks, and the ordering of events in a distributed system, CACM 21, 558; Shapiro, M. et al. (2011), Conflict-free replicated data types, SSS; GitHub (October 2018), October 21 post-incident analysis."
+    }
+  ]
+}

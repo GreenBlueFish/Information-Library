@@ -1,0 +1,233 @@
+{
+  "title": "Neural Networks",
+  "intro": "Take a linear model. Bend its output a little. Feed several such into another linear model. That is all. No brain, no magic, only multiplications, additions and a kink. The astonishing thing is not how complicated it is. It is that something so simple, made large enough, learns to translate from Japanese.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A neuron"
+    },
+    {
+      "type": "math",
+      "tex": "a = \\phi(w_1x_1+\\dots+w_dx_d+b)"
+    },
+    {
+      "type": "prose",
+      "text": "φ is the bend. Without it any number of layers would be one single linear map, since matrices multiplied are a matrix."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Bend",
+        "Formula",
+        "Use"
+      ],
+      "rows": [
+        [
+          "Sigmoid",
+          "1/(1 + e^(−z))",
+          "Formerly everywhere. Now for yes or no at the end"
+        ],
+        [
+          "tanh",
+          "Between −1 and 1",
+          "In recurrent networks"
+        ],
+        [
+          "ReLU",
+          "max(0, z)",
+          "The standard since about 2011"
+        ],
+        [
+          "GELU, SiLU",
+          "A soft ReLU",
+          "In language models"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "What a real nerve cell does is another matter (#/brain). It sends pulses in time, and nobody has found backpropagation in it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A layer"
+    },
+    {
+      "type": "prose",
+      "text": "Many neurons side by side with the same inputs: a matrix times a vector, then the bend on each."
+    },
+    {
+      "type": "math",
+      "tex": "\\mathbf{h}=\\phi(W\\mathbf{x}+\\mathbf{b}),\\qquad \\hat{\\mathbf{y}}=V\\mathbf{h}+\\mathbf{c}"
+    },
+    {
+      "type": "prose",
+      "text": "With ReLU each neuron is a ramp that begins somewhere. A sum of ramps is a line with kinks. With enough of them one can approach any continuous curve: the universal approximation theorem (Cybenko, 1989, Hornik, 1991). It says that such weights exist. It does not say how many are needed, nor that you will find them."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A curve from ramps",
+        "params": [
+          {
+            "key": "n",
+            "label": "neurons",
+            "control": "range",
+            "min": 1,
+            "max": 30,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "f",
+            "label": "target",
+            "control": "select",
+            "options": [
+              "sine",
+              "step",
+              "parabola",
+              "wild"
+            ],
+            "default": "sine"
+          },
+          {
+            "key": "show",
+            "label": "show the ramps",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          }
+        ],
+        "config": {
+          "sim": "relu-sum",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why deep?"
+    },
+    {
+      "type": "prose",
+      "text": "Fold a sheet of paper, and again, and once more. After ten folds a single cut makes a thousand holes. Each layer folds the space of the one before. There are functions that need few neurons in ten layers, and exponentially many in two (Telgarsky, 2016). In practice layers build on each other: edges, corners, eyes, faces."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Folding",
+        "params": [
+          {
+            "key": "d",
+            "label": "layers",
+            "control": "range",
+            "min": 1,
+            "max": 8,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "w",
+            "label": "neurons in one flat layer",
+            "control": "range",
+            "min": 2,
+            "max": 256,
+            "step": 2,
+            "default": 6
+          }
+        ],
+        "config": {
+          "sim": "fold-depth",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Whose fault was it?"
+    },
+    {
+      "type": "prose",
+      "text": "The answer was wrong. Which of a million weights must change, and in which direction? One needs the derivative of the loss with respect to each. Backpropagation (Linnainmaa, 1970, Werbos, 1974, Rumelhart, Hinton and Williams, 1986) is the chain rule, applied from back to front, with everything stored that was computed on the way there."
+    },
+    {
+      "type": "math",
+      "tex": "\\frac{\\partial L}{\\partial x}=\\sum_{u\\ \\text{uses}\\ x}\\frac{\\partial L}{\\partial u}\\,\\frac{\\partial u}{\\partial x}"
+    },
+    {
+      "type": "prose",
+      "text": "All derivatives together cost only about as much as computing the answer two or three times. That is the reason the whole field exists. From front to back it would cost once for each weight."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/machine-learning/backprop.svg",
+      "alt": "A graph for L = (w x + b − y)². Boxes for times, plus, minus and square in a row. Above the arrows the values with x = 2, w = 3, b = 1, y = 5: 6, 7, 2, 4. Below, from right to left, the derivatives 1, 4, 4, 4, and at w the value 8.",
+      "caption": "Black to the right: values. Red to the left: how strongly the result reacts to each."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class V:\n    \"\"\"A number that remembers how it was made.\"\"\"\n    def __init__(s, d, kids=(), back=lambda g: ()): s.d, s.g, s.kids, s.back = d, 0.0, kids, back\n    def __add__(s, o): o = o if isinstance(o, V) else V(o); return V(s.d + o.d, (s, o), lambda g: (g, g))\n    def __mul__(s, o): o = o if isinstance(o, V) else V(o); return V(s.d * o.d, (s, o), lambda g: (g * o.d, g * s.d))\n    def relu(s): return V(max(0, s.d), (s,), lambda g: (g if s.d > 0 else 0,))\n    def tanh(s):\n        from math import tanh; t = tanh(s.d); return V(t, (s,), lambda g: (g * (1 - t * t),))\n    __radd__, __rmul__ = __add__, __mul__\n    def backward(s):\n        order, seen = [], set()\n        def visit(v):\n            if id(v) not in seen: seen.add(id(v)); [visit(k) for k in v.kids]; order.append(v)\n        visit(s); s.g = 1.0\n        for v in reversed(order):\n            for k, g in zip(v.kids, v.back(v.g)): k.g += g\nx, y = 2, 5; w, b = V(3.0), V(1.0); e = w * x + b + -y; L = e * e; L.backward(); print(\"loss\", L.d, \" derivatives\", w.g, b.g)\nimport random\nr = random.Random(3); H = 6\nW = [[V(r.gauss(0, 1)) for _ in range(3)] for _ in range(H)]; U = [V(r.gauss(0, 1)) for _ in range(H + 1)]; P = [p for row in W for p in row] + U\ndef net(a, b): h = [(q[0] * a + q[1] * b + q[2]).tanh() for q in W]; return sum((u * k for u, k in zip(U, h)), U[H] * 1.0)\nD = [((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)]\nfor step in range(601):\n    loss = sum(((net(*i) + -t) * (net(*i) + -t) for i, t in D), V(0.0))\n    for p in P: p.g = 0.0\n    loss.backward()\n    for p in P: p.d -= 0.05 * p.g\n    if step in (0, 100, 600): print(\"step %3d, loss %.4f\" % (step, loss.d))\nprint([round(net(*i).d, 2) + 0.0 for i, _ in D])"
+    },
+    {
+      "type": "prose",
+      "text": "That is a complete learning machine. What it learns here, exclusive or, was the example with which Minsky and Papert showed in 1969 what a network without a hidden layer cannot do. PyTorch does the same with whole matrices."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How many numbers?"
+    },
+    {
+      "type": "prose",
+      "text": "A layer from n to m has n m + m. A network 784, 128, 10 for handwritten digits: 100,480 + 1290 = 101,770. It recognises 98% of the digits. The great language models have over a million million."
+    },
+    {
+      "type": "problem",
+      "title": "How many?",
+      "text": "Inputs 20, two hidden layers of 50, one output. How many weights?",
+      "solution": [
+        "21 × 50 + 51 × 50 + 51."
+      ],
+      "answer": "3651."
+    },
+    {
+      "type": "problem",
+      "title": "Without a bend",
+      "text": "What can a network of ten layers without bends do that a linear model cannot?",
+      "solution": [],
+      "answer": "Nothing."
+    },
+    {
+      "type": "problem",
+      "title": "By hand",
+      "text": "L = (w x − y)², x = 3, w = 2, y = 5. What is ∂L/∂w?",
+      "solution": [
+        "Error 1. 2 × 1 × 3."
+      ],
+      "answer": "6."
+    },
+    {
+      "type": "problem",
+      "title": "Ramps",
+      "text": "Write abs(x) as a sum of two ReLUs.",
+      "solution": [],
+      "answer": "ReLU(x) + ReLU(−x)."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Rumelhart, D. E., Hinton, G. E. & Williams, R. J. (1986), Learning representations by back-propagating errors, Nature 323, 533; Cybenko, G. (1989), Approximation by superpositions of a sigmoidal function, Math. Control Signals Syst. 2, 303; Telgarsky, M. (2016), Benefits of depth in neural networks, COLT; Baydin, A. G. et al. (2018), Automatic differentiation in machine learning: a survey, JMLR 18; Nielsen, M. (2015), Neural Networks and Deep Learning (free online); Karpathy, A. (2020), micrograd."
+    }
+  ]
+}

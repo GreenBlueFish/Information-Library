@@ -1,0 +1,329 @@
+{
+  "title": "Networking",
+  "intro": "You shoot. On your screen the opponent stands exactly in the crosshair. On his, he was behind the wall long before. Both are right. There is no now that both share: between Toronto and Frankfurt lie 45 milliseconds one way. An online game is the attempt to give both the feeling that their own screen is the truth.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who is right?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Arrangement",
+        "Good",
+        "Bad"
+      ],
+      "rows": [
+        [
+          "Everyone tells everyone",
+          "No server",
+          "Everyone can lie. One slow player slows all"
+        ],
+        [
+          "One player is the server",
+          "Free",
+          "He has no delay, and if he leaves it is over"
+        ],
+        [
+          "A server that decides everything",
+          "Fair, hard to cheat",
+          "Costs money"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Clients send what they press, not where they are. The server computes the world and sends it back. Never trust the client is the rule of web security (#/computing/security/web-security), and it holds here."
+    },
+    {
+      "type": "prose",
+      "text": "Data go by UDP (#/computing/networking/udp-and-quic): an old position that has to be sent again is worthless when a newer one is already there."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Your own figure: predict"
+    },
+    {
+      "type": "prose",
+      "text": "If your figure moved only when the server answers, each step would come 100 ms late. So the client moves at once and hopes. Each input has a number. When the answer comes (after input 57 you were here), it goes back to that place and applies inputs 58 to 63 again. If nothing disturbed you, you notice nothing."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Client:\n    def __init__(self): self.x, self.n, self.open = 0, 0, []\n    def press(self, d): self.n += 1; self.open.append((self.n, d)); self.x += d; return self.n, d\n    def answer(self, n, x):\n        self.open = [i for i in self.open if i[0] > n]; before = self.x; self.x = x + sum(d for _, d in self.open); return self.x - before\ndef server(x, d, wall=3): return min(x + d, wall)          # the server knows of a wall that the client has not seen yet\nc = Client(); sent = [c.press(1) for _ in range(6)]; print(\"client believes it is at\", c.x)\nx = 0\nfor n, d in sent: x = server(x, d); print(\"answer %d: server says %d, corrected by %d, now at %d\" % (n, x, c.answer(n, x), c.x))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The others: a little in the past"
+    },
+    {
+      "type": "prose",
+      "text": "The server sends perhaps 20 to 60 states a second. Drawing others at the last known place makes them jump. So one draws them about 100 ms late and always moves them smoothly between two known states (interpolation). You see yourself in the present and all others in the past."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Smooth, but late",
+        "params": [
+          {
+            "key": "rate",
+            "label": "states a second",
+            "control": "range",
+            "min": 5,
+            "max": 60,
+            "step": 5,
+            "default": 15
+          },
+          {
+            "key": "lag",
+            "label": "one way (ms)",
+            "control": "range",
+            "min": 0,
+            "max": 200,
+            "step": 10,
+            "default": 50
+          },
+          {
+            "key": "jit",
+            "label": "varies by (ms)",
+            "control": "range",
+            "min": 0,
+            "max": 80,
+            "step": 5,
+            "default": 20
+          },
+          {
+            "key": "loss",
+            "label": "lost (%)",
+            "control": "range",
+            "min": 0,
+            "max": 50,
+            "step": 5,
+            "default": 10
+          },
+          {
+            "key": "buf",
+            "label": "drawn later by (ms)",
+            "control": "range",
+            "min": 0,
+            "max": 250,
+            "step": 10,
+            "default": 120
+          },
+          {
+            "key": "seed",
+            "label": "another line",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "net-interp",
+          "xLabel": "time (ms)",
+          "yLabel": "place"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The shot: rewind"
+    },
+    {
+      "type": "prose",
+      "text": "The server receives: shot, at time t, in this direction. It keeps the last second of the world and turns it back to what you saw at that moment. If you hit there, you hit (lag compensation, Half-Life, 2001). For the shooter that is fair. The one hit has sometimes already been behind the wall for a tenth of a second. One must disappoint someone, and one chooses him who cannot prove it."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The one who comes round the corner",
+        "params": [
+          {
+            "key": "int",
+            "label": "drawn later by (ms)",
+            "control": "range",
+            "min": 0,
+            "max": 150,
+            "step": 10,
+            "default": 50
+          },
+          {
+            "key": "tick",
+            "label": "states a second",
+            "control": "range",
+            "min": 20,
+            "max": 128,
+            "step": 4,
+            "default": 64
+          },
+          {
+            "key": "frame",
+            "label": "a picture takes (ms)",
+            "control": "range",
+            "min": 4,
+            "max": 33,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "d",
+            "label": "your delay (ms)",
+            "control": "range",
+            "min": 0,
+            "max": 150,
+            "step": 5,
+            "default": 30
+          }
+        ],
+        "config": {
+          "sim": "peek-gain",
+          "xLabel": "one-way delay (ms)",
+          "yLabel": "sees the other earlier by (ms)",
+          "yMin": 0.0,
+          "yMax": 520.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Whoever comes round the corner sees the one waiting before he is seen, by the sum of all delays. That is why running often beats waiting in shooters."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fighting games: roll back"
+    },
+    {
+      "type": "prose",
+      "text": "In a fight between two, a blow that takes 16 ms more is another blow. There both compute the same world from the same inputs. One does not wait for the other's input, but guesses it: he is still pressing what he pressed before. If the true one comes and differs, one goes back to that step, computes everything again, and shows the result. All of it within one picture (GGPO, Tony Cannon, 2006)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def world(a, b): \n    x = y = 0\n    for p, q in zip(a, b): x += p; y += q\n    return x, y\nA = [1, 1, 1, 0, 0, 1, 1, 1, 0, 0]; B = [0, 0, 1, 1, 1, 1, 0, 0, 0, 1]; D = 3; again = 0; guess = []\nfor t in range(10):\n    known = B[:max(0, t - D + 1)]; last = known[-1] if known else 0; g = known + [last] * (t + 1 - len(known))\n    if g[:t] != guess: k = next(i for i in range(t) if g[i] != guess[i]); again += t - k; print(\"picture %d: guess for %d was wrong, computing %d steps again\" % (t, k, t - k))\n    guess = g\nprint(\"in the end:\", world(A, B), \"computed again in all:\", again)"
+    },
+    {
+      "type": "prose",
+      "text": "Guessing is mostly right since a button is held for many pictures. The condition is that the world can be saved and computed quickly, and is exactly repeatable."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind of game",
+        "Usual way",
+        "Bearable delay"
+      ],
+      "rows": [
+        [
+          "Turn-based",
+          "Anything",
+          "Seconds"
+        ],
+        [
+          "Strategy with thousands of units",
+          "All compute the same, only orders are sent (lockstep)",
+          "200 to 500 ms"
+        ],
+        [
+          "Shooter",
+          "Server, prediction, rewinding",
+          "Up to 100"
+        ],
+        [
+          "Fight",
+          "Rollback",
+          "Up to 150"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How much data?"
+    },
+    {
+      "type": "prose",
+      "text": "100 players, 30 numbers of 4 bytes each, 30 times a second, to each of the 100: about 290 megabits a second. So one sends only what has changed since the last confirmed state, only what is near, and positions as whole numbers with 16 bits."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Cheats"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Cheat",
+        "What helps"
+      ],
+      "rows": [
+        [
+          "Sees through walls",
+          "Do not send what he cannot see"
+        ],
+        [
+          "Aims by itself",
+          "Statistics, reports. Hard"
+        ],
+        [
+          "Moves too fast",
+          "The server computes it"
+        ],
+        [
+          "Reads the memory",
+          "Software that watches the computer, disputed since it has deep rights"
+        ],
+        [
+          "Overloads the other's line",
+          "Never show addresses. All goes through a server"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "What the client does not know, no cheat can show. Everything else is a race."
+    },
+    {
+      "type": "problem",
+      "title": "How late?",
+      "text": "One way 40 ms, states are drawn 100 ms late. How old is the opponent you see?",
+      "solution": [],
+      "answer": "140 ms. At 5 m/s he has run on 70 cm."
+    },
+    {
+      "type": "problem",
+      "title": "Inputs open",
+      "text": "One way 60 ms, 60 inputs a second. How many inputs has the client applied that the server has not yet confirmed?",
+      "solution": [],
+      "answer": "About 7, since the answer takes 120 ms."
+    },
+    {
+      "type": "problem",
+      "title": "Which way?",
+      "text": "An online game of chess. Which of all this do you need?",
+      "solution": [],
+      "answer": "Nothing but a server that checks the moves, and TCP."
+    },
+    {
+      "type": "problem",
+      "title": "Data",
+      "text": "20 players, each state 40 bytes, 60 a second, to everyone. How much does the server send?",
+      "solution": [
+        "20 × 40 × 60 × 20."
+      ],
+      "answer": "960 kB a second, 7.7 Mbit/s, plus headers."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Bernier, Y. W. (2001), Latency compensating methods in client/server in-game protocol design and optimization, GDC; Gambetta, G., Fast-paced multiplayer (series); Fiedler, G., Gaffer on Games; Cannon, T. (2012), Fight the lag: the trick behind GGPO's low-latency netcode, Game Developer; Bettner, P. & Terrano, M. (2001), 1500 archers on a 28.8: network programming in Age of Empires and beyond, GDC; Ford, T. (2017), Overwatch gameplay architecture and netcode, GDC."
+    }
+  ]
+}

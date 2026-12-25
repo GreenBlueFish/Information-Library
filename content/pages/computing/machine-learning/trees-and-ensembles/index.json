@@ -1,0 +1,259 @@
+{
+  "title": "Trees and Ensembles",
+  "intro": "Is it raining? No. Is it over 25 degrees? Yes. Then we go swimming. Every child understands a decision tree. A single one is not very good. But let five hundred of them vote, each a little different, or let each correct the mistakes of those before it, and you have the method that wins most competitions on tables to this day.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Asking"
+    },
+    {
+      "type": "prose",
+      "text": "At each node a question of the form: is x₅ less than 3.7? One takes the one that sorts best. How mixed a heap is, is measured by Gini's number or by entropy:"
+    },
+    {
+      "type": "math",
+      "tex": "G = 1-\\sum_k p_k^2,\\qquad H=-\\sum_k p_k\\log_2 p_k"
+    },
+    {
+      "type": "prose",
+      "text": "Try all inputs and all limits, and take the split after which both heaps together are purest. Then the same in each heap."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def gini(y): return 1 - sum((y.count(c) / len(y)) ** 2 for c in set(y)) if y else 0\ndef grow(X, y, depth):\n    if depth == 0 or len(set(y)) == 1: return max(sorted(set(y)), key=y.count)\n    best = None\n    for j in range(len(X[0])):\n        V = sorted({x[j] for x in X})\n        for a, b in zip(V, V[1:]):\n            t = (a + b) / 2; L = [i for i, x in enumerate(X) if x[j] < t]; R = [i for i in range(len(X)) if X[i][j] >= t]\n            s = (len(L) * gini([y[i] for i in L]) + len(R) * gini([y[i] for i in R])) / len(y)\n            if best is None or s < best[0]: best = s, j, t, L, R\n    if best is None: return max(sorted(set(y)), key=y.count)\n    _, j, t, L, R = best\n    return j, t, grow([X[i] for i in L], [y[i] for i in L], depth - 1), grow([X[i] for i in R], [y[i] for i in R], depth - 1)\ndef ask(T, x):\n    while isinstance(T, tuple): T = T[2] if x[T[0]] < T[1] else T[3]\n    return T\nNAMES = [\"degrees\", \"wind\", \"rain\"]; X = [(28, 10, 0), (30, 35, 0), (18, 5, 0), (26, 12, 5), (31, 8, 0), (15, 40, 9), (27, 38, 0), (24, 9, 0)]; y = [\"swim\", \"sail\", \"read\", \"read\", \"swim\", \"read\", \"sail\", \"read\"]\ndef show(T, pad=\"\", say=\"\"):\n    if not isinstance(T, tuple): print(pad + say + T); return\n    print(pad + say + \"%s below %.1f?\" % (NAMES[T[0]], T[1])); show(T[2], pad + \"    \", \"yes: \"); show(T[3], pad + \"    \", \"no: \")\nT = grow(X, y, 3); show(T); print(ask(T, (29, 5, 0)))"
+    },
+    {
+      "type": "prose",
+      "text": "Good: no scaling, any kind of input, missing values can be handled, and one can read it. Bad: borders run only along the axes, and a small change in the data gives another tree. Deep trees have little bias and much variance."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Many opinions"
+    },
+    {
+      "type": "prose",
+      "text": "Average many trees with the same variance σ² and correlation ρ:"
+    },
+    {
+      "type": "math",
+      "tex": "\\mathrm{Var} = \\rho\\,\\sigma^2+\\frac{1-\\rho}{B}\\,\\sigma^2"
+    },
+    {
+      "type": "prose",
+      "text": "More trees (B) remove only the second part. So they must be made different. A random forest (Breiman, 2001) does it twice: each tree gets a random sample of the rows with repeats (bagging), and at each question it may only choose among a few random inputs."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A crowd is wiser, if it does not copy",
+        "params": [
+          {
+            "key": "e",
+            "label": "error of a single tree (%)",
+            "control": "range",
+            "min": 5,
+            "max": 49,
+            "step": 1,
+            "default": 35
+          },
+          {
+            "key": "r",
+            "label": "correlation (%)",
+            "control": "range",
+            "min": 0,
+            "max": 90,
+            "step": 5,
+            "default": 20
+          },
+          {
+            "key": "b",
+            "label": "your trees",
+            "control": "range",
+            "min": 1,
+            "max": 501,
+            "step": 2,
+            "default": 101
+          }
+        ],
+        "config": {
+          "sim": "forest-vote",
+          "xLabel": "trees",
+          "yLabel": "error (%)",
+          "yMin": -2.0,
+          "yMax": 52.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "About 37% of the rows are missing in each sample. On these one can test at once, without an extra pile."
+    },
+    {
+      "type": "math",
+      "tex": "(1-1/n)^n \\to 1/e"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One after the other"
+    },
+    {
+      "type": "prose",
+      "text": "Boosting goes another way. The first small tree is poor. The second learns what the first has got wrong, the third what remains, and so on. In general: each new tree approximates the negative derivative of the loss (gradient boosting, Friedman, 2001). A learning rate of 0.05 to 0.1 lets each say only a little."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Correcting the remainder",
+        "params": [
+          {
+            "key": "k",
+            "label": "trees",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "l",
+            "label": "learning rate",
+            "control": "range",
+            "min": 0.05,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "d",
+            "label": "questions in each tree",
+            "control": "range",
+            "min": 1,
+            "max": 7,
+            "step": 1,
+            "default": 1
+          },
+          {
+            "key": "s",
+            "label": "noise",
+            "control": "range",
+            "min": 0,
+            "max": 0.5,
+            "step": 0.05,
+            "default": 0.15
+          },
+          {
+            "key": "seed",
+            "label": "other points",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "boost-steps",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def stump(X, y):\n    best = None; order = sorted(range(len(X)), key=lambda i: X[i])\n    for k in range(1, len(X)):\n        L, R = order[:k], order[k:]; a, b = sum(y[i] for i in L) / k, sum(y[i] for i in R) / len(R)\n        e = sum((y[i] - a) ** 2 for i in L) + sum((y[i] - b) ** 2 for i in R)\n        if best is None or e < best[0]: best = e, (X[order[k - 1]] + X[order[k]]) / 2, a, b\n    return best[1:]\nfrom math import sin\nX = [i / 10 for i in range(60)]; Y = [sin(x) for x in X]; F = [0.0] * 60\nfor n in range(1, 101):\n    t, a, b = stump(X, [y - f for y, f in zip(Y, F)]); F = [f + 0.5 * (a if x < t else b) for f, x in zip(F, X)]\n    if n in (1, 5, 20, 100): print(\"%3d trees: mean squared error %.5f\" % (n, sum((y - f) ** 2 for y, f in zip(Y, F)) / 60))"
+    },
+    {
+      "type": "prose",
+      "text": "Each tree here asks a single question, and yet together they draw a sine. XGBoost (2014), LightGBM and CatBoost do it very fast. Unlike a forest, boosting can overfit: watch the validation pile and stop in time."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "What",
+        "Forest",
+        "Boosting"
+      ],
+      "rows": [
+        [
+          "Trees",
+          "Deep, independent",
+          "Shallow, one after the other"
+        ],
+        [
+          "Lowers mainly",
+          "Variance",
+          "Bias"
+        ],
+        [
+          "Settings",
+          "Hardly any",
+          "Several, they matter"
+        ],
+        [
+          "Usually",
+          "Good at once",
+          "A little better, after some work"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tables are different"
+    },
+    {
+      "type": "prose",
+      "text": "On pictures and texts networks are far ahead. On tables with up to some ten thousand rows boosted trees kept up with them or won for a long time (Grinsztajn and others, 2022). Columns are independent, have odd steps, and some are useless. Trees cope well with that. Since 2025 networks that were trained beforehand on millions of invented tables (TabPFN) have been catching up on small ones."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Whom does it listen to?"
+    },
+    {
+      "type": "prose",
+      "text": "One would like to know which inputs count. A useful test: shuffle one column and see how much worse it gets. SHAP values share out each single prediction among the inputs by a rule from game theory. Both say what the model uses, not what is the cause in the world."
+    },
+    {
+      "type": "problem",
+      "title": "Gini",
+      "text": "A heap has 8 yes and 2 no. How large is G? And after a split into (8, 0) and (0, 2)?",
+      "solution": [],
+      "answer": "1 − 0.64 − 0.04 = 0.32. Then 0."
+    },
+    {
+      "type": "problem",
+      "title": "A crowd",
+      "text": "Three independent advisers are right with 70% each. How often is the majority right?",
+      "solution": [
+        "0.343 + 3 × 0.49 × 0.3."
+      ],
+      "answer": "78.4%."
+    },
+    {
+      "type": "problem",
+      "title": "Limit",
+      "text": "Trees with variance 1 and correlation 0.3. What remains with infinitely many?",
+      "solution": [],
+      "answer": "0.3."
+    },
+    {
+      "type": "problem",
+      "title": "Which?",
+      "text": "A forest has 0% error on its training data. Is that alarming?",
+      "solution": [],
+      "answer": "No, deep trees learn their sample by heart. What counts is the error on rows they have not seen."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Breiman, L. et al. (1984), Classification and Regression Trees; Breiman, L. (2001), Random forests, Machine Learning 45, 5; Friedman, J. H. (2001), Greedy function approximation: a gradient boosting machine, Ann. Stat. 29, 1189; Chen, T. & Guestrin, C. (2016), XGBoost, KDD; Grinsztajn, L., Oyallon, E. & Varoquaux, G. (2022), Why do tree-based models still outperform deep learning on typical tabular data?, NeurIPS; Hollmann, N. et al. (2025), Accurate predictions on small data with a tabular foundation model, Nature 637, 319; Lundberg, S. & Lee, S.-I. (2017), A unified approach to interpreting model predictions, NIPS."
+    }
+  ]
+}

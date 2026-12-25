@@ -1,0 +1,218 @@
+{
+  "title": "Kinematics",
+  "intro": "Close your eyes and touch your nose. Somewhere in your head seven angles were turned into one place, and one place into seven angles. For a robot arm the first is a line of school geometry. The second has kept people busy for sixty years.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Forwards"
+    },
+    {
+      "type": "prose",
+      "text": "An arm of two links on a table. The elbow is where the first link ends, the hand a second link further, with the angles added up."
+    },
+    {
+      "type": "math",
+      "tex": "x = a\\cos\\theta_1 + b\\cos(\\theta_1+\\theta_2),\\quad y = a\\sin\\theta_1 + b\\sin(\\theta_1+\\theta_2)",
+      "caption": "Links a and b, shoulder angle, elbow angle."
+    },
+    {
+      "type": "prose",
+      "text": "For six joints in space one uses matrices of four by four numbers, one for each joint, and multiplies them. Each says: turn so, then move so (Linear Algebra, #/math/linear-algebra)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Backwards"
+    },
+    {
+      "type": "prose",
+      "text": "Given the hand, how must the joints stand? With two links the law of cosines helps."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import cos, sin, acos, atan2, hypot, degrees\ndef reach(x, y, a, b, up=1):\n    d = hypot(x, y); c = (d * d - a * a - b * b) / (2 * a * b)\n    if abs(c) > 1: return None                                  # too far, or too near\n    t2 = up * acos(c); t1 = atan2(y, x) - atan2(b * sin(t2), a + b * cos(t2)); return t1, t2\ndef hand(t1, t2, a, b): return a * cos(t1) + b * cos(t1 + t2), a * sin(t1) + b * sin(t1 + t2)\nfor up in (1, -1): t = reach(0.4, 0.3, 0.4, 0.3, up); print(\"shoulder %5.1f, elbow %5.1f -> hand (%.2f, %.2f)\" % (*map(degrees, t), *hand(*t, 0.4, 0.3)))\nprint(reach(0.7, 0.3, 0.4, 0.3))"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Elbow up, elbow down",
+        "params": [
+          {
+            "key": "x",
+            "label": "hand x",
+            "control": "range",
+            "min": -1,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "y",
+            "label": "hand y",
+            "control": "range",
+            "min": -1,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.4
+          },
+          {
+            "key": "a",
+            "label": "first link",
+            "control": "range",
+            "min": 0.2,
+            "max": 0.8,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "e",
+            "label": "elbow",
+            "control": "select",
+            "options": [
+              "up",
+              "down"
+            ],
+            "default": "up"
+          }
+        ],
+        "config": {
+          "sim": "two-link",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Two answers in most places, one at the edge, none outside. A six-joint arm has up to sixteen in general, and eight in the usual build. The controller must choose, and it should not change its mind halfway."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Speed, and the places where it breaks"
+    },
+    {
+      "type": "prose",
+      "text": "How fast does the hand move when the joints turn? The table of these relations is the Jacobian. It also says how strong the arm is in which direction."
+    },
+    {
+      "type": "prose",
+      "text": "At some positions it loses a direction: with the arm stretched out, no turning of any joint moves the hand further outwards. Near such a singularity the joints must race to move the hand a little."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def joint_speed(elbow_deg, v=0.1, a=0.4, b=0.3):\n    \"\"\"Speed of the elbow to push the hand straight outwards at v m/s.\"\"\"\n    from math import radians, sin, sqrt, cos, degrees\n    t = radians(elbow_deg); d = sqrt(a * a + b * b + 2 * a * b * cos(t)); return degrees(v * d / (a * b * sin(t)))\nfor e in (90, 30, 10, 2, 0.5): print(\"elbow bent by %4.1f degrees: %6.0f degrees per second\" % (e, joint_speed(e)))"
+    },
+    {
+      "type": "prose",
+      "text": "You know this yourself: hold something heavy with a stretched arm, and it is easy to carry downwards and impossible to push a little further."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Many joints"
+    },
+    {
+      "type": "prose",
+      "text": "For arms with a spare joint there are endlessly many answers. One then goes step by step: look at where the hand is, turn each joint a little so that it comes nearer, repeat. The spare freedom is used to keep away from the ends of the joints or to go round a table."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A path in time"
+    },
+    {
+      "type": "prose",
+      "text": "From A to B in a straight line is not enough. It must begin gently and end gently, or it shakes. The usual shape: speed up evenly, travel, slow down evenly. Better still with rounded corners (limited jerk)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "From A to B",
+        "params": [
+          {
+            "key": "d",
+            "label": "distance (m)",
+            "control": "range",
+            "min": 0.05,
+            "max": 2,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "v",
+            "label": "top speed (m/s)",
+            "control": "range",
+            "min": 0.1,
+            "max": 2,
+            "step": 0.1,
+            "default": 0.5
+          },
+          {
+            "key": "a",
+            "label": "acceleration (m/s²)",
+            "control": "range",
+            "min": 0.2,
+            "max": 10,
+            "step": 0.2,
+            "default": 1
+          },
+          {
+            "key": "s",
+            "label": "shape",
+            "control": "select",
+            "options": [
+              "straight",
+              "soft"
+            ],
+            "default": "straight"
+          }
+        ],
+        "config": {
+          "sim": "soft-start",
+          "xLabel": "time (s)",
+          "yLabel": "position and speed (share of the way, share of the top speed)"
+        }
+      }
+    },
+    {
+      "type": "problem",
+      "title": "Reach",
+      "text": "Links of 50 and 30 cm. What is the furthest and the nearest place the hand can reach?",
+      "solution": [],
+      "answer": "80 cm and 20 cm."
+    },
+    {
+      "type": "problem",
+      "title": "Two answers",
+      "text": "Why does a robot not simply choose any of the two elbows each time?",
+      "solution": [],
+      "answer": "Changing from one to the other means a wild swing through the stretched position."
+    },
+    {
+      "type": "problem",
+      "title": "Where is it?",
+      "text": "Links of 1 and 1, shoulder 90 degrees, elbow -90 degrees. The hand?",
+      "solution": [],
+      "answer": "(1, 1)."
+    },
+    {
+      "type": "problem",
+      "title": "Time",
+      "text": "0.5 m, top speed 0.5 m/s, acceleration 1 m/s². How long?",
+      "solution": [
+        "0.5 s each for speeding up and slowing down, 0.125 m each. The remaining 0.25 m take 0.5 s."
+      ],
+      "answer": "1.5 s."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Lynch & Park (2017), ch. 4 to 6 and 9; Craig, J. J. (2017), Introduction to Robotics, 4th ed.; Corke (2023), ch. 7 and 8."
+    }
+  ]
+}

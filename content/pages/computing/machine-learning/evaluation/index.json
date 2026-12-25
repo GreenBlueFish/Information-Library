@@ -1,0 +1,278 @@
+{
+  "title": "Evaluation",
+  "intro": "A test for a rare disease is right in 99% of cases. So is a piece of paper that says healthy to everybody, if only one in a hundred is ill. A single number without the question it answers is worth nothing. Most disappointments with machine learning begin with a good number.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Four numbers"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "What is true",
+        "Says yes",
+        "Says no"
+      ],
+      "rows": [
+        [
+          "Yes",
+          "True positive (TP)",
+          "Missed (FN)"
+        ],
+        [
+          "No",
+          "False alarm (FP)",
+          "True negative (TN)"
+        ],
+        [
+          "Measure",
+          "Formula",
+          "Question"
+        ],
+        [
+          "Accuracy",
+          "(TP + TN)/all",
+          "How often right?"
+        ],
+        [
+          "Precision",
+          "TP/(TP + FP)",
+          "If it says yes, is it so?"
+        ],
+        [
+          "Recall",
+          "TP/(TP + FN)",
+          "How many of the real ones does it find?"
+        ],
+        [
+          "F1",
+          "2PR/(P + R)",
+          "A compromise"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Which counts depends on what mistakes cost. For a first screening for cancer: recall. For automatic deletion of mails: precision."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The limit is yours"
+    },
+    {
+      "type": "prose",
+      "text": "A model gives a number. From where on you say yes, you decide. Lower: more found, more false alarms. The ROC curve shows all choices at once. The area below it is the probability that a random yes gets a higher number than a random no: 0.5 is guessing, 1 is perfect."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Moving the limit",
+        "params": [
+          {
+            "key": "d",
+            "label": "how well separated",
+            "control": "range",
+            "min": 0,
+            "max": 4,
+            "step": 0.1,
+            "default": 1.5
+          },
+          {
+            "key": "t",
+            "label": "limit",
+            "control": "range",
+            "min": -3,
+            "max": 5,
+            "step": 0.1,
+            "default": 0.7
+          },
+          {
+            "key": "p",
+            "label": "real cases (% of all)",
+            "control": "range",
+            "min": 0.1,
+            "max": 50,
+            "step": 0.1,
+            "default": 5
+          }
+        ],
+        "config": {
+          "sim": "roc-shift",
+          "xLabel": "false alarms (%)",
+          "yLabel": "found (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With rare cases the curve is flattering, since a small share of a huge number is still huge. Then look at precision against recall, and compute with the true frequency (Network Defence, #/computing/security/network-defence)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def rates(prior, recall, false_alarm, n=100000):\n    ill = n * prior; tp = ill * recall; fp = (n - ill) * false_alarm\n    return tp / (tp + fp), (tp + n - ill - fp) / n\nfor prior in (0.5, 0.05, 0.001): p, a = rates(prior, 0.95, 0.05); print(\"real cases %5.1f%%: precision %4.1f%%, accuracy %.0f%%\" % (100 * prior, 100 * p, 100 * a))\ndef auc(yes, no): return sum((a > b) + 0.5 * (a == b) for a in yes for b in no) / (len(yes) * len(no))\nprint(\"area under the curve:\", auc([0.9, 0.8, 0.6, 0.55], [0.7, 0.5, 0.4, 0.3, 0.1]))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Does it know what it knows?"
+    },
+    {
+      "type": "prose",
+      "text": "If it says 80% a hundred times, it should be right about eighty times. That is calibration. Modern networks are often too sure. A single number (the temperature, set on validation data) usually repairs it."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Says and is",
+        "params": [
+          {
+            "key": "t",
+            "label": "too sure by",
+            "control": "range",
+            "min": 0.4,
+            "max": 3,
+            "step": 0.1,
+            "default": 1.8
+          },
+          {
+            "key": "n",
+            "label": "cases",
+            "control": "range",
+            "min": 100,
+            "max": 5000,
+            "step": 100,
+            "default": 1000
+          },
+          {
+            "key": "seed",
+            "label": "another sample",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "calib-curve",
+          "xLabel": "says (%)",
+          "yLabel": "is right (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Is the difference real?"
+    },
+    {
+      "type": "prose",
+      "text": "Model A is right on 85.2% of 1000 questions, B on 84.1%. The uncertainty of one such number is"
+    },
+    {
+      "type": "math",
+      "tex": "\\pm 1.96\\sqrt{\\frac{p(1-p)}{n}} = \\pm 2.2 \\text{ points}"
+    },
+    {
+      "type": "prose",
+      "text": "So nothing is proven. Better: compare on the same questions and count only those on which they differ. And train each several times with other random numbers: often the scatter between runs of the same model is larger than the difference that was published."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import comb\ndef sign_test(only_a, only_b):\n    n = only_a + only_b; k = max(only_a, only_b); return min(1, 2 * sum(comb(n, i) for i in range(k, n + 1)) / 2 ** n)\nprint(\"A alone right 61, B alone right 50: chance %.2f\" % sign_test(61, 50)); print(\"A alone right 21, B alone right 10: chance %.2f\" % sign_test(21, 10))"
+    },
+    {
+      "type": "prose",
+      "text": "The gain is the same in both, 11 questions of 1000. In the second they differ less often, so it says more."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tests wear out"
+    },
+    {
+      "type": "prose",
+      "text": "When a measure becomes a target, it ceases to be a good measure (Goodhart)."
+    },
+    {
+      "type": "list",
+      "items": [
+        "The questions stand on the Internet, so they were in the training data.",
+        "A thousand groups try until they win on this one test.",
+        "What is easy to grade is tested, not what matters."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "For language models the great tests of 2020 to 2023 were used up within a few years: near 100%, or known by heart. One then takes new and harder questions, keeps them secret, lets people vote blind between two answers (which rewards nice words), or gives whole tasks: repair this program so that its tests pass."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Whom does it fail?"
+    },
+    {
+      "type": "prose",
+      "text": "A mean hides groups. In 2018 Buolamwini and Gebru found that commercial programs for recognising gender from faces erred in 0.8% of cases for light-skinned men and in up to 34.7% for dark-skinned women. So always break the result down: by group, device, place, year."
+    },
+    {
+      "type": "prose",
+      "text": "One cannot have everything: if two groups differ in how frequent something is, a score cannot be calibrated in both and at the same time have the same rates of false alarms and misses, except if it is perfect (Kleinberg and others, 2016, Chouldechova, 2017). What fair means must be decided by people."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "In use"
+    },
+    {
+      "type": "prose",
+      "text": "The world moves on. Watch whether the inputs still look like those of the training, whether the results still fit, and what people make of them. The best test of all is to let half of the users have the new one, at random, and count what really matters (Experiment Design, #/probability/statistics/experiment-design)."
+    },
+    {
+      "type": "problem",
+      "title": "Four numbers",
+      "text": "Of 1000 mails 50 are spam. The filter marks 60, of which 45 rightly. Precision, recall, accuracy?",
+      "solution": [
+        "TP 45, FP 15, FN 5, TN 935."
+      ],
+      "answer": "75%, 90%, 98%."
+    },
+    {
+      "type": "problem",
+      "title": "The paper",
+      "text": "One in 200 is ill. How accurate is healthy for everyone, and what is its recall?",
+      "solution": [],
+      "answer": "99.5%. 0."
+    },
+    {
+      "type": "problem",
+      "title": "How many?",
+      "text": "How many questions do you need so that a hit rate near 80% is certain to ±1 point (95%)?",
+      "solution": [
+        "1.96² × 0.16 / 0.0001."
+      ],
+      "answer": "About 6150."
+    },
+    {
+      "type": "problem",
+      "title": "Which measure?",
+      "text": "A program suggests songs. A bad suggestion costs little, and nobody notices what was missed. Precision or recall?",
+      "solution": [],
+      "answer": "Precision among the first few."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Fawcett, T. (2006), An introduction to ROC analysis, Pattern Recognition Lett. 27, 861; Saito, T. & Rehmsmeier, M. (2015), The precision-recall plot is more informative than the ROC plot, PLoS ONE 10, e0118432; Guo, C. et al. (2017), On calibration of modern neural networks, ICML; Buolamwini, J. & Gebru, T. (2018), Gender shades, FAT*; Kleinberg, J., Mullainathan, S. & Raghavan, M. (2017), Inherent trade-offs in the fair determination of risk scores, ITCS; Chouldechova, A. (2017), Fair prediction with disparate impact, Big Data 5, 153; Bowman, S. R. & Dahl, G. E. (2021), What will it take to fix benchmarking in natural language understanding?, NAACL."
+    }
+  ]
+}

@@ -1,0 +1,295 @@
+{
+  "title": "Flight Controller",
+  "intro": "Let go of the stick, and the drone hangs still. It looks as if nothing is happening. Inside, a chip of the size of a fingernail reads the turn rates 8000 times a second, compares, computes and gives four motors new values. If it stopped for a tenth of a second, the drone would be on its back.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Loops within loops"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Loop",
+        "Holds",
+        "Rate",
+        "Sensor"
+      ],
+      "rows": [
+        [
+          "Innermost: turn rate",
+          "Degrees per second",
+          "1000 to 8000 a second",
+          "Gyroscope"
+        ],
+        [
+          "Attitude",
+          "Angle",
+          "250 to 1000",
+          "Gyroscope and accelerometer"
+        ],
+        [
+          "Speed",
+          "Metres per second",
+          "50 to 100",
+          "GPS, optical flow"
+        ],
+        [
+          "Outermost: position",
+          "Metres",
+          "10 to 50",
+          "GPS, barometer"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Each tells the next what it wants. In acrobatic mode there is only the innermost: the stick says how fast to turn, and if you let go it keeps the angle, upside down if need be. In angle mode the stick says how far to tilt, and letting go means level. Beginners start with the second. Those who want to fly well change to the first."
+    },
+    {
+      "type": "prose",
+      "text": "Each loop is a PID controller (#/engineering/control-in-practice/pid)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A gust hits the innermost loop",
+        "params": [
+          {
+            "key": "p",
+            "label": "P",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 45
+          },
+          {
+            "key": "d",
+            "label": "D",
+            "control": "range",
+            "min": 0,
+            "max": 60,
+            "step": 2,
+            "default": 28
+          },
+          {
+            "key": "i",
+            "label": "I",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 40
+          },
+          {
+            "key": "l",
+            "label": "motors take (ms)",
+            "control": "range",
+            "min": 10,
+            "max": 80,
+            "step": 5,
+            "default": 30
+          },
+          {
+            "key": "g",
+            "label": "gust",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 10,
+            "default": 50
+          }
+        ],
+        "config": {
+          "sim": "rate-loop",
+          "xLabel": "time (ms)",
+          "yLabel": "turn rate (degrees per second)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Slow motors are the limit here: large propellers cannot change speed quickly. That is why large drones feel soft whatever the numbers."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Noise"
+    },
+    {
+      "type": "prose",
+      "text": "Motors and propellers shake. At 400 turns a second there is a line at 400 Hz in the gyroscope, louder than the real movement. D would magnify it, and the motors would get hot. So the controller asks each motor how fast it is turning and cuts out exactly that frequency (notch)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Cutting out one tone",
+        "params": [
+          {
+            "key": "f",
+            "label": "motor (turns per second)",
+            "control": "range",
+            "min": 80,
+            "max": 600,
+            "step": 10,
+            "default": 250
+          },
+          {
+            "key": "w",
+            "label": "width of the notch (Hz)",
+            "control": "range",
+            "min": 5,
+            "max": 200,
+            "step": 5,
+            "default": 50
+          },
+          {
+            "key": "l",
+            "label": "low-pass from (Hz)",
+            "control": "range",
+            "min": 50,
+            "max": 1000,
+            "step": 25,
+            "default": 250
+          }
+        ],
+        "config": {
+          "sim": "motor-notch",
+          "xLabel": "frequency (Hz)",
+          "yLabel": "what remains (dB)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Each filter costs delay (#/engineering/control-in-practice/filters-and-sensors). Two milliseconds are felt. So clean mechanics first: balanced propellers, tight screws, the controller on soft rubber."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where am I?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Sensor",
+        "Tells",
+        "Lies when"
+      ],
+      "rows": [
+        [
+          "Gyroscope",
+          "Turn rate",
+          "It drifts. Keep still at the start"
+        ],
+        [
+          "Accelerometer",
+          "Where down is",
+          "Always, in fast flight"
+        ],
+        [
+          "Compass",
+          "North",
+          "Near currents and steel"
+        ],
+        [
+          "Barometer",
+          "Height to within a decimetre or two",
+          "Wind, sun on the sensor"
+        ],
+        [
+          "GPS",
+          "Place to within 1 to 3 m",
+          "Between houses, under trees"
+        ],
+        [
+          "Optical flow, distance sensor",
+          "Movement over the ground",
+          "Smooth water, darkness"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A Kalman filter puts them together (#/engineering/control-in-practice/kalman-filter)."
+    },
+    {
+      "type": "prose",
+      "text": "The compass causes most fly-aways. If it points wrongly by more than about 45 degrees, the drone corrects its position in the wrong direction, circles, and then runs. So calibrate it away from cars and reinforced concrete."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import sin, cos, radians, hypot\ndef hold(wrong, steps=400, dt=0.05):\n    \"\"\"A drone 2 m off its place corrects, with a compass that is wrong by some degrees.\"\"\"\n    x, y, vx, vy, a = 2.0, 0.0, 0.0, 0.0, radians(wrong)\n    for _ in range(steps):\n        ax, ay = -1.0 * x - 1.2 * vx, -1.0 * y - 1.2 * vy\n        vx += (ax * cos(a) - ay * sin(a)) * dt; vy += (ax * sin(a) + ay * cos(a)) * dt; x += vx * dt; y += vy * dt\n    return hypot(x, y)\nfor w in (0, 30, 60, 90): print(\"compass wrong by %2d degrees: after 20 s %.3g m away\" % (w, hold(w)))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Software"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Program",
+        "For"
+      ],
+      "rows": [
+        [
+          "Betaflight",
+          "Flying by hand, races, acrobatics"
+        ],
+        [
+          "INAV",
+          "The same with GPS and planes"
+        ],
+        [
+          "ArduPilot",
+          "Everything that flies by itself: planes, copters, boats"
+        ],
+        [
+          "PX4",
+          "The same, much used in research"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "All are open. ArduPilot has a simulator that runs on your computer, so you can crash for free."
+    },
+    {
+      "type": "problem",
+      "title": "Which mode?",
+      "text": "You let go of the stick, and the drone stays tilted and flies away. Which mode is it?",
+      "solution": [],
+      "answer": "Acrobatic (rate) mode."
+    },
+    {
+      "type": "problem",
+      "title": "Rates",
+      "text": "Why must the inner loop be faster than the outer one?",
+      "solution": [],
+      "answer": "The outer one relies on its orders being carried out at once."
+    },
+    {
+      "type": "problem",
+      "title": "Notch",
+      "text": "A propeller with three blades turns 300 times a second. At which frequency does it also beat the air?",
+      "solution": [],
+      "answer": "900 Hz."
+    },
+    {
+      "type": "problem",
+      "title": "GPS lost",
+      "text": "What can a drone with a barometer and gyroscope still hold when GPS is gone, and what not?",
+      "solution": [],
+      "answer": "Height and level. Not the place: it drifts with the wind."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Quan (2017), ch. 9 to 12; Mahony, Hamel & Pflimlin (2008); Meier, L., Honegger, D. & Pollefeys, M. (2015), PX4, ICRA; Betaflight documentation: PID tuning guide, RPM filter; ArduPilot documentation: Compass calibration."
+    }
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "title": "Secure Design",
+  "intro": "Locks can be bought and added later. A plan cannot. In 1975 Jerome Saltzer and Michael Schroeder wrote down eight principles for protecting information in computers. The computers they had in mind filled rooms and have been scrap for decades. Not one of the eight has aged.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The eight"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Principle",
+        "Means",
+        "Broken when"
+      ],
+      "rows": [
+        [
+          "Keep it small and simple",
+          "What protects must be short enough to be read completely",
+          "Ten million lines run with full rights"
+        ],
+        [
+          "Refuse by default",
+          "Access is what is allowed, not what is not forbidden",
+          "A new page is public until someone remembers"
+        ],
+        [
+          "Check everything, every time",
+          "Also the second time, also from inside",
+          "Rights are checked in the menu but not on the page"
+        ],
+        [
+          "Open design",
+          "Secrecy lies in the key, not in the method",
+          "Nobody may know how our encryption works"
+        ],
+        [
+          "Two keys",
+          "Two must agree on what is dangerous",
+          "One administrator can delete all backups"
+        ],
+        [
+          "Least privilege",
+          "Each part has only what it needs",
+          "The web server is the owner of the database"
+        ],
+        [
+          "Share little",
+          "Common parts are common ways to fail",
+          "All customers in one table, without separation"
+        ],
+        [
+          "Easy to use rightly",
+          "The safe way must be the convenient one",
+          "A certificate warning that everyone clicks away"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Least privilege in numbers"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "rights = {\"web\": {\"orders\": \"rw\", \"products\": \"r\"}, \"report\": {\"orders\": \"r\"}, \"admin\": {\"orders\": \"rw\", \"products\": \"rw\", \"staff\": \"rw\", \"backup\": \"rw\"}}\ndef lost(part): return sorted(rights[part])\nfor p in rights: print(\"if %-6s falls: %s\" % (p, \", \".join(\"%s (%s)\" % (t, rights[p][t]) for t in lost(p))))"
+    },
+    {
+      "type": "prose",
+      "text": "The usual shortcut is to give each part the rights of the administrator, since then everything works at once. The table shows what this shortcut costs on the day one of them falls. The good question for each part is: if this is taken over tonight, what is gone tomorrow?"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fail safely"
+    },
+    {
+      "type": "prose",
+      "text": "What does the program do if the service that checks rights gives no answer? If it lets everyone in, an attacker need only disturb that service. If it lets no one in, a fault stops everything. For a door of a bank the second is right. For the fire exit the first. Decide it, write it down and test it. A surprising number of holes sit in the lines that are run only in case of an error."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def may(user, ask):\n    try: return ask(user) is True          # anything but a clear yes is a no\n    except Exception: return False\ndef broken(u): raise TimeoutError\nprint(may(\"ann\", lambda u: True), may(\"ann\", lambda u: None), may(\"ann\", broken))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Make mistakes impossible"
+    },
+    {
+      "type": "prose",
+      "text": "Better than a rule that people must remember is a tool that does not allow the mistake:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Instead of",
+        "Use"
+      ],
+      "rows": [
+        [
+          "Remember to escape",
+          "A template that always escapes"
+        ],
+        [
+          "Remember to use parameters",
+          "A library that takes nothing else"
+        ],
+        [
+          "Remember to free memory",
+          "A language that does it"
+        ],
+        [
+          "A text for a user's number and one for an order's",
+          "Two different types that cannot be mixed up"
+        ],
+        [
+          "A check on each page",
+          "One gate that every request passes"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Alexis King calls one form of this parse, don't validate: turn a raw text at the border into a type that can only hold valid values. Then the inside never has to ask again."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from dataclasses import dataclass\nimport re\n@dataclass(frozen=True)\nclass Postcode:\n    text: str\n    def __post_init__(self):\n        if not re.fullmatch(r\"[ABCEGHJ-NPRSTVXY]\\d[ABCEGHJ-NPRSTV-Z] \\d[ABCEGHJ-NPRSTV-Z]\\d\", self.text): raise ValueError(\"no Canadian postcode: %r\" % self.text)\nprint(Postcode(\"N2L 3G1\"))\nfor bad in (\"N2L3G1\", \"D1A 1A1\", \"'; --\"):\n    try: Postcode(bad)\n    except ValueError as e: print(e)"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Dependencies"
+    },
+    {
+      "type": "prose",
+      "text": "A small web program easily brings a thousand packages along. Each can do whatever yours can."
+    },
+    {
+      "type": "list",
+      "items": [
+        "Take few, and old ones with several maintainers.",
+        "Fix the exact versions, with their hashes.",
+        "Let a tool tell you about known holes, and update in small steps.",
+        "Keep a list of what is in your product (an SBOM).",
+        "Build in a clean place, best so that anyone gets the same bytes from the same source (reproducible builds)."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Ken Thompson asked in his Turing lecture of 1984 whether one can trust a compiler if one has read its source. His answer was no: the compiler could have been built by one that puts a backdoor into every copy of itself. One must trust someone. It is good to know whom."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Someone else looks at it"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Means",
+        "Finds"
+      ],
+      "rows": [
+        [
+          "Threat model before building",
+          "What is missing"
+        ],
+        [
+          "A second person reads each change",
+          "Misunderstandings, and lone wolves"
+        ],
+        [
+          "Automatic checks and fuzzing",
+          "The known kinds"
+        ],
+        [
+          "A paid test from outside",
+          "What you have become blind to"
+        ],
+        [
+          "A public address and thanks for reports",
+          "What everyone else missed"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Security that people can live with"
+    },
+    {
+      "type": "prose",
+      "text": "In 1999 Whitten and Tygar gave PGP, then the best mail encryption, to twelve people with good education. Within 90 minutes only a third managed to send an encrypted mail correctly, and a quarter sent the secret openly by mistake. Signal encrypts for its users without asking a single question. The second is not weaker. It is better design."
+    },
+    {
+      "type": "problem",
+      "title": "Which principle?",
+      "text": "A firm says that its lock is secure since no one knows how it works inside. Which principle is broken?",
+      "solution": [],
+      "answer": "Open design. As soon as one person takes it apart, all are open."
+    },
+    {
+      "type": "problem",
+      "title": "Which way to fail?",
+      "text": "How should these behave without power: the door of a server room, the door of a burning house, the brakes of a train?",
+      "solution": [],
+      "answer": "Locked from outside, though always free to leave. Open. Applied: train brakes are held off by pressure and close when it is lost."
+    },
+    {
+      "type": "problem",
+      "title": "Rights",
+      "text": "A report program only reads orders but logs in as administrator. It is taken over. What is the difference to an account of its own?",
+      "solution": [],
+      "answer": "Everything is lost and can be changed, instead of only the orders being read."
+    },
+    {
+      "type": "problem",
+      "title": "A thousand packages",
+      "text": "Each of 1000 packages is taken over with a probability of 1 in 100,000 per year. How likely is at least one in a year?",
+      "solution": [
+        "1 minus 0.99999 to the 1000."
+      ],
+      "answer": "About 1%. For a company with a hundred such programs of different make-up it becomes an everyday matter."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Saltzer, J. H. & Schroeder, M. D. (1975), The protection of information in computer systems, Proc. IEEE 63, 1278; Thompson, K. (1984), Reflections on trusting trust, CACM 27, 761; Whitten, A. & Tygar, J. D. (1999), Why Johnny can't encrypt, USENIX Security; King, A. (2019), Parse, don't validate; Anderson, R. (2020), Security Engineering, 3rd ed.; Souppaya, M. et al. (2022), NIST SP 800-218: Secure software development framework; CISA (2023), Secure by design."
+    }
+  ]
+}

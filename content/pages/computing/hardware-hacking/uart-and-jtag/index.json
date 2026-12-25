@@ -1,0 +1,237 @@
+{
+  "title": "UART and JTAG",
+  "intro": "Whoever built the device had to find its faults too. For that they needed a voice and a hand inside. The voice is a serial console. The hand is a debug port. In mass production one could remove both. But a change of the board costs money, and so the pads are often still there.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The console"
+    },
+    {
+      "type": "prose",
+      "text": "A UART (#/electronics/communication-protocols/uart) needs three wires: ground, transmit and receive. While idle, the line rests at the supply voltage."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Pad",
+        "With power off",
+        "While starting"
+      ],
+      "rows": [
+        [
+          "Ground",
+          "Beeps to the metal shell",
+          "0 V"
+        ],
+        [
+          "Supply",
+          "Often beeps to a flash chip's leg 8",
+          "Steady 3.3 V"
+        ],
+        [
+          "Transmit",
+          "Neither",
+          "Near 3.3 V, flickers while text is sent"
+        ],
+        [
+          "Receive",
+          "Neither",
+          "Steady, high or floating"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Connect ground to ground, their transmit to your receive, and leave the supply pad alone. Your adapter has its own supply."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Which speed?"
+    },
+    {
+      "type": "prose",
+      "text": "Both sides must agree on the length of one bit. The shortest pulse on the line is one bit long. Measure it with a logic analyser and take the nearest usual speed."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Reading the speed from one pulse",
+        "params": [
+          {
+            "key": "baud",
+            "label": "true speed",
+            "control": "select",
+            "options": [
+              "9600",
+              "19200",
+              "38400",
+              "57600",
+              "115200",
+              "230400"
+            ],
+            "default": "115200"
+          },
+          {
+            "key": "fs",
+            "label": "analyser (million samples a second)",
+            "control": "range",
+            "min": 0.5,
+            "max": 24,
+            "step": 0.5,
+            "default": 4
+          },
+          {
+            "key": "seed",
+            "label": "another measurement",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "baud-guess",
+          "xLabel": "common speed (thousands of bits a second, power of ten)",
+          "yLabel": "how far off your measurement is (%)",
+          "yMin": -60.0,
+          "yMax": 60.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "An error of 5% is about the limit: ten bits later you are half a bit off. With too slow an analyser, neighbouring speeds can no longer be told apart."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nUSUAL = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]\ndef line(text, baud, fs):\n    \"\"\"Samples of a UART line: idle, then start bit, 8 data bits (lowest first), stop bit.\"\"\"\n    bits = [1] * 20\n    for c in text.encode(): bits += [0] + [c >> k & 1 for k in range(8)] + [1]\n    bits += [1] * 20; n = int(len(bits) * fs / baud)\n    return [bits[min(len(bits) - 1, int(i * baud / fs))] for i in range(n)]\ndef guess(s, fs):\n    runs, last = [], 0\n    for i in range(1, len(s)):\n        if s[i] != s[i - 1]: runs.append(i - last); last = i\n    return min(USUAL, key=lambda b: abs(b - fs / min(runs[1:])))\ndef read(s, baud, fs):\n    out, i, w = \"\", 0, fs / baud\n    while i < len(s) - 10 * w:\n        if s[i] == 0:\n            at = lambda k: s[int(i + (k + 0.5) * w)]\n            out += chr(sum(at(k + 1) << k for k in range(8))); i = int(i + 9.5 * w)\n        else: i += 1\n    return out\nfs = 2_000_000; s = line(\"U-Boot 2016.01\\r\\nHit any key\", 115200, fs)\nb = guess(s, fs); print(b); print(read(s, b, fs))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it tells you"
+    },
+    {
+      "type": "prose",
+      "text": "The first lines come from the boot loader: which chip, how much memory, where the kernel lies. Then Linux prints its start, with the partitions of the flash. At the end there may be a login prompt, a password check, or simply a root shell. Each line saves hours. Keep the whole log."
+    },
+    {
+      "type": "prose",
+      "text": "Sometimes the boot loader says that a key will stop it. Behind that is often a small command line that can show memory. Makers who thought about it switch this off or ask for a password."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The hand: JTAG and SWD"
+    },
+    {
+      "type": "prose",
+      "text": "JTAG (IEEE 1149.1, 1990) was made to test solder joints. All chips form a long chain, and bits are pushed through them with a clock. It has four wires, and a fifth that is optional:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Wire",
+        "Job"
+      ],
+      "rows": [
+        [
+          "TCK",
+          "Clock"
+        ],
+        [
+          "TMS",
+          "Steers a small state machine"
+        ],
+        [
+          "TDI",
+          "Data in"
+        ],
+        [
+          "TDO",
+          "Data out"
+        ],
+        [
+          "TRST",
+          "Reset, optional"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Chip makers hung a debugger onto it. With it you can stop the processor, read and write registers and memory, and step through code. SWD does the same on ARM chips with two wires, SWCLK and SWDIO."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/hardware-hacking/jtag-chain.svg",
+      "alt": "A computer with a debug adapter at the left. Three chips in a row. Data leaves the adapter, passes through a register in each chip from TDI to TDO and returns. TCK and TMS run to all three in parallel.",
+      "caption": "One long shift register through all chips. Each has an identity number of 32 bits that anyone may ask for."
+    },
+    {
+      "type": "prose",
+      "text": "Identity codes are read right after reset: each chip pushes out 32 bits. The lowest is always one. Bits 1 to 11 name the maker, the next 16 the part."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def idcode(x):\n    assert x & 1, \"bit 0 must be 1\"\n    maker = x >> 1 & 0x7FF\n    return {\"version\": x >> 28, \"part\": hex(x >> 12 & 0xFFFF), \"maker bank\": (maker >> 7) + 1, \"maker\": hex(maker & 0x7F)}\nprint(idcode(0x4BA00477))   # the debug port of many ARM Cortex chips"
+    },
+    {
+      "type": "prose",
+      "text": "Bank 5, number 3B is ARM in the JEDEC list. To find the wires among unknown pads, tools such as JTAGulator (Joe Grand, 2013) try all orders until sensible identity codes appear. With 4 wires on 10 pads there are 5040 orders, a matter of minutes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Is it still open?"
+    },
+    {
+      "type": "prose",
+      "text": "Good makers blow a fuse at the end of production that shuts the port for ever or asks for a key. If the port answers with its identity and then refuses to stop the processor, you have seen such a lock."
+    },
+    {
+      "type": "problem",
+      "title": "Shortest pulse",
+      "text": "The shortest pulse lasts 26 microseconds. Which speed?",
+      "solution": [
+        "1 / 26 µs is 38,460 bits a second."
+      ],
+      "answer": "38,400."
+    },
+    {
+      "type": "problem",
+      "title": "Ten bits",
+      "text": "Your clock is 3% off. Is the last bit of a frame still read correctly?",
+      "solution": [
+        "The stop bit is read 9.5 bits after the start. 3% of 9.5 is 0.29 bits."
+      ],
+      "hint": "The receiver aligns itself at the start bit and reads in the middle of each bit.",
+      "answer": "Yes, less than half a bit."
+    },
+    {
+      "type": "problem",
+      "title": "Orders",
+      "text": "Four JTAG wires on 8 unknown pads. How many orders are there?",
+      "solution": [
+        "8 times 7 times 6 times 5."
+      ],
+      "answer": "1680."
+    },
+    {
+      "type": "problem",
+      "title": "No voice",
+      "text": "You see a clean start-up log, but typing has no effect. Name three reasons.",
+      "solution": [],
+      "answer": "The receive track is cut or a resistor is missing, the wires are swapped or on the wrong pad, or the software ignores input."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: IEEE Std 1149.1-2013; ARM, Debug Interface Architecture Specification ADIv5.2; JEDEC JEP106; Grand, J. (2013), JTAGulator, DEF CON 21; van Woudenberg & O'Flynn (2021), ch. 2."
+    }
+  ]
+}

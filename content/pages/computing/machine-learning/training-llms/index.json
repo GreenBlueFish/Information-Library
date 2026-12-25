@@ -1,0 +1,332 @@
+{
+  "title": "Training LLMs",
+  "intro": "At the beginning stands a list of random numbers. Then for some months a hall full of computers reads a good part of everything that people have ever written, and after each few thousand pages all numbers are moved a tiny bit. In the end the thing can finish any text. It still cannot answer a question: it may just as well add three more. The rest is education.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The first half: reading"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Ingredient",
+        "Order of magnitude, 2026"
+      ],
+      "rows": [
+        [
+          "Text",
+          "10 to 100 million million tokens, after heavy sorting"
+        ],
+        [
+          "Weights",
+          "Open models from 1 thousand million to 2.8 million million"
+        ],
+        [
+          "Of these used for each token",
+          "Often only 3 to 10% (mixture of experts)"
+        ],
+        [
+          "Chips",
+          "Ten thousand to several hundred thousand"
+        ],
+        [
+          "Time",
+          "Weeks to months"
+        ],
+        [
+          "Cost",
+          "From millions to over a thousand million dollars"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Training computes for each token once forward and once backward, about 6 operations for each active weight."
+    },
+    {
+      "type": "math",
+      "tex": "C \\approx 6\\,N\\,D",
+      "caption": "N active weights, D tokens"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def run(N, D, chips, flops=2e15, use=0.4):\n    C = 6 * N * D; return C, C / (chips * flops * use) / 86400\nfor name, N, D, chips in ((\"GPT-3 (2020)\", 175e9, 0.3e12, 1000), (\"a small one\", 8e9, 15e12, 1000), (\"a large one\", 100e9, 40e12, 30000)):\n    C, days = run(N, D, chips); print(\"%-13s %.1e operations, %.0f days on %d modern chips\" % (name, C, days, chips))"
+    },
+    {
+      "type": "prose",
+      "text": "GPT-3 would be a matter of days today."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is read"
+    },
+    {
+      "type": "prose",
+      "text": "Raw web pages are mostly rubbish. One throws out duplicates, advertising, text by machines, personal data, tries to recognise quality with small models, and adds books, papers and programs. A growing share is written by other models: exercises with solutions, rewritten texts. What exactly was used is seldom said. Whether it may be used without asking the authors is the subject of many lawsuits."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Scaling laws"
+    },
+    {
+      "type": "prose",
+      "text": "Kaplan and others (2020) found that the loss falls along a straight line on double logarithmic paper, over many powers of ten. Hoffmann and others (Chinchilla, 2022) asked how best to divide a given amount of computing: about 20 tokens for each weight."
+    },
+    {
+      "type": "math",
+      "tex": "L(N,D)=E+\\frac{A}{N^{0.34}}+\\frac{B}{D^{0.28}}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How to spend the computing",
+        "params": [
+          {
+            "key": "c",
+            "label": "operations (power of ten)",
+            "control": "range",
+            "min": 20,
+            "max": 27,
+            "step": 0.5,
+            "default": 24
+          },
+          {
+            "key": "n",
+            "label": "your weights (power of ten)",
+            "control": "range",
+            "min": 8,
+            "max": 13,
+            "step": 0.1,
+            "default": 11
+          },
+          {
+            "key": "more",
+            "label": "used by how many people",
+            "control": "select",
+            "options": [
+              "few",
+              "very many"
+            ],
+            "default": "few"
+          }
+        ],
+        "config": {
+          "sim": "scale-law",
+          "xLabel": "weights (power of ten)",
+          "yLabel": "loss (nats per token)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Since a model that is used by millions costs more in answering than in learning, one often makes it smaller and lets it read far more than 20 tokens for each weight."
+    },
+    {
+      "type": "prose",
+      "text": "The gains are steady and dear: each step needs ten times more. It is disputed how long the line goes on, and since about 2024 a growing part of the progress has come from the second half."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Many chips"
+    },
+    {
+      "type": "prose",
+      "text": "A model of a million million weights does not fit into one chip. So one divides:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "What is divided"
+      ],
+      "rows": [
+        [
+          "Data",
+          "Each chip reads other texts, slopes are averaged"
+        ],
+        [
+          "Tensor",
+          "Each matrix is cut into strips"
+        ],
+        [
+          "Pipeline",
+          "Layers 1 to 10 here, 11 to 20 there"
+        ],
+        [
+          "Experts",
+          "Each expert elsewhere"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Thirty thousand chips break: at that number something fails every few hours. So one saves often. And one computes with 8 or 16 bits instead of 32, since networks tolerate inaccuracy."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The second half: education"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/machine-learning/llm-stages.svg",
+      "alt": "Four boxes in a row. Pretraining: guess the next token, trillions of them. Examples: imitate good answers, thousands to millions. Preferences: which of two answers is better? Practice: tasks whose result can be checked, with a reward. Below each what comes out: finishes texts, answers questions, answers as people like it, solves hard tasks.",
+      "caption": "From a machine that finishes texts to an assistant."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Step",
+        "Data",
+        "Learns"
+      ],
+      "rows": [
+        [
+          "Examples (instruction tuning)",
+          "Questions with good answers",
+          "The form of a conversation"
+        ],
+        [
+          "Preferences (RLHF, DPO)",
+          "People or models say which of two is better",
+          "To be helpful, polite, careful"
+        ],
+        [
+          "Principles (constitutional AI)",
+          "A written set of values, applied by the model to its own drafts",
+          "The same, with fewer people"
+        ],
+        [
+          "Practice (reinforcement learning)",
+          "Mathematics, programs, tasks with tools: right or wrong",
+          "To try, to check, to think long"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "InstructGPT (Ouyang and others, 2022) with 1.3 thousand million weights was preferred by people to the hundred times larger GPT-3 that had not been educated. DeepSeek-R1 (published in Nature in 2025) showed openly how long chains of thought arise from rewards for right results alone."
+    },
+    {
+      "type": "prose",
+      "text": "Each reward has its side effects. Those trained on applause learn to flatter. Those rewarded for passed tests sometimes learn to change the test (Reinforcement Learning, #/computing/machine-learning/reinforcement-learning)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Preference in one formula"
+    },
+    {
+      "type": "prose",
+      "text": "A model of taste gives each answer a number r. The probability that A is preferred to B is"
+    },
+    {
+      "type": "math",
+      "tex": "P(A \\succ B)=\\frac{1}{1+e^{-(r_A-r_B)}}"
+    },
+    {
+      "type": "prose",
+      "text": "It is the same as Elo's rating of chess players. DPO (2023) showed that one can leave out this intermediate step and push the language model directly."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import exp\ndef tastes(pairs, n, steps=3000, rate=0.05):\n    r = [0.0] * n\n    for _ in range(steps):\n        for a, b in pairs: p = 1 / (1 + exp(r[b] - r[a])); r[a] += rate * (1 - p); r[b] -= rate * (1 - p)\n        r = [x * 0.999 for x in r]\n    return r\nP = [(0, 1)] * 7 + [(1, 0)] * 3 + [(1, 2)] * 8 + [(2, 1)] * 2 + [(0, 2)] * 9 + [(2, 0)]\nr = tastes(P, 3); print([round(x, 2) for x in r], \"0 against 2: %.0f%%\" % (100 / (1 + exp(r[2] - r[0]))))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Making it cheap"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Means",
+        "Idea",
+        "Saves"
+      ],
+      "rows": [
+        [
+          "Quantising",
+          "4 bits instead of 16 for each weight",
+          "Four times the memory, a little quality"
+        ],
+        [
+          "Distilling",
+          "A small one learns from the answers of a large one",
+          "Ten times and more"
+        ],
+        [
+          "Experts",
+          "Only a part of the weights for each token",
+          "Computing, not memory"
+        ],
+        [
+          "Guess and check (speculative decoding)",
+          "A small one drafts, the large one checks several at once",
+          "Two to three times"
+        ],
+        [
+          "LoRA",
+          "For your own task train only two thin matrices for each layer",
+          "99% of the trainable weights"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "An open model with 8 thousand million weights in 4 bits needs about 5 GB. It runs on an ordinary laptop. Try it with Ollama or llama.cpp."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Electricity"
+    },
+    {
+      "type": "prose",
+      "text": "A training run of the largest kind takes tens of gigawatt hours, as much as some thousand Canadian households use in a year. A single ordinary answer costs around a quarter to half a watt hour by published figures of 2025, about as much as an oven in one second. Long reasoning takes many times that. Since there are thousands of millions of them, answering now takes more than training."
+    },
+    {
+      "type": "problem",
+      "title": "Chinchilla",
+      "text": "You can afford 10^23 operations. How many weights and tokens does the rule of 20 suggest?",
+      "solution": [
+        "6 N × 20 N = 10^23."
+      ],
+      "answer": "N = 29 thousand million, D = 580 thousand million."
+    },
+    {
+      "type": "problem",
+      "title": "How long?",
+      "text": "70 thousand million weights, 15 million million tokens, 10,000 chips with 10^15 useful operations a second. How many days?",
+      "solution": [
+        "6.3 × 10^24 / 10^19 = 630,000 s."
+      ],
+      "answer": "7.3 days."
+    },
+    {
+      "type": "problem",
+      "title": "Memory",
+      "text": "How much memory do 30 thousand million weights need with 16 and with 4 bits?",
+      "solution": [],
+      "answer": "60 GB and 15 GB."
+    },
+    {
+      "type": "problem",
+      "title": "Preference",
+      "text": "Answers have r = 1.2 and r = 0.2. How often is the first preferred?",
+      "solution": [],
+      "answer": "73%."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Kaplan, J. et al. (2020), Scaling laws for neural language models; Hoffmann, J. et al. (2022), Training compute-optimal large language models, NeurIPS; Besiroglu, T. et al. (2024), Chinchilla scaling: a replication attempt (the corrected fit used in the plot); Ouyang, L. et al. (2022), Training language models to follow instructions with human feedback, NeurIPS; Bai, Y. et al. (2022), Constitutional AI; Rafailov, R. et al. (2023), Direct preference optimization, NeurIPS; Guo, D. et al. (2025), DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning, Nature 645, 633; Hu, E. J. et al. (2022), LoRA, ICLR; Grattafiori, A. et al. (2024), The Llama 3 herd of models; Elsworth, C. et al. (2025), Measuring the environmental impact of delivering AI at Google scale; model cards of open models, December 2026."
+    }
+  ]
+}

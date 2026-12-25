@@ -1,0 +1,255 @@
+{
+  "title": "Textures",
+  "intro": "In 1974 Ed Catmull laid a picture onto a curved surface for the first time. Until then every detail had to be geometry. Since then a brick wall is two triangles and a photograph. It is the best bargain in graphics: the eye asks for detail much more often than for shape.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding the place"
+    },
+    {
+      "type": "prose",
+      "text": "Each corner carries two numbers u and v from 0 to 1: a place in the picture. In between they are spread (Rasterisation, #/computing/computer-graphics/rasterisation). To lay a flat picture round a body one must cut it open like an orange peel. Without stretching this never works for curved surfaces: Gauss proved it, and every map of the Earth suffers from it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Too close, too far"
+    },
+    {
+      "type": "prose",
+      "text": "Close by, one pixel of the texture covers many on the screen. Taking the nearest gives blocks. Mixing the four around it (bilinear) is soft."
+    },
+    {
+      "type": "prose",
+      "text": "Far away, a pixel on the screen covers hundreds of texture pixels. Taking one of them gives flicker. One would need the average of all, and that takes too long. So it is computed beforehand: the picture at half the size, a quarter, an eighth, down to one pixel (mipmaps, Williams, 1983). Together they take only a third more memory."
+    },
+    {
+      "type": "math",
+      "tex": "1+\\tfrac14+\\tfrac1{16}+\\dots=\\tfrac43"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Which size fits?",
+        "params": [
+          {
+            "key": "size",
+            "label": "texture (pixels)",
+            "control": "select",
+            "options": [
+              "512",
+              "1024",
+              "2048",
+              "4096"
+            ],
+            "default": "2048"
+          },
+          {
+            "key": "m",
+            "label": "it covers (m)",
+            "control": "range",
+            "min": 0.5,
+            "max": 10,
+            "step": 0.5,
+            "default": 2
+          },
+          {
+            "key": "tilt",
+            "label": "seen at (degrees from the front)",
+            "control": "range",
+            "min": 0,
+            "max": 88,
+            "step": 2,
+            "default": 60
+          },
+          {
+            "key": "d",
+            "label": "your distance (m)",
+            "control": "range",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "default": 20
+          }
+        ],
+        "config": {
+          "sim": "mip-level",
+          "xLabel": "distance (m)",
+          "yLabel": "step of the mipmap"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "On a road that runs away from you, a pixel covers a strip: narrow to the side, long ahead. A square average blurs the road. Anisotropic filtering takes several samples along the strip. Up to 16 is usual and today almost free."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def shrink(img): n = len(img) // 2; return [[(img[2*y][2*x] + img[2*y][2*x+1] + img[2*y+1][2*x] + img[2*y+1][2*x+1]) / 4 for x in range(n)] for y in range(n)]\nimg = [[(x // 2 + y // 2) % 2 for x in range(16)] for y in range(16)]; levels = [img]\nwhile len(levels[-1]) > 1: levels.append(shrink(levels[-1]))\nprint([len(l) for l in levels], \"pixels:\", sum(len(l) ** 2 for l in levels), \"instead of\", 256)\nprint(\"one sample each, far away:\", [img[4 * y][4 * x] for y in range(2) for x in range(4)]); print(\"from the small picture:   \", [levels[2][y][x] for y in range(2) for x in range(4)])"
+    },
+    {
+      "type": "prose",
+      "text": "Single samples of a checkerboard give white or black by chance, here all of them black. The small picture gives the honest grey."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Textures that are not colours"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Texture",
+        "Holds",
+        "Effect"
+      ],
+      "rows": [
+        [
+          "Normal map",
+          "The direction of the surface",
+          "Bumps in the light, flat from the side"
+        ],
+        [
+          "Roughness, metal",
+          "Material numbers",
+          "Rust on steel, wet patches"
+        ],
+        [
+          "Displacement",
+          "Height",
+          "Real bumps, needs many triangles"
+        ],
+        [
+          "Light map",
+          "Light computed beforehand",
+          "Soft light for things that do not move"
+        ],
+        [
+          "Environment",
+          "The view all around",
+          "Mirrors, light from the sky"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Blinn had the idea of false bumps in 1978: the eye reads shape from shading, so it is enough to bend the normal. Only at the outline one sees that the ball is smooth."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Out of nothing"
+    },
+    {
+      "type": "prose",
+      "text": "Ken Perlin was dissatisfied with the machine-like look of the film Tron and invented his noise in 1983: random directions at the points of a grid, smoothly mixed in between. It has no jumps, no visible grid, needs no memory, and never ends. He received an Oscar for it."
+    },
+    {
+      "type": "prose",
+      "text": "Several layers, each twice as fine and half as strong, give clouds, marble and mountains."
+    },
+    {
+      "type": "math",
+      "tex": "f(x)=\\sum_{k} g^{k}\\,\\mathrm{noise}(2^k x)",
+      "caption": "g is how much rougher each finer layer is"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Mountains from noise",
+        "params": [
+          {
+            "key": "n",
+            "label": "layers",
+            "control": "range",
+            "min": 1,
+            "max": 9,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "g",
+            "label": "strength of each finer layer",
+            "control": "range",
+            "min": 0.1,
+            "max": 0.9,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "kind",
+            "label": "shape",
+            "control": "select",
+            "options": [
+              "hills",
+              "ridges",
+              "clouds (absolute value)"
+            ],
+            "default": "hills"
+          },
+          {
+            "key": "seed",
+            "label": "another land",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "noise-layers",
+          "xLabel": "place",
+          "yLabel": "height"
+        }
+      }
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nr = random.Random(3); P = list(range(256)); r.shuffle(P); G = [r.uniform(-1, 1) for _ in range(256)]\ndef noise(x):\n    i = int(x // 1); t = x - i; s = t * t * t * (t * (6 * t - 15) + 10)\n    a, b = G[P[i & 255]] * t, G[P[i + 1 & 255]] * (t - 1); return a + s * (b - a)\nprint(\"zero at whole numbers:\", all(noise(i) == 0 for i in range(10))); print([round(noise(i / 4), 3) for i in range(9)])"
+    },
+    {
+      "type": "prose",
+      "text": "More about worlds made in this way is in Procedural Generation (#/computing/game-development/procedural-generation)."
+    },
+    {
+      "type": "problem",
+      "title": "Memory",
+      "text": "A texture of 4096 by 4096 with 4 bytes for each pixel. How much memory with and without mipmaps? And if a chip format packs 16 pixels into 16 bytes?",
+      "solution": [],
+      "answer": "67 MB, with mipmaps 89 MB. Packed 22 MB."
+    },
+    {
+      "type": "problem",
+      "title": "Which level?",
+      "text": "One pixel of the screen covers 8 by 8 pixels of the texture. Which level?",
+      "solution": [],
+      "answer": "3, since 2³ = 8. (Level 0 is the full size.)"
+    },
+    {
+      "type": "problem",
+      "title": "The outline",
+      "text": "A ball has a normal map with deep dents. Where can you see that it is a trick?",
+      "solution": [],
+      "answer": "At the outline, which stays round, and in its shadow."
+    },
+    {
+      "type": "problem",
+      "title": "Layers",
+      "text": "With g = 0.5, how much do layers 1 to 4 together weigh, compared with infinitely many?",
+      "solution": [
+        "1 + 1/2 + 1/4 + 1/8 = 1.875 of 2."
+      ],
+      "answer": "94%."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Catmull, E. (1974), thesis, Utah; Williams, L. (1983), Pyramidal parametrics, SIGGRAPH; Blinn, J. F. (1978), Simulation of wrinkled surfaces, SIGGRAPH; Perlin, K. (1985), An image synthesizer, SIGGRAPH; Perlin, K. (2002), Improving noise, SIGGRAPH; Heckbert, P. S. (1986), Survey of texture mapping, IEEE CG&A 6(11), 56; Ebert, D. S. et al. (2002), Texturing and Modeling: A Procedural Approach, 3rd ed."
+    }
+  ]
+}

@@ -1,0 +1,252 @@
+{
+  "title": "Firmware Analysis",
+  "intro": "You open the copy in an editor and see eight million numbers. No names, no directories, no hint of where anything begins. The first step is not to read but to look, as one looks at a landscape from an aeroplane: here is a forest, there a field, there a town.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Entropy as a map"
+    },
+    {
+      "type": "prose",
+      "text": "Take blocks of a few kilobytes and measure how evenly the 256 byte values occur. Shannon's entropy (#/computing/cryptography) gives a number from 0 to 8 bits for each byte."
+    },
+    {
+      "type": "math",
+      "tex": "H = -\\sum_{b=0}^{255} p_b \\log_2 p_b",
+      "caption": "0 for a block of equal bytes, 8 if all values are equally common."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A flash image from above",
+        "params": [
+          {
+            "key": "block",
+            "label": "block (bytes)",
+            "control": "select",
+            "options": [
+              "256",
+              "1024",
+              "4096"
+            ],
+            "default": "1024"
+          },
+          {
+            "key": "kind",
+            "label": "file system",
+            "control": "select",
+            "options": [
+              "compressed",
+              "encrypted",
+              "plain"
+            ],
+            "default": "compressed"
+          },
+          {
+            "key": "seed",
+            "label": "another device",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "firmware-map",
+          "xLabel": "position in the file (kB)",
+          "yLabel": "entropy (bits for each byte)",
+          "yMin": -0.3,
+          "yMax": 8.6
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Entropy",
+        "What it usually is"
+      ],
+      "rows": [
+        [
+          "0",
+          "Unused, all FF or all 00"
+        ],
+        [
+          "1 to 5",
+          "Text, tables, pictures without compression"
+        ],
+        [
+          "5 to 7",
+          "Machine code. ARM and MIPS lie around 5.5 to 6.5"
+        ],
+        [
+          "Above 7.9",
+          "Compressed or encrypted"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Compressed and encrypted data look almost alike here. Small blocks cannot reach 8, since 256 bytes seldom contain all values. What gives compression away is its header, and small unevenness that a chi-square test finds."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Magic numbers"
+    },
+    {
+      "type": "prose",
+      "text": "Most formats begin with a fixed mark."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Bytes",
+        "Format"
+      ],
+      "rows": [
+        [
+          "27 05 19 56",
+          "Image for the U-Boot loader"
+        ],
+        [
+          "1F 8B",
+          "gzip"
+        ],
+        [
+          "FD 37 7A 58 5A",
+          "xz"
+        ],
+        [
+          "68 73 71 73 (hsqs)",
+          "SquashFS, the usual read-only file system"
+        ],
+        [
+          "85 19 (at each node)",
+          "JFFS2, a file system that can be written"
+        ],
+        [
+          "7F 45 4C 46",
+          "ELF, a Linux program"
+        ],
+        [
+          "D0 0D FE ED",
+          "Device tree: a list of the hardware"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import gzip, struct, zlib, math, random\nfrom collections import Counter\ndef entropy(b):\n    n = len(b); return -sum(c / n * math.log2(c / n) for c in Counter(b).values()) + 0.0\nrnd = random.Random(4)\nwords = \"init start stop network wireless password admin channel update error the of to\".split()\ntext = \" \".join(rnd.choice(words) for _ in range(30000)).encode()\nkernel = gzip.compress(text, mtime=0)\nhead = struct.pack(\">7I4B32s\", 0x27051956, 0, 0, len(kernel), 0x80000000, 0x80000000, zlib.crc32(kernel), 5, 5, 2, 1, b\"Linux-3.10\")\nimage = bytes(range(64)) * 64 + b\"\\xff\" * 4096 + head + kernel; image += b\"\\xff\" * (-len(image) % 4096) + b\"hsqs\" + bytes(60)\nMAGIC = {b\"\\x27\\x05\\x19\\x56\": \"U-Boot image\", b\"\\x1f\\x8b\\x08\": \"gzip data\", b\"hsqs\": \"SquashFS\"}\nfor i in range(len(image)):\n    for m, name in MAGIC.items():\n        if image.startswith(m, i):\n            print(\"%6d  %-13s entropy after it: %.1f\" % (i, name, entropy(image[i:i + 4096])))\nat = image.index(b\"\\x27\\x05\\x19\\x56\"); size, = struct.unpack(\">I\", image[at + 12:at + 16]); want, = struct.unpack(\">I\", image[at + 24:at + 28])\nbody = image[at + 64:at + 64 + size]\nprint(\"checksum good:\", zlib.crc32(body) == want); print(gzip.decompress(body)[:40].decode())"
+    },
+    {
+      "type": "prose",
+      "text": "This is, in small, what tools like binwalk and unblob do. A mark of two bytes occurs by chance once in 65,536 positions, so in 8 MB about 128 times. A real hit has a sensible header behind it: a length that fits, a checksum that is right."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What to look for in the files"
+    },
+    {
+      "type": "prose",
+      "text": "Once the file system is unpacked, you have a small Linux. Look through it with ordinary tools, on your own computer."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Where",
+        "What it tells"
+      ],
+      "rows": [
+        [
+          "/etc/passwd, /etc/shadow",
+          "Accounts, and whether all devices share a password"
+        ],
+        [
+          "/etc/init.d, inittab",
+          "What starts, with which rights"
+        ],
+        [
+          "The web server's directory",
+          "Pages and the programs behind them"
+        ],
+        [
+          "Certificates and private keys",
+          "A private key in a firmware is a secret shared by all owners"
+        ],
+        [
+          "Version texts",
+          "Which kernel and libraries. Compare with lists of known holes"
+        ],
+        [
+          "Addresses",
+          "Which servers the device calls"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In 2014 Costin and others unpacked over 32,000 firmware images automatically and found 38 new holes, and the same private keys in devices of several makers. Most problems were not clever. They were old libraries and forgotten passwords."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Running it without the device"
+    },
+    {
+      "type": "prose",
+      "text": "A program for MIPS or ARM can run on your computer in an emulator such as QEMU. For single programs that works well. A whole firmware expects hardware that is not there: the missing answers must be faked one by one. Projects such as Firmadyne and FirmAE do much of that by themselves."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When it is encrypted"
+    },
+    {
+      "type": "prose",
+      "text": "If everything has entropy 8 and no header, look for an older version that was not encrypted. It often contains the key, since the device must be able to decrypt updates by itself. Or read the plain copy from memory while the device runs."
+    },
+    {
+      "type": "problem",
+      "title": "Unused",
+      "text": "A block has entropy 0 and consists of FF. Why FF and not 00?",
+      "solution": [],
+      "answer": "Erased flash reads as ones. Zeros would have had to be written."
+    },
+    {
+      "type": "problem",
+      "title": "By chance",
+      "text": "How often does a mark of 4 bytes occur by chance in 16 MB of random data?",
+      "solution": [
+        "16,777,216 / 4,294,967,296."
+      ],
+      "answer": "0.004 times. Four bytes are convincing, two are not."
+    },
+    {
+      "type": "problem",
+      "title": "Highest value",
+      "text": "What is the greatest entropy that a block of 64 bytes can have?",
+      "solution": [
+        "Then each has probability 1/64, and log2 of 64 is 6."
+      ],
+      "hint": "At best all bytes differ.",
+      "answer": "6 bits, even if it is encrypted."
+    },
+    {
+      "type": "problem",
+      "title": "One key",
+      "text": "A maker puts the same private TLS key in all devices of a type. What follows?",
+      "solution": [],
+      "answer": "Anyone who unpacks the public update can pretend to be any of those devices, or read recorded traffic if the old key exchange without forward secrecy is used."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Shannon, C. E. (1948), A mathematical theory of communication, Bell Syst. Tech. J. 27; Costin, A. et al. (2014), A large-scale analysis of the security of embedded firmwares, USENIX Security; Chen, D. D. et al. (2016), Towards automated dynamic analysis for Linux-based embedded firmware, NDSS; Kim, M. et al. (2020), FirmAE, ACSAC; ReFirm Labs, binwalk; ONEKEY, unblob documentation."
+    }
+  ]
+}

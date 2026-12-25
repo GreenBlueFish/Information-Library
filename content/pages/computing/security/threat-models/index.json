@@ -1,0 +1,284 @@
+{
+  "title": "Threat Models",
+  "intro": "Is your front door secure? Against the wind, yes. Against a burglar with a crowbar, for two minutes. Against the police, no. The word secure means nothing until you say against whom. A threat model says it, on one page, before you buy a bigger lock for the wrong door.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Four questions"
+    },
+    {
+      "type": "prose",
+      "text": "Adam Shostack puts it in four sentences: What are we working on? What can go wrong? What are we going to do about it? Did we do a good job?"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Draw it"
+    },
+    {
+      "type": "prose",
+      "text": "Boxes for programs, two lines for stores, arrows for data. Then draw a dashed line wherever data passes from someone you trust less to something you trust more. These trust boundaries are where checks belong."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/security/trust-boundaries.svg",
+      "alt": "A phone app and a browser at the left, a web server in the middle, a database and a payment service at the right. Dashed lines separate the Internet from the server, the server from the database, and the server from the outside payment service.",
+      "caption": "Every arrow that crosses a dashed line carries data that must be checked on the other side."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What can go wrong?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Letter",
+        "Threat",
+        "Breaks",
+        "Usual answer"
+      ],
+      "rows": [
+        [
+          "S",
+          "Spoofing: pretending to be someone",
+          "Authenticity",
+          "Authentication (#/computing/security/authentication)"
+        ],
+        [
+          "T",
+          "Tampering: changing data",
+          "Integrity",
+          "Signatures, rights"
+        ],
+        [
+          "R",
+          "Repudiation: I never did that",
+          "Proof",
+          "Logs that cannot be changed"
+        ],
+        [
+          "I",
+          "Information disclosure",
+          "Confidentiality",
+          "Encryption, rights"
+        ],
+        [
+          "D",
+          "Denial of service",
+          "Availability",
+          "Limits, spare capacity"
+        ],
+        [
+          "E",
+          "Elevation of privilege",
+          "Rights",
+          "Least privilege, isolation"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The list is called STRIDE and comes from Microsoft (1999). Go along each arrow and each box and ask all six. It takes an hour and finds more than a week of testing, because it finds what is missing."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How bad, how likely?"
+    },
+    {
+      "type": "prose",
+      "text": "A classic estimate multiplies the damage of one event by how often it happens each year."
+    },
+    {
+      "type": "math",
+      "tex": "\\text{loss per year} = \\text{damage} \\times \\text{events per year}"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Risk",
+        "Damage (dollars)",
+        "Events in a year",
+        "Loss in a year (dollars)"
+      ],
+      "rows": [
+        [
+          "Laptop stolen, disk not encrypted",
+          "50,000",
+          "0.2",
+          "10,000"
+        ],
+        [
+          "Laptop stolen, disk encrypted",
+          "2,000",
+          "0.2",
+          "400"
+        ],
+        [
+          "Ransomware, no backup",
+          "500,000",
+          "0.05",
+          "25,000"
+        ],
+        [
+          "Ransomware, tested backup",
+          "40,000",
+          "0.05",
+          "2,000"
+        ],
+        [
+          "Office burns down",
+          "2,000,000",
+          "0.001",
+          "2,000"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Encryption of disks saves 9600 dollars a year and costs nothing. The numbers are guesses, and the average hides that one event can end a small company. So look also at the worst case."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What an average hides",
+        "params": [
+          {
+            "key": "p",
+            "label": "chance in one year (%)",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "d",
+            "label": "damage of one event (thousand $)",
+            "control": "range",
+            "min": 10,
+            "max": 1000,
+            "step": 10,
+            "default": 500
+          },
+          {
+            "key": "c",
+            "label": "cost of protection each year (thousand $)",
+            "control": "range",
+            "min": 0,
+            "max": 50,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "seed",
+            "label": "another company",
+            "control": "range",
+            "min": 1,
+            "max": 40,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "risk-years",
+          "xLabel": "your years",
+          "yLabel": "losses so far (thousand $)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Try several companies. Most would have been better off without protection, for years. A few would no longer exist. That is why security is hard to sell."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Attack trees"
+    },
+    {
+      "type": "prose",
+      "text": "Put the attacker's goal at the top and the ways below it. Some branches need all of their parts, others only one. Give each leaf a cost and work upwards."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def cost(n):\n    \"\"\"Cheapest way to reach a goal. Leaves are (name, cost), others (name, 'or' or 'and', children).\"\"\"\n    if len(n) == 2: return n[1], [n[0]]\n    c = [cost(k) for k in n[2]]\n    if n[1] == \"or\": return min(c)\n    return sum(x for x, _ in c), [s for _, l in c for s in l]\ndef tree(reuse=100, phish=300):\n    return (\"read the mail\", \"or\", [\n        (\"log in as her\", \"or\", [(\"password from another leak\", reuse), (\"ask her for it by a false page\", phish), (\"guess it\", 1e6)]),\n        (\"break the server\", \"or\", [(\"known hole, not patched\", 5000), (\"new hole\", 500000)]),\n        (\"take the laptop\", \"and\", [(\"steal it\", 2000), (\"open the encrypted disk\", 1e9)])])\nprint(cost(tree()))\nprint(\"after a password manager:\", cost(tree(reuse=1e9)))\nprint(\"after a passkey:         \", cost(tree(reuse=1e9, phish=1e9)))"
+    },
+    {
+      "type": "prose",
+      "text": "Each measure moves the attacker to the next cheapest branch. Making a branch safer that is already the most expensive changes nothing at all."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Four answers to a risk"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Answer",
+        "Example"
+      ],
+      "rows": [
+        [
+          "Reduce",
+          "Encrypt the disk"
+        ],
+        [
+          "Avoid",
+          "Do not store the data in the first place"
+        ],
+        [
+          "Pass on",
+          "Insurance, a payment provider"
+        ],
+        [
+          "Accept",
+          "Write down who decided it, and look again in a year"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Data you do not have cannot be stolen. It is the cheapest protection and the least used."
+    },
+    {
+      "type": "problem",
+      "title": "Which letter?",
+      "text": "Someone sends an e-mail with a forged sender. Someone else fills the server's disk with uploads. Which letters of STRIDE?",
+      "solution": [],
+      "answer": "S, and D."
+    },
+    {
+      "type": "problem",
+      "title": "Worth it?",
+      "text": "A risk costs 80,000 dollars with a chance of 5% a year. A measure for 1500 dollars a year lowers the chance to 1%. Does it pay?",
+      "solution": [
+        "Before: 4000 a year. After: 800. Saved: 3200."
+      ],
+      "answer": "Yes, on average by 1700 dollars a year."
+    },
+    {
+      "type": "problem",
+      "title": "Weakest branch",
+      "text": "An attacker can pay 400 dollars for branch A or 900 for branch B. You make B ten times as expensive. How much safer are you?",
+      "solution": [],
+      "answer": "Not at all. He takes A for 400."
+    },
+    {
+      "type": "problem",
+      "title": "Boundaries",
+      "text": "A browser checks that a form is filled in correctly before sending. Why must the server check again?",
+      "solution": [],
+      "answer": "The browser belongs to the user. Whoever wants can send anything without it. The boundary lies at the server."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Shostack, A. (2014), Threat Modeling: Designing for Security, Wiley; Kohnfelder, L. & Garg, P. (1999), The threats to our products, Microsoft; Schneier, B. (1999), Attack trees, Dr. Dobb's Journal; Threat Modeling Manifesto (2020); Anderson, R. & Moore, T. (2006), The economics of information security, Science 314, 610."
+    }
+  ]
+}
