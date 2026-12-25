@@ -1,0 +1,224 @@
+{
+  "title": "Containers",
+  "intro": "Program A needs Python 3.9, program B 3.13. Program C wants to be the only one on port 80, and D strews files all over the disk. Formerly this was the evening's work. In a container each program brings its own little world along and believes itself alone. If you want it no more, you throw away the box, and nothing remains.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it is"
+    },
+    {
+      "type": "prose",
+      "text": "Not a small virtual machine. A container is an ordinary process that the kernel shows another picture of the world: its own file tree, its own process numbers, its own network (Virtualisation, #/computing/operating-systems/virtualisation). That is why it starts in a fraction of a second."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Word",
+        "Means"
+      ],
+      "rows": [
+        [
+          "Image",
+          "A frozen file tree in layers, with a note of what to start"
+        ],
+        [
+          "Container",
+          "A running copy of it, with a thin layer to write on"
+        ],
+        [
+          "Volume",
+          "A directory outside, which survives"
+        ],
+        [
+          "Registry",
+          "A place to fetch images from: Docker Hub, ghcr.io"
+        ],
+        [
+          "Compose",
+          "One text file for several containers together"
+        ],
+        [
+          "Docker, Podman",
+          "Two programs that do it. Podman needs no service running as root"
+        ]
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/linux-and-servers/layers.svg",
+      "alt": "A stack: base image, libraries, program, each marked read only. On top a thin layer of the container, marked as lost when it is removed. Beside it a volume on the disk of the host, connected by an arrow to the container, marked as kept.",
+      "caption": "What you want to keep must be in a volume."
+    },
+    {
+      "type": "callout",
+      "text": "The most frequent accident: a database without a volume. Everything works for months. Then the container is renewed, and it is empty. After setting up anything, and before it holds real data, remove the container on purpose, start it again and see whether your test entry is still there."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A server in one file"
+    },
+    {
+      "type": "code",
+      "lang": "yaml",
+      "source": "# /srv/stack/compose.yaml\nservices:\n  caddy:\n    image: caddy:2\n    restart: unless-stopped\n    ports: [\"80:80\", \"443:443\"]\n    volumes:\n      - ./Caddyfile:/etc/caddy/Caddyfile:ro\n      - caddy_data:/data\n\n  photos-db:\n    image: postgres:17\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD_FILE: /run/secrets/db\n    secrets: [db]\n    volumes: [\"./db:/var/lib/postgresql/data\"]\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]\n      interval: 10s\n\n  notes:\n    image: ghcr.io/example/notes:2.4.1\n    restart: unless-stopped\n    depends_on: { photos-db: { condition: service_healthy } }\n    ports: [\"127.0.0.1:8080:8080\"]\n    user: \"1000:1000\"\n    read_only: true\n    mem_limit: 512m\n\nsecrets: { db: { file: ./db_password.txt } }\nvolumes: { caddy_data: {} }"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Command",
+        "Does"
+      ],
+      "rows": [
+        [
+          "docker compose up -d",
+          "Bring everything to the state described"
+        ],
+        [
+          "docker compose logs -f notes",
+          "Follow one of them"
+        ],
+        [
+          "docker compose pull, then up -d",
+          "Newer images"
+        ],
+        [
+          "docker compose down",
+          "Stop and remove the containers. Volumes stay, unless you add -v"
+        ],
+        [
+          "docker exec -it notes sh",
+          "Look inside"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Between containers of one file the service name is the address: notes reaches the database as photos-db:5432. It needs no published port. And as shown, publish on 127.0.0.1 whatever only the proxy should reach."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Your own image"
+    },
+    {
+      "type": "code",
+      "lang": "dockerfile",
+      "source": "FROM python:3.13-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\nUSER 1000\nCMD [\"python\", \"main.py\"]"
+    },
+    {
+      "type": "prose",
+      "text": "Each line is a layer that is kept. If one changes, all after it are made again. So what changes rarely comes first: the list of packages before your code. Then after a change of one letter building takes a second and not three minutes."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Order in the recipe",
+        "params": [
+          {
+            "key": "d",
+            "label": "installing packages (min)",
+            "control": "range",
+            "min": 0.1,
+            "max": 20,
+            "step": 0.1,
+            "default": 3
+          },
+          {
+            "key": "c",
+            "label": "copying the code (s)",
+            "control": "range",
+            "min": 1,
+            "max": 120,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "p",
+            "label": "packages change in (% of builds)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 5
+          },
+          {
+            "key": "n",
+            "label": "your builds",
+            "control": "range",
+            "min": 1,
+            "max": 200,
+            "step": 1,
+            "default": 50
+          }
+        ],
+        "config": {
+          "sim": "layer-cache",
+          "xLabel": "builds",
+          "yLabel": "time so far (min)"
+        }
+      }
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def build(lines, cache):\n    \"\"\"Which steps run again? A step can be reused only if it and all before it are unchanged.\"\"\"\n    key, ran = (), []\n    for text, content in lines:\n        key = hash((key, text, content))\n        if key not in cache: ran.append(text); cache.add(key)\n    return ran\ngood = lambda code: [(\"FROM python\", 1), (\"COPY requirements\", \"flask\"), (\"RUN pip install\", 0), (\"COPY code\", code)]; bad = lambda code: [(\"FROM python\", 1), (\"COPY code\", code), (\"RUN pip install\", 0)]\nfor name, f in ((\"packages first\", good), (\"code first\", bad)): c = set(); build(f(\"v1\"), c); print(\"%-15s after a change of the code:\" % name, build(f(\"v2\"), c))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Versions"
+    },
+    {
+      "type": "prose",
+      "text": "latest is no version. It means: whatever is newest when you fetch it. Write 2.4.1 or at least 2.4. Then nothing changes unless you change it, and you can go back. For databases above all: a new main version of PostgreSQL does not read the files of the old one."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Safe?"
+    },
+    {
+      "type": "prose",
+      "text": "A container shares the kernel with the host. It holds back accidents well and determined attackers less. So: do not run as root inside, read-only where possible, few rights, images from known sources. And never give a container the Docker socket (/var/run/docker.sock) without need: whoever has that is root on the host."
+    },
+    {
+      "type": "prose",
+      "text": "Kubernetes does the same for hundreds of machines. For one at home it is a fascinating hobby and not a solution."
+    },
+    {
+      "type": "problem",
+      "title": "Where is it?",
+      "text": "You write a file in a container to /tmp/x and then renew the container. Where is the file?",
+      "solution": [],
+      "answer": "Gone."
+    },
+    {
+      "type": "problem",
+      "title": "Which address?",
+      "text": "A container should reach a database in the same compose file. localhost does not work. Why, and what does?",
+      "solution": [],
+      "answer": "localhost is the container itself. The name of the service."
+    },
+    {
+      "type": "problem",
+      "title": "Published",
+      "text": "ports: [\"5432:5432\"] at a database, and ufw blocks 5432. Reachable from the network?",
+      "solution": [],
+      "answer": "Yes. Docker's rules come first. Leave it out or write 127.0.0.1:5432:5432."
+    },
+    {
+      "type": "problem",
+      "title": "Order",
+      "text": "Why does copying the code come after installing the packages?",
+      "solution": [],
+      "answer": "Otherwise each change of the code makes the packages be installed again."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Docker documentation: Build cache, Compose file reference, Packet filtering and firewalls; OCI Image Format Specification; Podman documentation; Rice, L. (2020), Container Security, O'Reilly; Souppaya, M., Morello, J. & Scarfone, K. (2017), NIST SP 800-190; Merkel, D. (2014), Docker: lightweight Linux containers, Linux Journal 239."
+    }
+  ]
+}

@@ -1,0 +1,266 @@
+{
+  "title": "Learning from Data",
+  "intro": "A student learns all old exams by heart. In the test on old questions he has 100%. In the real one he fails. Everyone understands at once what went wrong. With machines one has to be told, every time anew, because on the screen it says: accuracy 100%.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is wanted"
+    },
+    {
+      "type": "prose",
+      "text": "Given are pairs (x, y). Wanted is a function f that gives good answers for new x. How bad an answer is, is said by a loss: squared error for numbers, for example. What one can measure is the mean loss on the data one has. What one wants is that on data one has not. All of machine learning lives in this gap."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\ndef solve(A, b):\n    n = len(A); M = [r[:] + [y] for r, y in zip(A, b)]\n    for i in range(n):\n        p = max(range(i, n), key=lambda r: abs(M[r][i])); M[i], M[p] = M[p], M[i]\n        for r in range(n):\n            if r != i: f = M[r][i] / M[i][i]; M[r] = [a - f * c for a, c in zip(M[r], M[i])]\n    return [M[i][n] / M[i][i] for i in range(n)]\ndef fit(X, Y, deg, ridge=1e-9):\n    P = [[x ** k for k in range(deg + 1)] for x in X]\n    A = [[sum(p[i] * p[j] for p in P) + (ridge if i == j else 0) for j in range(deg + 1)] for i in range(deg + 1)]\n    return solve(A, [sum(p[i] * y for p, y in zip(P, Y)) for i in range(deg + 1)])\nfrom math import sin, pi\nr = random.Random(5); true = lambda x: sin(pi * x); make = lambda n: (lambda X: (X, [true(x) + r.gauss(0, 0.2) for x in X]))([r.uniform(-1, 1) for _ in range(n)])\nXa, Ya = make(12); Xb, Yb = make(500)\nerr = lambda w, X, Y: sum((sum(c * x ** k for k, c in enumerate(w)) - y) ** 2 for x, y in zip(X, Y)) / len(X)\nprint(\"degree  on the 12 seen  on 500 new\")\nfor d in (0, 1, 3, 5, 9): w = fit(Xa, Ya, d); print(\"%4d %14.3f %13.3f\" % (d, err(w, Xa, Ya), err(w, Xb, Yb)))"
+    },
+    {
+      "type": "prose",
+      "text": "With each degree the seen points are hit better. The new ones are hit best in the middle. To the left the model is too stiff (underfitting), to the right it learns the noise by heart (overfitting)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Too stiff, right, too supple",
+        "params": [
+          {
+            "key": "n",
+            "label": "points",
+            "control": "range",
+            "min": 5,
+            "max": 60,
+            "step": 1,
+            "default": 12
+          },
+          {
+            "key": "d",
+            "label": "degree of the curve",
+            "control": "range",
+            "min": 0,
+            "max": 12,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "s",
+            "label": "noise",
+            "control": "range",
+            "min": 0,
+            "max": 0.6,
+            "step": 0.05,
+            "default": 0.2
+          },
+          {
+            "key": "r",
+            "label": "penalty (power of ten)",
+            "control": "range",
+            "min": -9,
+            "max": 1,
+            "step": 0.5,
+            "default": -9
+          },
+          {
+            "key": "seed",
+            "label": "other points",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "fit-degree",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two kinds of error"
+    },
+    {
+      "type": "prose",
+      "text": "Think of many data sets of the same size and one model for each. The mean error at a point splits into three parts:"
+    },
+    {
+      "type": "math",
+      "tex": "E = \\underbrace{\\text{bias}^2}_{\\text{wrong on average}} + \\underbrace{\\text{variance}}_{\\text{depends on chance}} + \\underbrace{\\sigma^2}_{\\text{noise}}"
+    },
+    {
+      "type": "prose",
+      "text": "Stiff models have much bias, supple ones much variance. More data lower the variance and do not help against bias."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Sign",
+        "Means",
+        "Try"
+      ],
+      "rows": [
+        [
+          "Bad on seen data and on new",
+          "Underfitting",
+          "Larger model, better features, longer training"
+        ],
+        [
+          "Good on seen, bad on new",
+          "Overfitting",
+          "More data, penalty, smaller model, stop earlier"
+        ],
+        [
+          "Good on both, bad in use",
+          "The world is not like the data",
+          "Look at where the data come from"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A surprise of recent years: if one makes a model far larger still, so that it could learn everything by heart many times over, the error on new data often falls again (double descent, Belkin and others, 2019). Among the many functions that fit all points, gradient descent then finds rather smooth ones."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three piles"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Pile",
+        "For",
+        "How often"
+      ],
+      "rows": [
+        [
+          "Training, about 80%",
+          "Setting the numbers",
+          "All the time"
+        ],
+        [
+          "Validation, about 10%",
+          "Choosing: which model, how long, which penalty",
+          "Often"
+        ],
+        [
+          "Test, about 10%",
+          "One honest final figure",
+          "Once"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Why not two? If you try a hundred models and take the best on the validation pile, that figure is flattered: one of a hundred is always lucky. With little data one divides into five parts, trains on four and tests on the fifth, five times (cross-validation)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The best of many coin tossers",
+        "params": [
+          {
+            "key": "n",
+            "label": "questions in the pile",
+            "control": "range",
+            "min": 20,
+            "max": 2000,
+            "step": 20,
+            "default": 100
+          },
+          {
+            "key": "k",
+            "label": "models tried",
+            "control": "range",
+            "min": 1,
+            "max": 1000,
+            "step": 1,
+            "default": 100
+          }
+        ],
+        "config": {
+          "sim": "lucky-best",
+          "xLabel": "models tried",
+          "yLabel": "hit rate (%)",
+          "yMin": 45.0,
+          "yMax": 85.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "All these models guess. The best of a hundred seems to know something."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Leaks"
+    },
+    {
+      "type": "prose",
+      "text": "The most frequent serious mistake: something about the answer gets into the inputs."
+    },
+    {
+      "type": "list",
+      "items": [
+        "The same patient has pictures in both piles. The model recognises the patient.",
+        "A picture of a tumour has a ruler in it, since doctors measure what looks suspicious.",
+        "Shares are predicted from means that include tomorrow.",
+        "One scales with the mean of all data before splitting."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In 2023 Kapoor and Narayanan found such leaks in 17 fields and nearly 300 papers. A result too good to be true usually is not."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "No free lunch"
+    },
+    {
+      "type": "prose",
+      "text": "Averaged over all imaginable worlds no method is better than another (Wolpert, 1996). Each works because it assumes something: that near things are alike, that the world is smooth, that a cat stays a cat when it moves to the left. To choose a model means to choose an assumption."
+    },
+    {
+      "type": "problem",
+      "title": "Which ailment?",
+      "text": "Error on the training data 1%, on validation data 15%. And 14% with 15%?",
+      "solution": [],
+      "answer": "Overfitting. Underfitting (or the task cannot be solved better)."
+    },
+    {
+      "type": "problem",
+      "title": "Leak?",
+      "text": "You want to predict who will cancel. One column is date of last call to the cancellation line. Problem?",
+      "solution": [],
+      "answer": "Yes. It is known only when it is almost too late, and gives the answer away."
+    },
+    {
+      "type": "problem",
+      "title": "Time",
+      "text": "You have data from 2015 to 2025 and want to predict 2026. Do you split at random?",
+      "solution": [],
+      "answer": "No. Train on the early years, validate on 2024, test on 2025. Otherwise the model knows the future."
+    },
+    {
+      "type": "problem",
+      "title": "Luck",
+      "text": "100 questions with yes or no, guessing. How far does the hit rate typically scatter, and what does the best of 100 guessers have?",
+      "solution": [
+        "The scatter is √(0.25/100) = 5%. The best of 100 lies about 2.5 times that above."
+      ],
+      "answer": "±5 points, the best about 62%."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Hastie, Tibshirani & Friedman (2009), ch. 2 and 7; Belkin, M. et al. (2019), Reconciling modern machine-learning practice and the classical bias-variance trade-off, PNAS 116, 15849; Kapoor, S. & Narayanan, A. (2023), Leakage and the reproducibility crisis in machine-learning-based science, Patterns 4, 100804; Wolpert, D. H. (1996), The lack of a priori distinctions between learning algorithms, Neural Computation 8, 1341; Geirhos, R. et al. (2020), Shortcut learning in deep neural networks, Nature Mach. Intell. 2, 665."
+    }
+  ]
+}

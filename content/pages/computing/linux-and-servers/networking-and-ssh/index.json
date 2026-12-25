@@ -1,0 +1,265 @@
+{
+  "title": "Networking and SSH",
+  "intro": "Connect a machine with an open SSH port to the Internet and look at its log. The first stranger comes within minutes to hours. He tries root with the password 123456, and after him come thousands more, day and night, all of them machines. It is not personal. It only shows that one must do it properly, and doing it properly takes ten minutes.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where am I?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Command",
+        "Shows"
+      ],
+      "rows": [
+        [
+          "ip addr",
+          "Addresses of this machine"
+        ],
+        [
+          "ip route",
+          "The way out"
+        ],
+        [
+          "ss -tlnp",
+          "Which programs listen, and on which address"
+        ],
+        [
+          "ping, mtr",
+          "Is it there, and where does it get stuck?"
+        ],
+        [
+          "dig name",
+          "What does DNS say?"
+        ],
+        [
+          "curl -I address",
+          "Does the web server answer?"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A program that listens on 127.0.0.1 is reachable only from this machine. On 0.0.0.0 from everywhere. That one difference decides whether a database is safe or on the front page."
+    },
+    {
+      "type": "prose",
+      "text": "Give the server a fixed address: best in the router, by its MAC address (#/computing/networking/home-lab)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "SSH"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "ssh-keygen -t ed25519 -C \"laptop\"        once on your computer; give it a passphrase\nssh-copy-id ann@192.168.1.50              brings the public half to the server\nssh ann@192.168.1.50"
+    },
+    {
+      "type": "prose",
+      "text": "The private key stays with you. The server gets only the public half and asks you to sign a random number (Authentication, #/computing/security/authentication). At the first connection you are shown the server's own fingerprint. If it is suddenly another one later, either the server was reinstalled or someone stands in between."
+    },
+    {
+      "type": "prose",
+      "text": "When it works with the key, switch passwords off. Keep the old session open until you have tried it with a new one."
+    },
+    {
+      "type": "code",
+      "lang": "ini",
+      "source": "# /etc/ssh/sshd_config.d/10-mine.conf\nPasswordAuthentication no\nPermitRootLogin no\nAllowUsers ann"
+    },
+    {
+      "type": "prose",
+      "text": "Then the thousands may go on trying for ever."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How long can they try?",
+        "params": [
+          {
+            "key": "kind",
+            "label": "secret",
+            "control": "select",
+            "options": [
+              "word from a list of 10000",
+              "8 random letters",
+              "12 random signs",
+              "key"
+            ],
+            "default": "word from a list of 10000"
+          },
+          {
+            "key": "r",
+            "label": "attempts a day (power of ten)",
+            "control": "range",
+            "min": 2,
+            "max": 8,
+            "step": 0.1,
+            "default": 4
+          }
+        ],
+        "config": {
+          "sim": "ssh-guess",
+          "xLabel": "attempts a day (power of ten)",
+          "yLabel": "days until found (power of ten)",
+          "yMin": -5.2,
+          "yMax": 40.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Shortcuts go into the file config in the directory .ssh:"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "Host home\n    HostName 192.168.1.50\n    User ann\n    LocalForward 8080 localhost:8080"
+    },
+    {
+      "type": "prose",
+      "text": "Now ssh home is enough. The last line is a tunnel: localhost:8080 on your laptop is port 8080 of the server, encrypted. So a web page for administration never has to be open to the network."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Task",
+        "Command"
+      ],
+      "rows": [
+        [
+          "Copy a file",
+          "scp file home:/srv/"
+        ],
+        [
+          "Keep directories equal",
+          "rsync -av photos/ home:/srv/photos/"
+        ],
+        [
+          "Work that survives a broken line",
+          "tmux, later tmux attach"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In rsync a slash at the end of the source means: its content. Without it: the directory itself. With the option --delete it also removes at the target what is missing at the source, so try that first with --dry-run."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Firewall"
+    },
+    {
+      "type": "prose",
+      "text": "Everything shut except what is needed:"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "sudo ufw default deny incoming\nsudo ufw allow from 192.168.1.0/24 to any port 22 proto tcp\nsudo ufw enable"
+    },
+    {
+      "type": "callout",
+      "text": "Allow SSH before you enable it. Everybody locks himself out once. Do it the first time while screen and keyboard are connected."
+    },
+    {
+      "type": "prose",
+      "text": "Containers with published ports go past ufw, since Docker writes its own rules. Bind them to 127.0.0.1 (#/computing/linux-and-servers/containers)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Home from outside"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Open port?",
+        "Good for"
+      ],
+      "rows": [
+        [
+          "VPN with WireGuard",
+          "One, and it does not answer strangers",
+          "You and your family"
+        ],
+        [
+          "Tailscale, Headscale, NetBird",
+          "None. Both sides call out and meet",
+          "The same, also behind a provider that gives you no address of your own"
+        ],
+        [
+          "Tunnel of a provider (Cloudflare)",
+          "None",
+          "A public web site. The provider sees the traffic"
+        ],
+        [
+          "Ports 80 and 443 forwarded",
+          "Two",
+          "A public web site, if you keep it up to date"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Begin with the second row. WireGuard has some 4000 lines of code and sits in the kernel. Each side has a key pair and a list of whom it knows. Whoever is not on it gets no answer at all."
+    },
+    {
+      "type": "code",
+      "lang": "ini",
+      "source": "# On the laptop\n[Interface]\nPrivateKey = (yours)\nAddress = 10.8.0.2/24\nDNS = 10.8.0.1\n\n[Peer]\nPublicKey = (of the server)\nEndpoint = home.example.org:51820\nAllowedIPs = 10.8.0.0/24, 192.168.1.0/24\nPersistentKeepalive = 25"
+    },
+    {
+      "type": "prose",
+      "text": "AllowedIPs says what goes through the tunnel. With 0.0.0.0/0 it would be everything."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Names and certificates"
+    },
+    {
+      "type": "prose",
+      "text": "A name of your own costs 10 to 20 dollars a year. Point *.home.example.org to the server's inner address, and let a reverse proxy (Caddy, Traefik, nginx) sort by name. Let's Encrypt gives certificates also for machines that cannot be reached from outside, if the proxy proves by a DNS entry that the name is yours. Then no browser complains any more."
+    },
+    {
+      "type": "problem",
+      "title": "Who can reach it?",
+      "text": "ss shows a database listening on 0.0.0.0:5432. Is that good?",
+      "solution": [],
+      "answer": "Only if the firewall is right. Better: 127.0.0.1, or the address of the inner network."
+    },
+    {
+      "type": "problem",
+      "title": "Changed fingerprint",
+      "text": "SSH warns that the key of the host has changed. What do you do?",
+      "solution": [],
+      "answer": "Think first: did you reinstall it? If not, do not connect before you have compared the fingerprint at the machine itself."
+    },
+    {
+      "type": "problem",
+      "title": "The slash",
+      "text": "rsync -a photos home:/srv/photos. What lies on the server afterwards?",
+      "solution": [],
+      "answer": "/srv/photos/photos. With photos/ it would be the content."
+    },
+    {
+      "type": "problem",
+      "title": "Locked out",
+      "text": "Which one line did someone forget who enabled ufw over SSH and now waits for ever?",
+      "solution": [],
+      "answer": "The one that allows port 22."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Barrett, D. J., Silverman, R. E. & Byrnes, R. G. (2005), SSH, The Secure Shell, 2nd ed.; Lucas, M. W. (2018), SSH Mastery, 2nd ed.; Donenfeld, J. A. (2017), WireGuard: next generation kernel network tunnel, NDSS; man pages sshd_config(5), ssh_config(5), rsync(1), wg(8), ufw(8); Let's Encrypt, Challenge types."
+    }
+  ]
+}

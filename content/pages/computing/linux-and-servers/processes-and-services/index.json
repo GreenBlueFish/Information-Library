@@ -1,0 +1,315 @@
+{
+  "title": "Processes and Services",
+  "intro": "You start a program in the terminal, close the laptop, and it is dead. A server program must not depend on you having a window open. It should start by itself, start again if it falls, write down what it does, and not take more than its share. All of that is the job of a single program, the first that the kernel starts.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is running?"
+    },
+    {
+      "type": "prose",
+      "text": "ps lists processes, htop shows the same alive and in colour."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Column",
+        "Says"
+      ],
+      "rows": [
+        [
+          "PID, PPID",
+          "Number of the process and of its parent"
+        ],
+        [
+          "STAT",
+          "R runs, S sleeps, D waits for a disk and cannot be disturbed, Z finished, not collected (#/computing/operating-systems/processes-and-threads)"
+        ],
+        [
+          "%CPU",
+          "100% is one core, so up to 800% on eight"
+        ],
+        [
+          "RES",
+          "Memory really used"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Load average is the mean number of processes that run or wait for a disk, over 1, 5 and 15 minutes. On four cores a load of 4 is full. The three are smoothed: it takes some time until they follow."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Three slow numbers",
+        "params": [
+          {
+            "key": "n",
+            "label": "processes",
+            "control": "range",
+            "min": 1,
+            "max": 32,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "d",
+            "label": "for (min)",
+            "control": "range",
+            "min": 1,
+            "max": 30,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "c",
+            "label": "cores",
+            "control": "range",
+            "min": 1,
+            "max": 32,
+            "step": 1,
+            "default": 4
+          }
+        ],
+        "config": {
+          "sim": "load-average",
+          "xLabel": "time (min)",
+          "yLabel": "load"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Free memory is nearly always close to zero, and that is good. Linux uses what is left over as a cache for files and gives it back at once. The column available says what counts."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Signals"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Signal",
+        "Number",
+        "Means"
+      ],
+      "rows": [
+        [
+          "TERM",
+          "15",
+          "Please finish. The usual one"
+        ],
+        [
+          "INT",
+          "2",
+          "Ctrl-C"
+        ],
+        [
+          "HUP",
+          "1",
+          "The line is gone. For many services: read your settings again"
+        ],
+        [
+          "KILL",
+          "9",
+          "Dead at once. The program is not asked and cannot tidy up"
+        ],
+        [
+          "STOP, CONT",
+          "19, 18",
+          "Freeze, go on"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "bash",
+      "source": "sleep 100 & p=$!\nkill -TERM \"$p\"; wait \"$p\"; echo \"ended with $?, which is 128 + 15\""
+    },
+    {
+      "type": "prose",
+      "text": "First TERM, wait ten seconds, then KILL. A database that is killed must repair itself at the next start."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A service"
+    },
+    {
+      "type": "prose",
+      "text": "systemd starts and watches services. Each has a small text file. This one runs a program of your own:"
+    },
+    {
+      "type": "code",
+      "lang": "ini",
+      "source": "# /etc/systemd/system/thermo.service\n[Unit]\nDescription=Temperature logger\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nUser=thermo\nExecStart=/usr/bin/python3 /srv/thermo/main.py\nRestart=on-failure\nRestartSec=5\nMemoryMax=200M\nNoNewPrivileges=yes\nProtectSystem=strict\nReadWritePaths=/srv/thermo/data\n\n[Install]\nWantedBy=multi-user.target"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Command",
+        "Does"
+      ],
+      "rows": [
+        [
+          "systemctl daemon-reload",
+          "Read changed files"
+        ],
+        [
+          "systemctl enable --now thermo",
+          "Start now and at every start"
+        ],
+        [
+          "systemctl status thermo",
+          "Is it running? Last lines of its log"
+        ],
+        [
+          "systemctl restart thermo",
+          "Stop and start"
+        ],
+        [
+          "journalctl -u thermo -f",
+          "Follow its log"
+        ],
+        [
+          "systemctl --failed",
+          "What has fallen over?"
+        ],
+        [
+          "systemd-analyze security thermo",
+          "How well is it locked in?"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Restart makes it start again after a crash. If it crashes at once each time, systemd gives up after five starts within ten seconds, by default. That is a kindness."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A service that keeps falling",
+        "params": [
+          {
+            "key": "c",
+            "label": "runs before it crashes (s)",
+            "control": "range",
+            "min": 0.2,
+            "max": 30,
+            "step": 0.2,
+            "default": 1
+          },
+          {
+            "key": "r",
+            "label": "pause before restart (s)",
+            "control": "range",
+            "min": 0.1,
+            "max": 30,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "m",
+            "label": "limit of starts",
+            "control": "range",
+            "min": 2,
+            "max": 10,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "w",
+            "label": "within (s)",
+            "control": "range",
+            "min": 5,
+            "max": 120,
+            "step": 5,
+            "default": 10
+          }
+        ],
+        "config": {
+          "sim": "restart-loop",
+          "xLabel": "time (s)",
+          "yLabel": "running"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Later and again"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Example"
+      ],
+      "rows": [
+        [
+          "cron",
+          "0 3 * * * /srv/backup.sh : daily at three"
+        ],
+        [
+          "systemd timer",
+          "OnCalendar=*-*-* 03:00:00, Persistent=true"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A timer with Persistent catches up what was missed while the machine was off, and its output lands in the log. cron has the shorter line and a trap: it runs with hardly any environment. What works in your shell fails there because PATH is another. Write full paths."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def matches(field, v):\n    for part in field.split(\",\"):\n        part, _, step = part.partition(\"/\"); step = int(step or 1)\n        lo, hi = (0, 99) if part == \"*\" else map(int, (part.split(\"-\") * 2)[:2])\n        if lo <= v <= hi and (v - lo) % step == 0: return True\n    return False\ndef due(line, minute, hour, day, month, weekday): return all(map(matches, line.split()[:5], (minute, hour, day, month, weekday)))\nfor line in (\"*/15 * * * *\", \"0 3 * * 1-5\", \"30 8,20 1 * *\"): print(\"%-14s\" % line, \"at 03:00 on Friday the 5th:\", due(line, 0, 3, 5, 6, 5))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding faults"
+    },
+    {
+      "type": "prose",
+      "text": "In this order: systemctl status, then journalctl -u name, then the program by hand as its user, then ss -tlnp: does it listen where you think it does? Read the first error message, not the last. The later ones are usually consequences."
+    },
+    {
+      "type": "problem",
+      "title": "Polite",
+      "text": "Why should you not begin with kill -9?",
+      "solution": [],
+      "answer": "The program cannot write its data, delete its lock files or tell its children."
+    },
+    {
+      "type": "problem",
+      "title": "Every quarter of an hour",
+      "text": "What does 5-59/20 in the minutes field mean?",
+      "solution": [],
+      "answer": "At 5, 25 and 45."
+    },
+    {
+      "type": "problem",
+      "title": "Full?",
+      "text": "A machine with 8 cores shows a load of 6.5, 3.0 and 1.2. What is happening?",
+      "solution": [],
+      "answer": "Something has begun in the last minutes. It is not full yet."
+    },
+    {
+      "type": "problem",
+      "title": "Works by hand",
+      "text": "Your script runs in the shell but not from cron. First suspicion?",
+      "solution": [],
+      "answer": "PATH or another variable is missing, or it runs in another directory."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: systemd documentation: systemd.service(5), systemd.timer(5), systemd.exec(5); Kerrisk, M. (2010), The Linux Programming Interface; Nemeth et al. (2017), ch. 2 and 4; Gregg, B. (2017), Linux load averages: solving the mystery; man pages signal(7), crontab(5)."
+    }
+  ]
+}

@@ -1,0 +1,392 @@
+{
+  "title": "Attention",
+  "intro": "The animal did not cross the street because it was too tired. Who was tired? You know at once: the animal. Change the last word to wide, and it is the street. To understand one word one must look at others, and which ones depends on what they say. A paper of 2017 with the title Attention Is All You Need turned this into a layer, and everything since is built on it.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Before"
+    },
+    {
+      "type": "prose",
+      "text": "Recurrent networks read word by word and kept a note in a vector of fixed length. After fifty words the beginning had faded, and since each step waits for the one before, a thousand processors helped nothing. Attention looks at all words at the same time."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three roles"
+    },
+    {
+      "type": "prose",
+      "text": "First each word (more exactly each token) is a vector. From it three others are made by three learnt matrices:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Vector",
+        "Says"
+      ],
+      "rows": [
+        [
+          "Query q",
+          "This is what I am looking for"
+        ],
+        [
+          "Key k",
+          "This is what I offer"
+        ],
+        [
+          "Value v",
+          "This is what you get if you take me"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Compare each query with all keys, turn the scores into shares that add up to one, and take the mean of the values with these shares."
+    },
+    {
+      "type": "math",
+      "tex": "\\mathrm{Attention}(Q,K,V)=\\mathrm{softmax}\\!\\left(\\frac{QK^{\\top}}{\\sqrt{d}}\\right)V"
+    },
+    {
+      "type": "prose",
+      "text": "The division by √d keeps the scores at a sensible size. Without it one share would be nearly 1 and all others 0, and there would be no slope to learn from."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import exp, sqrt\ndef softmax(z): m = max(z); e = [exp(x - m) for x in z]; s = sum(e); return [x / s for x in e]\nwords = [\"the\", \"animal\", \"was\", \"tired\", \"it\"]\n# Made by hand for illustration: direction 1 = living thing, 2 = property, 3 = pronoun seeks a noun\nK = [[0, 0, 0], [3, 0, 0], [0, 0, 0], [0, 2, 0], [0, 0, 1]]; V = [[0, 0], [1, 0], [0, 0], [0, 1], [0, 0]]\nQ = {\"it\": [3, 0, 0], \"was\": [1, 2, 0]}\nfor w, q in Q.items():\n    a = softmax([sum(x * y for x, y in zip(q, k)) / sqrt(3) for k in K]); out = [sum(s * v[i] for s, v in zip(a, V)) for i in (0, 1)]\n    print(\"%-4s looks at\" % w, \", \".join(\"%s %.0f%%\" % (n, 100 * s) for n, s in zip(words, a)), \"| takes\", [round(x, 2) for x in out])"
+    },
+    {
+      "type": "prose",
+      "text": "In a real model nobody has chosen these directions, and they rarely have such tidy meanings."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "From scores to shares",
+        "params": [
+          {
+            "key": "q",
+            "label": "looks for (degrees)",
+            "control": "range",
+            "min": 0,
+            "max": 360,
+            "step": 5,
+            "default": 60
+          },
+          {
+            "key": "t",
+            "label": "sharpness",
+            "control": "range",
+            "min": 0,
+            "max": 8,
+            "step": 0.25,
+            "default": 3
+          },
+          {
+            "key": "n",
+            "label": "words",
+            "control": "range",
+            "min": 3,
+            "max": 12,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "mask",
+            "label": "may see the future",
+            "control": "select",
+            "options": [
+              "yes",
+              "no"
+            ],
+            "default": "yes"
+          },
+          {
+            "key": "at",
+            "label": "stands at place",
+            "control": "range",
+            "min": 1,
+            "max": 12,
+            "step": 1,
+            "default": 5
+          }
+        ],
+        "config": {
+          "sim": "attend-share",
+          "xLabel": "word",
+          "yLabel": "share (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Several heads"
+    },
+    {
+      "type": "prose",
+      "text": "One comparison can only look for one thing. So there are 8 to 128 side by side in smaller spaces, and their results are laid together. When one looks inside, some heads look at the word before, some at the subject of the sentence, some at the last place where the same word stood and copy what came after it (induction heads, Olsson and others, 2022)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "No looking ahead"
+    },
+    {
+      "type": "prose",
+      "text": "A model that is to guess the next word must not see it. So all shares to later places are set to zero: the causal mask. By this one text of 1000 words becomes 1000 tasks at once."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Order"
+    },
+    {
+      "type": "prose",
+      "text": "Attention itself knows no order: dog bites man and man bites dog would be the same. So the place must be put in. Today mostly by turning query and key by an angle that grows with the place (RoPE, 2021). In the product then only the distance remains."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Where am I?",
+        "params": [
+          {
+            "key": "d",
+            "label": "pair of numbers",
+            "control": "range",
+            "min": 1,
+            "max": 16,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "b",
+            "label": "base (power of ten)",
+            "control": "range",
+            "min": 2,
+            "max": 6,
+            "step": 0.5,
+            "default": 4
+          },
+          {
+            "key": "p",
+            "label": "your place",
+            "control": "range",
+            "min": 0,
+            "max": 200,
+            "step": 1,
+            "default": 40
+          }
+        ],
+        "config": {
+          "sim": "place-code",
+          "xLabel": "place",
+          "yLabel": "value"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The block"
+    },
+    {
+      "type": "prose",
+      "text": "A transformer is a stack of equal blocks. In each: normalise, attend, add. Normalise, think (two layers for each word alone), add."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/machine-learning/transformer.svg",
+      "alt": "A column from bottom to top: tokens, vectors, then a framed block with normalise, attention, plus, normalise, feed-forward, plus, with two shortcuts running past. The frame is marked as repeated many times. At the top a softmax gives the next token.",
+      "caption": "A river runs from bottom to top (the shortcuts), and each layer adds something to it."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Part",
+        "Share of the weights",
+        "Job"
+      ],
+      "rows": [
+        [
+          "Attention",
+          "About a third",
+          "Moves information between places"
+        ],
+        [
+          "Feed-forward",
+          "About two thirds",
+          "Works at each place, seems to hold much knowledge"
+        ],
+        [
+          "Vectors for tokens",
+          "A little",
+          "In and out"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Some sizes:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Model",
+        "Layers",
+        "Width",
+        "Heads",
+        "Weights"
+      ],
+      "rows": [
+        [
+          "The original, 2017",
+          "6 + 6",
+          "512",
+          "8",
+          "65 million"
+        ],
+        [
+          "GPT-2, 2019",
+          "48",
+          "1600",
+          "25",
+          "1.5 thousand million"
+        ],
+        [
+          "GPT-3, 2020",
+          "96",
+          "12,288",
+          "96",
+          "175 thousand million"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The price"
+    },
+    {
+      "type": "prose",
+      "text": "Each word looks at each other: n² comparisons. Twice the text, four times the work. Remedies: compute exactly but in tiles that fit the fast memory (FlashAttention, 2022), look only at a window, or let several heads share keys and values."
+    },
+    {
+      "type": "prose",
+      "text": "When writing, one word comes after the other. The keys and values of all earlier ones do not change, so one keeps them (KV cache). This cache, not the computing, is what limits long conversations."
+    },
+    {
+      "type": "math",
+      "tex": "\\text{bytes} = 2 \\times \\text{layers} \\times \\text{KV heads} \\times \\text{width of a head} \\times \\text{tokens} \\times \\text{bytes for a number}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Memory for a conversation",
+        "params": [
+          {
+            "key": "l",
+            "label": "layers",
+            "control": "range",
+            "min": 12,
+            "max": 128,
+            "step": 4,
+            "default": 80
+          },
+          {
+            "key": "h",
+            "label": "key and value heads",
+            "control": "range",
+            "min": 1,
+            "max": 96,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "w",
+            "label": "width of a head",
+            "control": "range",
+            "min": 32,
+            "max": 256,
+            "step": 32,
+            "default": 128
+          },
+          {
+            "key": "b",
+            "label": "bytes for a number",
+            "control": "select",
+            "options": [
+              "1",
+              "2"
+            ],
+            "default": "2"
+          },
+          {
+            "key": "t",
+            "label": "your tokens (power of ten)",
+            "control": "range",
+            "min": 3,
+            "max": 6.5,
+            "step": 0.1,
+            "default": 5
+          }
+        ],
+        "config": {
+          "sim": "kv-memory",
+          "xLabel": "tokens (power of ten)",
+          "yLabel": "GB (power of ten)",
+          "yMin": -3.2,
+          "yMax": 4.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "State-space models such as Mamba (2023) and forms of linear attention keep a note of fixed size again and grow only linearly. Many large open models of 2026 mix both."
+    },
+    {
+      "type": "problem",
+      "title": "Shares",
+      "text": "Scores 2, 1 and 0. What are the shares?",
+      "solution": [
+        "e² = 7.39, e = 2.72, 1. Sum 11.1."
+      ],
+      "answer": "67%, 24% and 9%."
+    },
+    {
+      "type": "problem",
+      "title": "Four times",
+      "text": "A text becomes ten times longer. How much does the work for attention grow, and how much the KV cache?",
+      "solution": [],
+      "answer": "100 times. 10 times."
+    },
+    {
+      "type": "problem",
+      "title": "Without a mask",
+      "text": "What would happen if one trained a language model without the mask?",
+      "solution": [],
+      "answer": "It would copy the next word and learn nothing. In use, when there is no next word, it would fail."
+    },
+    {
+      "type": "problem",
+      "title": "Memory",
+      "text": "32 layers, 8 KV heads of width 128, 2 bytes, 8000 tokens. How much?",
+      "solution": [
+        "2 × 32 × 8 × 128 × 8000 × 2."
+      ],
+      "answer": "About 1 GB."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Vaswani, A. et al. (2017), Attention is all you need, NIPS; Bahdanau, D., Cho, K. & Bengio, Y. (2015), Neural machine translation by jointly learning to align and translate, ICLR; Su, J. et al. (2021), RoFormer; Olsson, C. et al. (2022), In-context learning and induction heads, Transformer Circuits; Dao, T. et al. (2022), FlashAttention, NeurIPS; Shazeer, N. (2019), Fast transformer decoding: one write-head is all you need; Gu, A. & Dao, T. (2023), Mamba; Brown, T. et al. (2020), Language models are few-shot learners, NeurIPS."
+    }
+  ]
+}

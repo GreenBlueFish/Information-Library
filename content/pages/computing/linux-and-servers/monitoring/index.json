@@ -1,0 +1,382 @@
+{
+  "title": "Monitoring",
+  "intro": "The full disk gives no warning. It is at 91, at 95, at 99%, and then in the night the database stops, the mail bounces, and the backup has not run for three weeks, which you also notice only now. A machine that nobody watches is not reliable. It has just not failed yet, or you do not know.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What to watch"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Question",
+        "Example"
+      ],
+      "rows": [
+        [
+          "From outside",
+          "Does it do what it should?",
+          "Can the page be opened? Is its certificate valid for more than 14 days?"
+        ],
+        [
+          "From inside",
+          "What will soon be scarce?",
+          "Disk, memory, temperature"
+        ],
+        [
+          "Silence",
+          "Did what should happen happen?",
+          "Did the backup run last night?"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Begin with the first and the third. They find nearly everything that matters, with few false alarms. That a processor is at 90% is no fault. That is what it was bought for."
+    },
+    {
+      "type": "prose",
+      "text": "The third is the most neglected. A backup that fails can report it. One that is not started at all reports nothing. So turn it round: after each success the script calls an address, and if the call does not come for a day, someone raises the alarm (healthchecks.io, or Uptime Kuma at home)."
+    },
+    {
+      "type": "prose",
+      "text": "And the watchman must not live in the house he watches. If the server is down, who will tell you? A free service outside or a small machine at a friend's."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Disks fill up in a line"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def days_left(points, size):\n    \"\"\"Straight line through (day, GB used). When is it full?\"\"\"\n    n = len(points); mx = sum(d for d, _ in points) / n; my = sum(g for _, g in points) / n\n    k = sum((d - mx) * (g - my) for d, g in points) / sum((d - mx) ** 2 for d, _ in points)\n    return None if k <= 0 else (size - (my + k * (points[-1][0] - mx))) / k\nP = [(0, 610), (7, 622), (14, 631), (21, 645), (28, 655)]; print(\"full in %.0f days\" % days_left(P, 1000))"
+    },
+    {
+      "type": "prose",
+      "text": "An alarm at full within 14 days is better than one at 90%: 90% of 20 terabytes can last for years, 90% of a small system disk for an hour."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "When is it full?",
+        "params": [
+          {
+            "key": "u",
+            "label": "used now (GB)",
+            "control": "range",
+            "min": 100,
+            "max": 950,
+            "step": 10,
+            "default": 650
+          },
+          {
+            "key": "g",
+            "label": "grows each day (GB)",
+            "control": "range",
+            "min": 0,
+            "max": 20,
+            "step": 0.1,
+            "default": 1.6
+          },
+          {
+            "key": "j",
+            "label": "log file goes wild on day",
+            "control": "range",
+            "min": 0,
+            "max": 120,
+            "step": 5,
+            "default": 90
+          },
+          {
+            "key": "s",
+            "label": "size (GB)",
+            "control": "range",
+            "min": 500,
+            "max": 2000,
+            "step": 50,
+            "default": 1000
+          }
+        ],
+        "config": {
+          "sim": "disk-forecast",
+          "xLabel": "day",
+          "yLabel": "used (GB)"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Means deceive"
+    },
+    {
+      "type": "prose",
+      "text": "Ten requests take 20 ms, one takes 3 s. The mean is 290 ms, which nobody has experienced. Look at percentiles: half are faster than p50, 95% faster than p95. The slow ones are what people remember (Tail at scale, #/computing/databases/partitioning)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What users feel",
+        "params": [
+          {
+            "key": "m",
+            "label": "typical (ms)",
+            "control": "range",
+            "min": 5,
+            "max": 500,
+            "step": 5,
+            "default": 60
+          },
+          {
+            "key": "s",
+            "label": "spread",
+            "control": "range",
+            "min": 0.1,
+            "max": 1.5,
+            "step": 0.1,
+            "default": 0.5
+          },
+          {
+            "key": "b",
+            "label": "stuck requests (%)",
+            "control": "range",
+            "min": 0,
+            "max": 20,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "t",
+            "label": "they take (ms)",
+            "control": "range",
+            "min": 500,
+            "max": 10000,
+            "step": 100,
+            "default": 3000
+          }
+        ],
+        "config": {
+          "sim": "percentile-view",
+          "xLabel": "answer time (ms, power of ten)",
+          "yLabel": "share faster than that (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tools"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Size",
+        "Tool"
+      ],
+      "rows": [
+        [
+          "One machine",
+          "htop, journalctl, Uptime Kuma. That is enough"
+        ],
+        [
+          "With curves",
+          "Netdata or Beszel, five minutes to set up"
+        ],
+        [
+          "Properly",
+          "Prometheus collects numbers, Grafana draws, Alertmanager wakes you"
+        ],
+        [
+          "Logs of several machines",
+          "Loki, or journald sent to one place"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Prometheus fetches numbers from each machine every 15 seconds. Counters only go up, so one asks for their rate:"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "rate(http_requests_total{status=~\"5..\"}[5m]) / rate(http_requests_total[5m]) > 0.01"
+    },
+    {
+      "type": "prose",
+      "text": "In words: over the last five minutes more than one per cent of all answers were faults."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "An alarm must deserve it"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Good alarm",
+        "Bad alarm"
+      ],
+      "rows": [
+        [
+          "Something must be done, now",
+          "Interesting, for a graph"
+        ],
+        [
+          "It says what is wrong and where to look",
+          "Error 0x7F"
+        ],
+        [
+          "Comes rarely",
+          "Comes daily and is clicked away"
+        ],
+        [
+          "Waits five minutes whether it goes away by itself",
+          "Fires at each flicker"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Whoever is woken for nothing three times switches it off, and with it the fourth. For each alarm write down what is to be done. If nothing: remove it (Network Defence, #/computing/security/network-defence)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How long to wait?",
+        "params": [
+          {
+            "key": "f",
+            "label": "short flickers in a month",
+            "control": "range",
+            "min": 0,
+            "max": 200,
+            "step": 5,
+            "default": 60
+          },
+          {
+            "key": "d",
+            "label": "they last (min)",
+            "control": "range",
+            "min": 0.5,
+            "max": 20,
+            "step": 0.5,
+            "default": 2
+          },
+          {
+            "key": "w",
+            "label": "your waiting time (min)",
+            "control": "range",
+            "min": 0,
+            "max": 30,
+            "step": 1,
+            "default": 5
+          }
+        ],
+        "config": {
+          "sim": "alarm-wait",
+          "xLabel": "minutes to wait",
+          "yLabel": "false alarms in a month"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When something is slow"
+    },
+    {
+      "type": "prose",
+      "text": "Brendan Gregg's list for the first minute:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Command",
+        "Looks at"
+      ],
+      "rows": [
+        [
+          "uptime",
+          "Load: rising or falling?"
+        ],
+        [
+          "dmesg -T, last lines",
+          "Kernel: disk errors, killed programs"
+        ],
+        [
+          "vmstat 1",
+          "Waiting for processor, for memory (si, so), for disk (wa)"
+        ],
+        [
+          "iostat -xz 1",
+          "Which disk is busy?"
+        ],
+        [
+          "free -m",
+          "The column available"
+        ],
+        [
+          "ss -s",
+          "Connections"
+        ],
+        [
+          "top",
+          "Who is it?"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "For each resource three questions: how busy, is there a queue, are there errors? (USE). Mostly it is a disk."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Write it down"
+    },
+    {
+      "type": "prose",
+      "text": "A page for each machine: what runs there, where the data lie, how to start it, how to restore it. After each incident three lines: what happened, how it was noticed, what is now different. Written for someone at three in the morning. That someone is you."
+    },
+    {
+      "type": "problem",
+      "title": "Silence",
+      "text": "The backup reports each failure by mail. For four weeks no mail has come. Is all well?",
+      "solution": [],
+      "answer": "You do not know. Perhaps it no longer runs, or the mail does not. Only a sign of success proves it."
+    },
+    {
+      "type": "problem",
+      "title": "How many days?",
+      "text": "400 GB free, growth 2.5 GB a day. When does an alarm with a limit of 14 days fire?",
+      "solution": [],
+      "answer": "In 146 days."
+    },
+    {
+      "type": "problem",
+      "title": "Mean",
+      "text": "98 requests take 50 ms, two take 5 s. Mean and p95?",
+      "solution": [],
+      "answer": "149 ms. 50 ms. (Only p99 shows the slow ones. So look at several.)"
+    },
+    {
+      "type": "problem",
+      "title": "Load",
+      "text": "Load 12 on 4 cores, but the processors are idle at 80%. What is it?",
+      "solution": [],
+      "answer": "Processes that wait for a disk or a network drive (state D)."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Beyer, B. et al. (2016), Site Reliability Engineering, ch. 6 (free online); Gregg, B. (2020), Systems Performance, 2nd ed.; Gregg, B. (2015), Linux performance analysis in 60,000 milliseconds, Netflix; Ewaschuk, R. (2014), My philosophy on alerting; Prometheus documentation."
+    }
+  ]
+}

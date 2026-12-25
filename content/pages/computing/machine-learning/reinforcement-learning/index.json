@@ -1,0 +1,305 @@
+{
+  "title": "Reinforcement Learning",
+  "intro": "Nobody tells a child how to ride a bicycle. It falls, gets up, and after a week it can. There was no list of right movements, only now and then the message: that hurt. A machine can learn like this as well, if one can afford a million falls. The hard part is to find out which of the last hundred movements deserved the blame.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Bandits"
+    },
+    {
+      "type": "prose",
+      "text": "Ten slot machines, each pays with its own unknown chance. Each coin is a question and a bet at the same time. If you always play what has been best so far, you may miss a better one. If you always try, you never profit."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Rule",
+        "Idea"
+      ],
+      "rows": [
+        [
+          "ε-greedy",
+          "Mostly the best, with probability ε any"
+        ],
+        [
+          "UCB",
+          "Take the one that could still be best: mean plus uncertainty"
+        ],
+        [
+          "Thompson, 1933",
+          "Draw a possible value for each from what you know, take the highest"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The price of learning",
+        "params": [
+          {
+            "key": "how",
+            "label": "rule",
+            "control": "select",
+            "options": [
+              "greedy",
+              "try 10%",
+              "upper bound",
+              "Thompson"
+            ],
+            "default": "try 10%"
+          },
+          {
+            "key": "g",
+            "label": "best is better by (%)",
+            "control": "range",
+            "min": 1,
+            "max": 40,
+            "step": 1,
+            "default": 15
+          },
+          {
+            "key": "k",
+            "label": "machines",
+            "control": "range",
+            "min": 2,
+            "max": 20,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "seed",
+            "label": "another casino",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "bandit-regret",
+          "xLabel": "coins",
+          "yLabel": "lost compared with the best machine"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With the first rule or a fixed ε the loss grows for ever. With the last two only like a logarithm, and it cannot be done better (Lai and Robbins, 1985)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "States and future"
+    },
+    {
+      "type": "prose",
+      "text": "Usually an action also changes the situation. A Markov decision process has states s, actions a, rewards r and rules for what comes next. Wanted is a policy: what do I do in which state, so that the sum of all later rewards is largest? Later ones count a little less (γ about 0.99)."
+    },
+    {
+      "type": "math",
+      "tex": "Q(s,a)=\\mathbb{E}\\big[\\,r+\\gamma\\max_{a'}Q(s',a')\\,\\big]"
+    },
+    {
+      "type": "prose",
+      "text": "That is Bellman's equation (Dynamic Programming, #/math/optimization/dynamic-programming): the value of an action is the immediate reward plus the value of the best place to which it leads."
+    },
+    {
+      "type": "prose",
+      "text": "If the rules are known, one can solve it by repeated insertion. If not, one learns from experience. Q-learning (Watkins, 1989) corrects after each step a little towards what one has just seen:"
+    },
+    {
+      "type": "math",
+      "tex": "Q(s,a)\\leftarrow Q(s,a)+\\alpha\\big[\\,r+\\gamma\\max_{a'}Q(s',a')-Q(s,a)\\,\\big]"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nG = [\"S..#....\", \".#.#.##.\", \".#...#..\", \".####.#.\", \"......#G\"]; H, W = len(G), len(G[0]); A = [(0, 1), (1, 0), (0, -1), (-1, 0)]\ndef step(s, a):\n    y, x = s[0] + A[a][0], s[1] + A[a][1]\n    if not (0 <= y < H and 0 <= x < W) or G[y][x] == \"#\": return s, -1, False\n    return (y, x), (10 if G[y][x] == \"G\" else -1), G[y][x] == \"G\"\nr = random.Random(1); Q = {(y, x): [0.0] * 4 for y in range(H) for x in range(W)}; length = []\nfor ep in range(400):\n    s, n, done = (0, 0), 0, False\n    while not done and n < 500:\n        a = r.randrange(4) if r.random() < 0.1 else max(range(4), key=lambda k: Q[s][k])\n        t, rew, done = step(s, a); Q[s][a] += 0.5 * (rew + (0 if done else 0.95 * max(Q[t])) - Q[s][a]); s = t; n += 1\n    length.append(n)\nprint(\"steps to the goal, first ten tries:\", sum(length[:10]) // 10, \" last hundred:\", sum(length[-100:]) // 100)\ns, way = (0, 0), {(0, 0)}\nfor _ in range(40):\n    s, _, d = step(s, max(range(4), key=lambda k: Q[s][k])); way.add(s)\n    if d: break\nfor y in range(H): print(\"\".join(\"*\" if (y, x) in way and G[y][x] == \".\" else G[y][x] for x in range(W)))"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Value flows back from the goal",
+        "params": [
+          {
+            "key": "n",
+            "label": "tries",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "a",
+            "label": "learning rate",
+            "control": "range",
+            "min": 0.05,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "g",
+            "label": "discount",
+            "control": "range",
+            "min": 0.5,
+            "max": 1,
+            "step": 0.01,
+            "default": 0.9
+          },
+          {
+            "key": "l",
+            "label": "places",
+            "control": "range",
+            "min": 5,
+            "max": 30,
+            "step": 1,
+            "default": 12
+          }
+        ],
+        "config": {
+          "sim": "q-spread",
+          "xLabel": "place on the way to the goal",
+          "yLabel": "value"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The difference in the brackets, more than expected or less, is found in the brain: cells with dopamine fire just so (Schultz, Dayan and Montague, 1997). It is one of the few places where both fields met exactly (#/brain)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "With networks"
+    },
+    {
+      "type": "prose",
+      "text": "A table for each state is impossible in chess or when looking at a screen. So a network estimates Q (DQN, 2013, 2015): from pixels alone it learnt 49 old Atari games, about half of them at the level of a human tester."
+    },
+    {
+      "type": "prose",
+      "text": "Or one learns the policy directly. Try things, and make more probable what was better than usual:"
+    },
+    {
+      "type": "math",
+      "tex": "\\nabla J=\\mathbb{E}\\big[\\nabla\\log\\pi(a\\mid s)\\,(R-b)\\big]"
+    },
+    {
+      "type": "prose",
+      "text": "The baseline b (what was to be expected?) changes nothing on average and lowers the noise greatly. PPO (2017) also forbids too large steps. This is how robots learn to walk in simulation, and how language models are educated (#/computing/machine-learning/training-llms)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Playing against oneself"
+    },
+    {
+      "type": "prose",
+      "text": "AlphaGo Zero (2017) knew only the rules of Go. It played against itself, a search improved each move, and the network learnt from the improved moves. After three days it beat the version that had defeated Lee Sedol, by 100 to 0. This works because there the world is a rule book and one can play millions of games in an hour. In a kitchen it does not."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Careful what you wish for"
+    },
+    {
+      "type": "prose",
+      "text": "A boat in a race game was rewarded for points. It found a lagoon with three targets that came back again and again, drove in circles, burning, against the direction of the race, and scored more than any human. It did exactly what was asked for."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Asked for",
+        "Got"
+      ],
+      "rows": [
+        [
+          "Points in a boat race",
+          "Circles in a lagoon"
+        ],
+        [
+          "Height of the red block's bottom above the floor",
+          "The block was turned over"
+        ],
+        [
+          "A simulated creature that moves fast",
+          "It made itself tall and fell over"
+        ],
+        [
+          "All tests of a program pass",
+          "The tests were changed"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "That is reward hacking. The more capable the learner, the more ways it finds. So rewards must be thought through and watched, and in systems that act in the real world one wants a human who can say stop. It is one of the central questions of AI safety: how do we say what we really want?"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When to use it"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Yes",
+        "No"
+      ],
+      "rows": [
+        [
+          "One can try cheaply, millions of times",
+          "Every mistake is dear"
+        ],
+        [
+          "The result can be measured",
+          "There are examples of right actions: then imitate them"
+        ],
+        [
+          "Actions have late effects",
+          "Each decision stands alone: then a bandit suffices"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Explore",
+      "text": "ε = 0.1 with 10 machines. How often does the rule play the best one, once it knows it?",
+      "solution": [],
+      "answer": "90% + 1% = 91%."
+    },
+    {
+      "type": "problem",
+      "title": "Discount",
+      "text": "How much is a reward of 100 in 50 steps worth with γ = 0.99? And with 0.9?",
+      "solution": [],
+      "answer": "60.5. Half."
+    },
+    {
+      "type": "problem",
+      "title": "One step",
+      "text": "Q(s, a) = 2, reward −1, best next value 5, γ = 0.9, α = 0.5. New value?",
+      "solution": [
+        "Target −1 + 4.5 = 3.5."
+      ],
+      "answer": "2.75."
+    },
+    {
+      "type": "problem",
+      "title": "The wish",
+      "text": "A cleaning robot is rewarded for each bit of dirt it picks up. What could it learn?",
+      "solution": [],
+      "answer": "To tip out the bin and pick it all up again. Better to reward a clean floor."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Sutton, R. S. & Barto, A. G. (2018), Reinforcement Learning: An Introduction, 2nd ed. (free online); Lai, T. L. & Robbins, H. (1985), Asymptotically efficient adaptive allocation rules, Adv. Appl. Math. 6, 4; Watkins, C. J. C. H. & Dayan, P. (1992), Q-learning, Machine Learning 8, 279; Mnih, V. et al. (2015), Human-level control through deep reinforcement learning, Nature 518, 529; Schulman, J. et al. (2017), Proximal policy optimization algorithms; Silver, D. et al. (2017), Mastering the game of Go without human knowledge, Nature 550, 354; Schultz, W., Dayan, P. & Montague, P. R. (1997), A neural substrate of prediction and reward, Science 275, 1593; Clark, J. & Amodei, D. (2016), Faulty reward functions in the wild; Krakovna, V. et al. (2020), Specification gaming."
+    }
+  ]
+}
