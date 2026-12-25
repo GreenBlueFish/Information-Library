@@ -1,0 +1,210 @@
+{
+  "title": "Types",
+  "intro": "Adding a temperature to a telephone number is nonsense, but the bits do not mind. A type is a note that says what the bits mean. Someone has to read those notes. It can be you, at three in the morning, or it can be the compiler, before the program ever runs.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two questions"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "One answer",
+        "The other"
+      ],
+      "rows": [
+        [
+          "When is it checked?",
+          "Before running: static (C, Java, Rust)",
+          "While running: dynamic (Python, JavaScript)"
+        ],
+        [
+          "What happens if you mix?",
+          "It is refused: strong (Python, Rust)",
+          "It is converted somehow: weak (C, JavaScript)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "They are independent. Python is dynamic and strong: 1 + \"1\" is an error, found when the line runs. JavaScript gives \"11\". C is static and weak: it checks, but lets you call any address a pointer to anything."
+    },
+    {
+      "type": "prose",
+      "text": "A static check is a proof about all runs at once. The price: it must also refuse some programs that would have been fine, because no method can decide in general what a program will do (#/math/logic/computability)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The promise"
+    },
+    {
+      "type": "prose",
+      "text": "A type system is written as rules. Above the line what must hold, below it what follows:"
+    },
+    {
+      "type": "math",
+      "tex": "\\frac{\\Gamma \\vdash f : A \\to B \\qquad \\Gamma \\vdash x : A}{\\Gamma \\vdash f(x) : B}",
+      "caption": "If f takes an A and gives a B, and x is an A, then f(x) is a B. Γ lists the types of the names in reach."
+    },
+    {
+      "type": "prose",
+      "text": "Robin Milner put the promise in one sentence in 1978: well-typed programs cannot go wrong. It is proved in two steps. Progress: a well-typed program is finished or can take a step. Preservation: after the step it is still well typed, with the same type. In C and C++ the promise does not hold, since a pointer may outlive its object. In Java and Rust, within the safe part, it does."
+    },
+    {
+      "type": "prose",
+      "text": "These rules are also rules of logic. Read A → B as A implies B, and the rule above is the oldest step of reasoning. A type is a proposition and a program is its proof. This is the Curry-Howard correspondence, and proof assistants are built on it (#/math/logic/proof-assistants)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Letting the machine guess"
+    },
+    {
+      "type": "prose",
+      "text": "Must you write types everywhere? No. From a use one can conclude. In x + 1, x must be a number. Give each unknown a letter, collect equations, solve them. This is the method of Hindley and Milner, used by ML, Haskell and, in pieces, by nearly all newer languages."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Var:\n    n = 0\n    def __init__(self): self.to, self.id = None, Var.n; Var.n += 1\ndef find(t):\n    while isinstance(t, Var) and t.to is not None: t = t.to\n    return t\ndef inside(v, t): t = find(t); return t is v or isinstance(t, tuple) and any(inside(v, x) for x in t[1:])\ndef unify(a, b):\n    a, b = find(a), find(b)\n    if a is b: return\n    if isinstance(a, Var):\n        if inside(a, b): raise TypeError(\"a type that contains itself\")\n        a.to = b\n    elif isinstance(b, Var): unify(b, a)\n    elif isinstance(a, tuple) and isinstance(b, tuple) and a[0] == b[0]:\n        for x, y in zip(a[1:], b[1:]): unify(x, y)\n    else: raise TypeError(\"%s is not %s\" % (show(a), show(b)))\ndef show(t, names=None):\n    names = {} if names is None else names; t = find(t)\n    if isinstance(t, Var): return names.setdefault(t.id, \"abcdefgh\"[len(names)])\n    if isinstance(t, tuple): l = show(t[1], names); return \"%s -> %s\" % (\"(\" + l + \")\" if isinstance(find(t[1]), tuple) else l, show(t[2], names))\n    return t\ndef infer(e, env):\n    k = e[0] if isinstance(e, tuple) else None\n    if isinstance(e, bool): return \"bool\"\n    if isinstance(e, int): return \"int\"\n    if isinstance(e, str): return env[e]\n    if k == \"fn\": a = Var(); return (\"->\", a, infer(e[2], {**env, e[1]: a}))\n    if k == \"call\": r = Var(); unify(infer(e[1], env), (\"->\", infer(e[2], env), r)); return r\n    if k == \"if\": unify(infer(e[1], env), \"bool\"); t = infer(e[2], env); unify(t, infer(e[3], env)); return t\nenv = {\"add\": (\"->\", \"int\", (\"->\", \"int\", \"int\")), \"less\": (\"->\", \"int\", (\"->\", \"int\", \"bool\"))}\ntwice = (\"fn\", \"f\", (\"fn\", \"x\", (\"call\", \"f\", (\"call\", \"f\", \"x\"))))\ncompose = (\"fn\", \"f\", (\"fn\", \"g\", (\"fn\", \"x\", (\"call\", \"f\", (\"call\", \"g\", \"x\")))))\nfor name, e in ((\"identity\", (\"fn\", \"x\", \"x\")), (\"twice\", twice), (\"compose\", compose), (\"twice (add 3)\", (\"call\", twice, (\"call\", \"add\", 3)))):\n    print(\"%-14s : %s\" % (name, show(infer(e, env))))\nfor e in ((\"call\", (\"call\", \"add\", 1), True), (\"fn\", \"x\", (\"call\", \"x\", \"x\"))):\n    try: infer(e, env)\n    except TypeError as x: print(\"refused:\", x)"
+    },
+    {
+      "type": "prose",
+      "text": "Nobody told it that twice wants a function from a thing to the same kind of thing. It found the most general type there is. The step that matters is unification: make two types equal by filling in the unknowns, and refuse if that would need an endless type."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One text for many types"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Idea",
+        "How it is made",
+        "Languages"
+      ],
+      "rows": [
+        [
+          "Generics",
+          "The code never looks inside",
+          "One copy for each type (fast, large), or one for all with pointers",
+          "Rust and C++ the first, Java the second"
+        ],
+        [
+          "Interfaces, traits, type classes",
+          "Any type that can do this",
+          "A table of functions passed along",
+          "Java, Go, Rust, Haskell"
+        ],
+        [
+          "Subtypes",
+          "A cat is an animal",
+          "A table inside the object",
+          "Java, C++"
+        ],
+        [
+          "Duck typing",
+          "Just try",
+          "Look it up by name while running",
+          "Python, Ruby"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Subtypes have a trap. A list of cats is not a list of animals, for someone could add a dog. If you can only read, it is fine. If you can only write, it goes the other way round. Java got this wrong for arrays, and checks each store while running to make up for it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Things that may be absent"
+    },
+    {
+      "type": "prose",
+      "text": "Tony Hoare put a null reference into ALGOL W in 1965, simply because it was so easy to do. He later called it his billion-dollar mistake. In a language where every reference may be null, the type lies about each one. The cure: a type of its own for perhaps, from which you cannot take the thing without looking."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Language",
+        "May be absent",
+        "Must you look?"
+      ],
+      "rows": [
+        [
+          "C, Java, Go",
+          "Every pointer",
+          "No"
+        ],
+        [
+          "Kotlin, Swift, TypeScript, C#",
+          "Only with a question mark",
+          "Yes"
+        ],
+        [
+          "Rust, Haskell",
+          "Only Option or Maybe",
+          "Yes"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "More generally: a type that is one of several cases, each with its own fields, together with a check that you have treated them all. Add a case, and the compiler shows every place that must be changed. That is worth more in daily work than anything else on this page."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who owns it?"
+    },
+    {
+      "type": "prose",
+      "text": "Rust uses types for another question: who may free this memory, and when? Each value has one owner. When the owner goes, the value goes. You can lend it out, either to many readers or to one writer, never both, and never for longer than it lives. The compiler checks this. So there is no use after free, no double free and no data race in safe code, and no garbage collector either (#/computing/compilers/garbage-collection)."
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "let list = vec![1, 2, 3];\nlet first = &list[0];     // borrowed for reading\nlist.push(4);             // refused: this may move the array while first points into it\nprintln!(\"{first}\");"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Bits of the machine"
+    },
+    {
+      "type": "prose",
+      "text": "Even simple types have surprises. A signed 32-bit number ends at 2,147,483,647. In 2014 a video went past that many views and YouTube had to widen the counter. In C, overflow of a signed number is undefined, so a compiler may assume that it never happens and remove a check that you wrote (#/computing/compilers/optimisation). And 0.1 + 0.2 is not 0.3, since tenths have no finite form in base two."
+    },
+    {
+      "type": "problem",
+      "title": "A type",
+      "text": "What is the most general type of fn f => fn x => fn y => f y x?",
+      "solution": [],
+      "answer": "(a -> b -> c) -> b -> a -> c. It swaps two arguments."
+    },
+    {
+      "type": "problem",
+      "title": "How many?",
+      "text": "Apart from endless loops and errors, how many different functions have the type a -> a, for any a? And a -> a -> a?",
+      "solution": [],
+      "hint": "The function cannot look at its argument.",
+      "answer": "One, the identity. And two: return the first or the second."
+    },
+    {
+      "type": "problem",
+      "title": "Which way?",
+      "text": "A function that expects a box from which it can take animals gets a box of cats. A function that expects a box into which it can put cats gets a box for animals. Which is safe?",
+      "solution": [],
+      "answer": "Both. Reading goes with the subtype, writing against it."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Milner, R. (1978), A theory of type polymorphism in programming, J. Comput. Syst. Sci. 17, 348; Pierce, B. C. (2002), Types and Programming Languages; Wadler, P. (2015), Propositions as types, CACM 58(12), 75; Hoare, C. A. R. (2009), Null references: the billion dollar mistake, QCon London; Jung, R. et al. (2018), RustBelt, POPL; Wadler, P. (1989), Theorems for free!, FPCA '89."
+    }
+  ]
+}

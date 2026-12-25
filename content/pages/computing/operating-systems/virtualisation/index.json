@@ -1,0 +1,234 @@
+{
+  "title": "Virtualisation",
+  "intro": "An operating system believes that it owns the machine. If you can keep up that belief for one, you can do it for thirty at once on the same hardware, stop one in the middle of a sentence, send it across the network, and let it go on elsewhere. The cloud is built on this deception.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is needed"
+    },
+    {
+      "type": "prose",
+      "text": "Popek and Goldberg wrote down in 1974 what a virtual machine monitor, now called hypervisor, must do: programs run as on the real machine, nearly as fast, and the monitor stays in control. They also found when it is easy. Call an instruction sensitive if it shows or changes who is in control. If each sensitive instruction causes a trap in user mode, simply run the guest's kernel in user mode, and act out for it whatever it traps on."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Machine:\n    \"\"\"The real one. In user mode, privileged instructions trap.\"\"\"\n    def __init__(self): self.interrupts, self.kernel = True, True\nclass Hypervisor:\n    def __init__(self, hw): self.hw, self.guests, self.log = hw, {}, []\n    def add(self, name): self.guests[name] = {\"interrupts\": True, \"kernel\": True}\n    def run(self, name, program):\n        g = self.guests[name]; self.hw.kernel = False                 # the guest's kernel gets user mode\n        for op in program:\n            if op in (\"cli\", \"sti\") and not self.hw.kernel:           # trap: do it to the copy, not to the machine\n                g[\"interrupts\"] = op == \"sti\"; self.log.append((name, op))\n        self.hw.kernel = True\nhw = Machine(); h = Hypervisor(hw); h.add(\"A\"); h.add(\"B\")\nh.run(\"A\", [\"add\", \"cli\", \"add\"]); h.run(\"B\", [\"add\"])\nprint(\"A believes interrupts are\", \"on\" if h.guests[\"A\"][\"interrupts\"] else \"off\")\nprint(\"B believes interrupts are\", \"on\" if h.guests[\"B\"][\"interrupts\"] else \"off\")\nprint(\"on the real machine they are\", \"on\" if hw.interrupts else \"off\")"
+    },
+    {
+      "type": "prose",
+      "text": "The PC did not meet the condition: 17 instructions were sensitive and did not trap. They silently did something else. So for years it was held to be impossible. VMware showed in 1999 how to do it all the same, by translating the guest's kernel code while it ran, and replacing the bad instructions."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Help from the processor"
+    },
+    {
+      "type": "prose",
+      "text": "In 2005 and 2006 Intel and AMD added what was missing: a new mode for guests. In it, a guest's kernel runs directly, and certain events lead out to the hypervisor. Such an exit costs about a microsecond, so the aim is to have few."
+    },
+    {
+      "type": "prose",
+      "text": "Memory needs a second translation: guest address to what the guest thinks is real, and from there to what is real. The hardware walks both trees. In the worst case a miss costs"
+    },
+    {
+      "type": "math",
+      "tex": "(4 + 1)(4 + 1) - 1 = 24",
+      "caption": "memory accesses in place of 4. Huge pages help here even more."
+    },
+    {
+      "type": "prose",
+      "text": "For devices, imitating a real network card means an exit for each register. It is better if the guest knows that it is a guest and speaks to a simple made-up device through shared memory (virtio). Or give it a real one directly, guarded by a table that says which memory the device may touch."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What leaving the guest costs",
+        "params": [
+          {
+            "key": "cost",
+            "label": "one exit (µs)",
+            "control": "range",
+            "min": 0.5,
+            "max": 10,
+            "step": 0.1,
+            "default": 1.2
+          },
+          {
+            "key": "n",
+            "label": "your guest (exits a second, power of ten)",
+            "control": "range",
+            "min": 2,
+            "max": 7,
+            "step": 0.1,
+            "default": 4
+          },
+          {
+            "key": "batch",
+            "label": "requests handled in each exit",
+            "control": "range",
+            "min": 1,
+            "max": 64,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "vm-exits",
+          "xLabel": "exits a second (power of ten)",
+          "yLabel": "speed left (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "What it is",
+        "Examples"
+      ],
+      "rows": [
+        [
+          "Type 1",
+          "The hypervisor is the lowest system",
+          "Xen, VMware ESXi, Hyper-V"
+        ],
+        [
+          "Type 2",
+          "It is a program on an ordinary system",
+          "VirtualBox"
+        ],
+        [
+          "In between",
+          "Linux itself becomes a hypervisor",
+          "KVM, since 2007. Most of the cloud"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A live move works like this. Copy all memory while the machine runs. Copy again what has changed meanwhile, and again. When little is left, stop it, copy the rest, start it on the other side. The pause is a fraction of a second."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Containers"
+    },
+    {
+      "type": "prose",
+      "text": "If all guests run Linux, why have a Linux in each? A container is just a process, or a few, that the one kernel shows a smaller world."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/operating-systems/vm-container.svg",
+      "alt": "Two stacks. Left: hardware, hypervisor, and on it three guests, each with its own kernel, libraries and app. Right: hardware, one kernel, and on it three boxes with only libraries and app.",
+      "caption": "Virtual machines on the left, containers on the right."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Piece of the kernel",
+        "Limits"
+      ],
+      "rows": [
+        [
+          "Namespaces",
+          "What it sees: processes, files, network, users, its own number 1"
+        ],
+        [
+          "Control groups",
+          "How much it gets: processor, memory, disk"
+        ],
+        [
+          "Layered file system",
+          "Its files: shared read-only layers with one that can be written on top"
+        ],
+        [
+          "Seccomp, capabilities",
+          "What it may ask of the kernel"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Each piece existed before. In 2013 Docker joined them with a file format for images and one simple command, and changed how software is shipped. Kubernetes, from 2014, runs thousands of them over many machines."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "Virtual machine",
+        "Container"
+      ],
+      "rows": [
+        [
+          "Start",
+          "Seconds. Special light ones an eighth of a second",
+          "A tenth of a second or less"
+        ],
+        [
+          "Memory extra",
+          "Hundreds of MB, light ones 5 MB",
+          "A few MB"
+        ],
+        [
+          "May run another system",
+          "Yes",
+          "No, only the same kernel"
+        ],
+        [
+          "Wall between guests",
+          "Thin interface, few holes",
+          "The whole system call interface of the shared kernel"
+        ]
+      ]
+    },
+    {
+      "type": "callout",
+      "text": "A container is good order, not a strong prison. One hole in the kernel opens all of them. Cloud companies put each customer's containers into a small virtual machine (Firecracker, Kata), or a second kernel in user mode (gVisor)."
+    },
+    {
+      "type": "prose",
+      "text": "Even the thick wall has cracks. Guests share caches and guessing hardware, and can sometimes read each other's secrets by timing (#/computing/operating-systems/security-model). And you must trust the hypervisor. Newer processors can encrypt a guest's memory so that even the host cannot read it."
+    },
+    {
+      "type": "problem",
+      "title": "Walk",
+      "text": "How many memory accesses can a miss cost with five levels in both trees?",
+      "solution": [],
+      "answer": "(5 + 1)(5 + 1) − 1 = 35."
+    },
+    {
+      "type": "problem",
+      "title": "Sensitive",
+      "text": "A processor has an instruction that reads whether interrupts are on, and it works in user mode too. Why is that a problem?",
+      "solution": [],
+      "answer": "The guest's kernel, run in user mode, would read the state of the real machine, not of its own copy. It does not trap, so the hypervisor cannot correct it."
+    },
+    {
+      "type": "problem",
+      "title": "Which one?",
+      "text": "You want to (a) test a Windows program on Linux, (b) run forty small web services of your own, (c) run code that strangers upload. Container or virtual machine?",
+      "solution": [],
+      "answer": "(a) Virtual machine. (b) Containers. (c) At least a light virtual machine around each."
+    },
+    {
+      "type": "problem",
+      "title": "Moving",
+      "text": "A guest has 16 GB of memory and dirties 200 MB a second. The line moves 1 GB a second. How much must be copied in the third round?",
+      "solution": [
+        "First 16 s, in which 3.2 GB change. Second 3.2 s, 0.64 GB change."
+      ],
+      "answer": "0.64 GB. Each round is a fifth of the one before. If it dirtied memory faster than the line, it would never end."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Popek, G. J. & Goldberg, R. P. (1974), Formal requirements for virtualizable third generation architectures, CACM 17, 412; Bugnion, E., Nieh, J. & Tsafrir, D. (2017), Hardware and Software Support for Virtualization; Robin, J. S. & Irvine, C. E. (2000), Analysis of the Intel Pentium's ability to support a secure virtual machine monitor, USENIX Security; Agache, A. et al. (2020), Firecracker: lightweight virtualization for serverless applications, NSDI '20; Clark, C. et al. (2005), Live migration of virtual machines, NSDI '05."
+    }
+  ]
+}

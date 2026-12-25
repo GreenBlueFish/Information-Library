@@ -1,0 +1,318 @@
+{
+  "title": "IP and Routing",
+  "intro": "A router in the middle of the Internet has less than a hundred nanoseconds to decide where a packet goes next. It knows nothing of where the packet has been, nor of the rest of its way. It looks at the address, finds the best entry in a list of a million, sends it on and forgets it. Somehow, nearly always, it arrives.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Addresses"
+    },
+    {
+      "type": "prose",
+      "text": "An IPv4 address has 32 bits, written as four numbers. The first bits name the network, the rest the machine in it. The prefix length says how many: 192.168.1.0/24 leaves 8 bits, so 256 addresses. The first is the name of the network, the last means everyone. 254 are left for machines."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Cutting up an address block",
+        "params": [
+          {
+            "key": "p",
+            "label": "prefix length",
+            "control": "range",
+            "min": 24,
+            "max": 30,
+            "step": 1,
+            "default": 26
+          },
+          {
+            "key": "h",
+            "label": "your address: 192.168.1.",
+            "control": "range",
+            "min": 0,
+            "max": 255,
+            "step": 1,
+            "default": 77
+          }
+        ],
+        "config": {
+          "sim": "subnet-map",
+          "xLabel": "last number of the address",
+          "yLabel": "networks"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Block",
+        "Addresses",
+        "For"
+      ],
+      "rows": [
+        [
+          "10.0.0.0/8",
+          "16.8 million",
+          "Private"
+        ],
+        [
+          "172.16.0.0/12",
+          "1 million",
+          "Private"
+        ],
+        [
+          "192.168.0.0/16",
+          "65,536",
+          "Private, most homes"
+        ],
+        [
+          "100.64.0.0/10",
+          "4 million",
+          "Between a provider and its customers"
+        ],
+        [
+          "127.0.0.0/8",
+          "16.8 million",
+          "Yourself"
+        ],
+        [
+          "169.254.0.0/16",
+          "65,536",
+          "No address server was found"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The longest match"
+    },
+    {
+      "type": "prose",
+      "text": "A routing table is a list of prefixes, each with a next step. Several may fit. The longest wins, since it is the most precise. The entry 0.0.0.0/0 fits everything and is the default."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import ipaddress\nclass Router:\n    def __init__(self): self.root = {}\n    def add(self, prefix, step):\n        n = ipaddress.ip_network(prefix); t = self.root\n        for b in format(int(n.network_address), \"032b\")[:n.prefixlen]: t = t.setdefault(b, {})\n        t[\"step\"] = step\n    def find(self, address):\n        t, best = self.root, None\n        for b in format(int(ipaddress.ip_address(address)), \"032b\"):\n            best = t.get(\"step\", best)\n            if b not in t: return best\n            t = t[b]\n        return t.get(\"step\", best)\nr = Router()\nfor p, s in ((\"0.0.0.0/0\", \"provider\"), (\"10.0.0.0/8\", \"head office\"), (\"10.1.0.0/16\", \"Toronto\"), (\"10.1.2.0/24\", \"lab\")): r.add(p, s)\nfor a in (\"8.8.8.8\", \"10.9.9.9\", \"10.1.7.7\", \"10.1.2.3\"): print(\"%-9s goes to %s\" % (a, r.find(a)))\nprint(ipaddress.ip_address(\"192.168.1.77\") in ipaddress.ip_network(\"192.168.1.64/26\"))"
+    },
+    {
+      "type": "prose",
+      "text": "This is a trie (#/computing/algorithms/strings). Fast routers use special memory that compares all entries at the same moment."
+    },
+    {
+      "type": "prose",
+      "text": "Your computer has a small table of the same kind. Is the address in my own network? Then ask by ARP and send it directly. If not, send it to the router."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Lost packets do not live for ever"
+    },
+    {
+      "type": "prose",
+      "text": "Each packet carries a number, the time to live, and each router takes one off. At zero the packet is thrown away and a note goes back to the sender. The program traceroute turns this into a map: it sends packets with 1, 2, 3 … and collects the notes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How do routers learn?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Each router tells",
+        "Whom",
+        "Finds the way by",
+        "Example"
+      ],
+      "rows": [
+        [
+          "Link state",
+          "The state of its own links",
+          "All, by flooding",
+          "Dijkstra on its own full map (#/computing/algorithms/graph-algorithms)",
+          "OSPF, IS-IS"
+        ],
+        [
+          "Distance vector",
+          "Its distances to everywhere",
+          "Only its neighbours",
+          "Adding what they say to the cost of reaching them",
+          "RIP, Babel"
+        ],
+        [
+          "Path vector",
+          "The whole way to everywhere",
+          "Only its neighbours",
+          "Its own rules",
+          "BGP, between networks (#/computing/networking/bgp)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The second is simple and has a famous illness."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A link breaks",
+        "params": [
+          {
+            "key": "n",
+            "label": "routers in a row",
+            "control": "range",
+            "min": 3,
+            "max": 8,
+            "step": 1,
+            "default": 4
+          },
+          {
+            "key": "split",
+            "label": "rule",
+            "control": "select",
+            "options": [
+              "tell everyone everything",
+              "do not tell it back"
+            ],
+            "default": "tell everyone everything"
+          },
+          {
+            "key": "max",
+            "label": "infinity is",
+            "control": "range",
+            "min": 8,
+            "max": 32,
+            "step": 1,
+            "default": 16
+          }
+        ],
+        "config": {
+          "sim": "count-to-infinity",
+          "xLabel": "rounds of messages",
+          "yLabel": "distance to the lost network"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Router A was the only one with a link to the network, and it breaks. But its neighbour B says: I know a way, two steps. It does not say that the way leads through A. So A believes it and says three. Then B says four, and so on. Two cures: do not tell a neighbour a way that you learned from him, and call 16 infinite. With more routers in a circle even the first may fail. This is why path vectors carry the whole way."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The box that hides your home"
+    },
+    {
+      "type": "prose",
+      "text": "There are 4.3 billion IPv4 addresses, and the last free blocks were given out in 2011. So a home has one public address for all. The router rewrites each packet that leaves: its own address, a free port, and a note in a table. For the answer it looks up the note and rewrites it back."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/networking/nat.svg",
+      "alt": "A laptop and a phone with private addresses at the left, a router in the middle with a table of two rows, a server at the right. The packet from the laptop leaves the router with the public address and a new port.",
+      "caption": "Network address translation. The server sees one customer with two ports."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Nat:\n    def __init__(self, public): self.public, self.out, self.back, self.port = public, {}, {}, 40000\n    def leave(self, src, dst):\n        if src not in self.out: self.out[src] = self.port; self.back[self.port] = src; self.port += 1\n        return (self.public, self.out[src]), dst\n    def arrive(self, src, dst): return self.back.get(dst[1], \"nobody asked for this: thrown away\")\nn = Nat(\"203.0.113.5\")\nprint(n.leave((\"192.168.1.10\", 5000), (\"198.51.100.7\", 443)))\nprint(n.leave((\"192.168.1.11\", 5000), (\"198.51.100.7\", 443)))\nprint(n.arrive((\"198.51.100.7\", 443), (\"203.0.113.5\", 40001)))\nprint(n.arrive((\"198.51.100.99\", 1234), (\"203.0.113.5\", 40007)))"
+    },
+    {
+      "type": "prose",
+      "text": "The last line shows a side effect: nobody outside can begin a conversation. That is some protection, but it was never meant as a firewall. And it makes life hard for games, calls and home servers. Two people behind two such boxes must use a trick. A helper outside tells each of them the address and port that the other appears with, and both send at the same time. Each one's packet opens the way for the other's (hole punching)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Version six"
+    },
+    {
+      "type": "prose",
+      "text": "IPv6, specified in 1995 and again in 2017 (RFC 8200), has 128 bits: $3.4 \\cdot 10^{38}$ addresses."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Thing",
+        "IPv4",
+        "IPv6"
+      ],
+      "rows": [
+        [
+          "Written",
+          "192.0.2.1",
+          "2001:db8::1. A double colon stands for as many zeros as needed"
+        ],
+        [
+          "A home gets",
+          "One address",
+          "A /56 or so: 256 networks with $2^{64}$ addresses each"
+        ],
+        [
+          "Header",
+          "20 bytes and more",
+          "40 bytes, fixed, no checksum"
+        ],
+        [
+          "Who cuts large packets",
+          "Routers may",
+          "Only the sender"
+        ],
+        [
+          "How you get an address",
+          "DHCP",
+          "The router announces the prefix, you add the rest"
+        ],
+        [
+          "NAT",
+          "Nearly always",
+          "Not needed. A firewall still is"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The two do not talk to each other, which is why the change takes so long. On 28 March 2026, for the first time, more than half of Google's users came by IPv6. It was one day, and others measured 40 to 43% at that time. Many mobile networks have only IPv6 inside and translate at the edge."
+    },
+    {
+      "type": "problem",
+      "title": "Cutting",
+      "text": "You have 192.168.10.0/24 and need networks for 100, 50 and 20 machines. Which prefixes?",
+      "solution": [],
+      "hint": "Round each up to a power of two, with two addresses extra. Begin with the largest.",
+      "answer": "192.168.10.0/25 (126 machines), 192.168.10.128/26 (62), 192.168.10.192/27 (30). A /27 is left over."
+    },
+    {
+      "type": "problem",
+      "title": "Neighbours",
+      "text": "What is the network, and the last address, of 172.20.45.200/21?",
+      "solution": [
+        "/21 leaves 11 bits: blocks of 8 in the third number. 45 lies in 40 to 47."
+      ],
+      "answer": "172.20.40.0, and 172.20.47.255."
+    },
+    {
+      "type": "problem",
+      "title": "Joining",
+      "text": "Which one prefix covers 10.4.0.0/16 to 10.7.0.0/16 exactly?",
+      "solution": [],
+      "answer": "10.4.0.0/14."
+    },
+    {
+      "type": "problem",
+      "title": "How many?",
+      "text": "One public address has 65,536 ports. About how many homes with 500 connections each can share it, if each connection needs a port of its own?",
+      "solution": [],
+      "answer": "About 130. In fact more, since the same port can be used again towards a different server."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Postel, J. (1981), RFC 791: Internet Protocol; Fuller, V. & Li, T. (2006), RFC 4632: Classless Inter-domain Routing; Deering, S. & Hinden, R. (2017), RFC 8200: IPv6; Srisuresh, P. & Egevang, K. (2001), RFC 3022: Traditional NAT; Moy, J. (1998), RFC 2328: OSPF Version 2; Internet Society Pulse (2026), 18 years later IPv6 reaches majority; APNIC Blog (28 April 2026), Google hits 50% IPv6."
+    }
+  ]
+}

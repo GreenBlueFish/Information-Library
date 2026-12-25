@@ -1,0 +1,263 @@
+{
+  "title": "Input, Output and Drivers",
+  "intro": "If one step of the processor took a second, a read from an SSD would take a day or two, and a packet to Europe and back about ten years. The art of input and output is not in the moving of data. It is in what to do while you wait.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How long things take"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Thing",
+        "Time",
+        "If one step were a second"
+      ],
+      "rows": [
+        [
+          "One step at 4 GHz",
+          "0.25 ns",
+          "1 s"
+        ],
+        [
+          "Main memory",
+          "80 ns",
+          "5 minutes"
+        ],
+        [
+          "System call",
+          "200 ns",
+          "13 minutes"
+        ],
+        [
+          "Fast SSD, one read",
+          "50 µs",
+          "2.3 days"
+        ],
+        [
+          "Spinning disk, one read",
+          "8 ms",
+          "1 year"
+        ],
+        [
+          "Waterloo to Frankfurt and back",
+          "100 ms",
+          "13 years"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Talking to a device"
+    },
+    {
+      "type": "prose",
+      "text": "A device shows itself as a few addresses, its registers. Writing there gives an order, reading tells the state. How does the processor learn that the device is done?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "How",
+        "When it is right"
+      ],
+      "rows": [
+        [
+          "Polling",
+          "Look again and again",
+          "The answer comes within a few microseconds, or things come without a pause"
+        ],
+        [
+          "Interrupt",
+          "The device pulls a line, the processor drops everything",
+          "The wait is long, or events are rare"
+        ],
+        [
+          "Both",
+          "An interrupt for the first, then poll while more is there",
+          "Network cards. In Linux it is called NAPI"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "At ten million packets a second, one interrupt for each would leave no time for anything else. This is called livelock: the machine is fully busy with being told that there is work."
+    },
+    {
+      "type": "prose",
+      "text": "For the data itself the processor is too precious. The driver writes a list of addresses into memory, and the device fetches and stores by itself: direct memory access (#/electronics/communication-protocols/pcie)."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/operating-systems/io-path.svg",
+      "alt": "Two columns, processor and device, with time running down. The program calls read, the driver fills a request and rings the bell, the thread sleeps while another runs, the device copies data into memory, sends an interrupt, the handler wakes the thread and read returns.",
+      "caption": "One read. In the middle, the processor does something else."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two halves"
+    },
+    {
+      "type": "prose",
+      "text": "While an interrupt is being handled, others may have to wait. So the first half does only what cannot wait: tell the device that it was heard, note the event, leave. The rest is done soon after by an ordinary kernel thread that may be interrupted."
+    },
+    {
+      "type": "prose",
+      "text": "A driver is the piece of the kernel that knows one kind of device. It fills in a table of functions (open, read, write, and so on), and the rest of the kernel calls through this table. Drivers make up the largest part of Linux, more than half of its lines, and contain most of its bugs. That is one reason to write new ones in Rust."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Waiting for ten thousand"
+    },
+    {
+      "type": "prose",
+      "text": "A server with ten thousand open connections cannot give each a thread that sleeps in read. (It could today, but in 1999, when Dan Kegel wrote about it, it could not.) There are three answers."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "You ask",
+        "Linux"
+      ],
+      "rows": [
+        [
+          "Ready",
+          "Which of these can be read now?",
+          "poll, better epoll. Then read yourself"
+        ],
+        [
+          "Done",
+          "Please read this, and tell me when it is there",
+          "$io_{uring}$ since 2019"
+        ],
+        [
+          "Threads that cost nothing",
+          "Nothing changes for you",
+          "A language runtime does it below"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import selectors, socket\nsel, log = selectors.DefaultSelector(), []\ndef accept(s):\n    c, _ = s.accept(); c.setblocking(False); sel.register(c, selectors.EVENT_READ, echo)\ndef echo(c):\n    data = c.recv(1000)\n    if data: c.send(data.upper())\n    else: sel.unregister(c); c.close()\nserver = socket.create_server((\"127.0.0.1\", 0), backlog=128); server.setblocking(False)\nsel.register(server, selectors.EVENT_READ, accept)\ndef turn():                                               # one thread, one loop, any number of connections\n    while events := sel.select(timeout=0.05):\n        for key, _ in events: key.data(key.fileobj)\nclients = [socket.create_connection(server.getsockname()) for _ in range(100)]\nturn()\nfor i, c in enumerate(clients): c.send(b\"hello %d\" % i)\nturn()\nprint({c.recv(100).split()[0] for c in clients}, \"from\", len(clients), \"connections and one thread\")"
+    },
+    {
+      "type": "prose",
+      "text": "This loop is the heart of nginx, Node.js and Redis. Its weakness: if one handler computes for a second, everyone waits."
+    },
+    {
+      "type": "prose",
+      "text": "With $io_{uring}$ the program writes requests into one ring in shared memory, and the kernel writes answers into another. Many requests need only one system call, or none. It is fast, and has had so many security holes that Google switched it off for most programs on its phones and servers."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Queues"
+    },
+    {
+      "type": "prose",
+      "text": "Why does a disk that is 95% busy feel ten times slower than one at 50%?"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Waiting at a busy device",
+        "params": [
+          {
+            "key": "s",
+            "label": "the work itself (ms)",
+            "control": "range",
+            "min": 0.1,
+            "max": 10,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "v",
+            "label": "kind of work",
+            "control": "select",
+            "options": [
+              "all alike",
+              "random",
+              "a few very long"
+            ],
+            "default": "random"
+          },
+          {
+            "key": "at",
+            "label": "your load (%)",
+            "control": "range",
+            "min": 5,
+            "max": 98,
+            "step": 1,
+            "default": 80
+          }
+        ],
+        "config": {
+          "sim": "queue-delay",
+          "xLabel": "how busy (%)",
+          "yLabel": "time for one request (ms)",
+          "yMin": -1.5,
+          "yMax": 42.0
+        }
+      }
+    },
+    {
+      "type": "math",
+      "tex": "T = S\\left(1 + \\frac{\\rho}{1-\\rho} \\cdot \\frac{1 + C^2}{2}\\right)",
+      "caption": "One server, requests at random. ρ is how busy it is, C the spread of the service times."
+    },
+    {
+      "type": "prose",
+      "text": "At 50% a random request takes twice its own time, at 90% ten times, at 99% a hundred times. And if a few requests are very long, all suffer. So do not plan for full use of anything that people wait for."
+    },
+    {
+      "type": "prose",
+      "text": "Little's law holds for any queue at all: the number inside equals the rate of arrival times the time each stays. If an SSD needs 80 µs for a read and you want 400,000 reads a second, 32 must be under way at once."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Order"
+    },
+    {
+      "type": "prose",
+      "text": "A spinning disk loses most of its time moving its arm. So requests are sorted to go along with it, like a lift. SSDs have no arm. For them Linux often does not sort at all, and only makes sure that a large copy in the background does not push aside the program you are looking at."
+    },
+    {
+      "type": "problem",
+      "title": "Little",
+      "text": "A web server handles 2000 requests a second, and each takes 50 ms. How many are inside at once?",
+      "solution": [],
+      "answer": "100."
+    },
+    {
+      "type": "problem",
+      "title": "Which way?",
+      "text": "A network card receives 5 million packets a second. Handling one interrupt costs 1 µs. What happens?",
+      "solution": [],
+      "answer": "Five seconds of work each second. The core is overwhelmed before it has looked at one packet. Take many packets for each interrupt, spread them over cores, or poll."
+    },
+    {
+      "type": "problem",
+      "title": "Two or one",
+      "text": "One disk serves requests in 5 ms on average, and 150 come each second. How long does each take? And if the disk is replaced by one twice as fast?",
+      "solution": [
+        "Busy 75%: 5 / (1 − 0.75) = 20 ms.",
+        "Busy 37.5%: 2.5 / 0.625 = 4 ms."
+      ],
+      "answer": "20 ms and 4 ms. Twice as fast is five times better."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Corbet, J., Rubini, A. & Kroah-Hartman, G. (2005), Linux Device Drivers, 3rd ed.; Mogul, J. C. & Ramakrishnan, K. K. (1997), Eliminating receive livelock in an interrupt-driven kernel, ACM TOCS 15, 217; Kegel, D. (1999), The C10K problem; Axboe, J. (2019), Efficient IO with io_uring; Harchol-Balter, M. (2013), Performance Modeling and Design of Computer Systems; Google Security Blog (2023), Learnings from kCTF VRP's 42 Linux kernel exploits submissions."
+    }
+  ]
+}

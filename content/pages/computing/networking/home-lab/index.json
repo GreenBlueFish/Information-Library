@@ -1,0 +1,305 @@
+{
+  "title": "Home Lab",
+  "intro": "You learn networks by breaking one. A used office computer, a switch that understands VLANs and an old router with open firmware cost less than a textbook together. Then you have a network with everything on these pages in it, and nobody complains when you pull the wrong cable, except those you live with.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A plan"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/networking/homelab.svg",
+      "alt": "The Internet at the left, a router with firewall, a managed switch. From the switch lines to a server, a desktop, and an access point with three network names. Coloured areas: trusted, things, guests, lab.",
+      "caption": "One router, one switch, one access point, four separate networks."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Network",
+        "VLAN",
+        "Addresses",
+        "May reach"
+      ],
+      "rows": [
+        [
+          "Trusted: your computers and phones",
+          "10",
+          "192.168.10.0/24",
+          "Everything"
+        ],
+        [
+          "Things: cameras, bulbs, televisions",
+          "20",
+          "192.168.20.0/24",
+          "Only the Internet, and only where needed"
+        ],
+        [
+          "Guests",
+          "30",
+          "192.168.30.0/24",
+          "Only the Internet"
+        ],
+        [
+          "Lab",
+          "40",
+          "192.168.40.0/24",
+          "Nothing, unless you open it"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Why separate? A cheap camera may never get an update. If someone takes it over, he should find nothing beside it. Rules in a firewall are read from top to bottom, and the last one says no."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import ipaddress\nNETS = {\"trusted\": \"192.168.10.0/24\", \"things\": \"192.168.20.0/24\", \"guests\": \"192.168.30.0/24\", \"lab\": \"192.168.40.0/24\"}\nRULES = [(\"trusted\", \"any\", \"any\", \"yes\"), (\"things\", \"trusted\", \"any\", \"no\"), (\"things\", \"internet\", 443, \"yes\"), (\"things\", \"internet\", 123, \"yes\"),\n         (\"guests\", \"internet\", \"any\", \"yes\"), (\"any\", \"any\", \"any\", \"no\")]\ndef zone(a): return next((n for n, p in NETS.items() if ipaddress.ip_address(a) in ipaddress.ip_network(p)), \"internet\")\ndef allowed(src, dst, port):\n    for i, (s, d, p, answer) in enumerate(RULES, 1):\n        if s in (\"any\", zone(src)) and d in (\"any\", zone(dst)) and p in (\"any\", port): return \"%-3s (rule %d, %s to %s)\" % (answer, i, zone(src), zone(dst))\nfor q in ((\"192.168.10.5\", \"192.168.20.9\", 80), (\"192.168.20.9\", \"192.168.10.5\", 22), (\"192.168.20.9\", \"52.1.2.3\", 443), (\"192.168.20.9\", \"52.1.2.3\", 25), (\"203.0.113.9\", \"192.168.40.2\", 22)): print(q, allowed(*q))"
+    },
+    {
+      "type": "prose",
+      "text": "Answers to conversations that were allowed must of course come back. The firewall remembers them (stateful)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What to run"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Service",
+        "Teaches",
+        "For instance"
+      ],
+      "rows": [
+        [
+          "Router and firewall",
+          "Routing, NAT, rules",
+          "OpenWrt on an old router, OPNsense on a small PC"
+        ],
+        [
+          "Your own DNS",
+          "Records, caches. Blocks advertising for all devices",
+          "Pi-hole, AdGuard Home, Unbound"
+        ],
+        [
+          "A way in from outside",
+          "Keys, tunnels",
+          "WireGuard"
+        ],
+        [
+          "A reverse proxy",
+          "HTTP, TLS, certificates",
+          "Caddy, nginx"
+        ],
+        [
+          "Watching",
+          "Rates, graphs, alarms",
+          "Prometheus and Grafana"
+        ],
+        [
+          "A network on paper",
+          "OSPF and BGP without hardware",
+          "containerlab with FRRouting, GNS3"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "On a single Linux machine you can build a whole network out of namespaces, the same thing containers are made of (#/computing/operating-systems/virtualisation):"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "ip netns add a                      # two empty machines\nip netns add b\nip link add va type veth peer name vb    # a cable with two ends\nip link set va netns a\nip link set vb netns b\nip -n a addr add 10.0.0.1/24 dev va\nip -n b addr add 10.0.0.2/24 dev vb\nip -n a link set va up\nip -n b link set vb up\nip netns exec a ping -c 3 10.0.0.2\nip netns exec a tc qdisc add dev va root netem delay 50ms loss 1%    # and now over a bad line"
+    },
+    {
+      "type": "prose",
+      "text": "You need to be root. When you delete the namespaces, all of it is gone."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The door from outside"
+    },
+    {
+      "type": "callout",
+      "text": "Do not open ports for remote desktops, cameras or control pages to the Internet. Within minutes strangers will knock. Put a VPN in front, and keep the machine behind it up to date."
+    },
+    {
+      "type": "prose",
+      "text": "WireGuard needs one UDP port and answers no one who does not know a key. So a scan does not see it. If your provider puts you behind a NAT of its own, you have no address to which anyone could connect. Then use IPv6, a small rented server as a meeting point, or a service that punches holes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The most useful setting"
+    },
+    {
+      "type": "prose",
+      "text": "Start a large upload and at the same time ping something. Does the time jump from 15 to 500 ms? Then the queue in your modem is too long."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Waiting behind your own upload",
+        "params": [
+          {
+            "key": "up",
+            "label": "upload (Mb/s)",
+            "control": "range",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "idle",
+            "label": "quiet line (ms)",
+            "control": "range",
+            "min": 5,
+            "max": 100,
+            "step": 5,
+            "default": 15
+          },
+          {
+            "key": "q",
+            "label": "your modem's queue (kB)",
+            "control": "range",
+            "min": 10,
+            "max": 2000,
+            "step": 10,
+            "default": 500
+          },
+          {
+            "key": "sqm",
+            "label": "smart queue",
+            "control": "select",
+            "options": [
+              "off",
+              "on"
+            ],
+            "default": "off"
+          }
+        ],
+        "config": {
+          "sim": "bufferbloat",
+          "xLabel": "queue in the modem (kB)",
+          "yLabel": "delay (ms)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Move the queue to your own router, where it can be managed: limit the speed to about 90% of the line, and switch on CAKE or $fq_{codel}$ (in OpenWrt: SQM). The large upload loses a tenth. Calls and games become smooth."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Looking"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "Tool"
+      ],
+      "rows": [
+        [
+          "Do I have an address, a route, a name server?",
+          "ip addr, ip route, resolvectl"
+        ],
+        [
+          "Does it answer? Which way does the packet go?",
+          "ping, mtr"
+        ],
+        [
+          "What does the DNS say, and who says it?",
+          "dig +trace name"
+        ],
+        [
+          "Is the port open?",
+          "nc -vz host 443"
+        ],
+        [
+          "Who is listening on this machine?",
+          "ss -tulpn"
+        ],
+        [
+          "How fast is the line itself?",
+          "iperf3 between two machines of your own"
+        ],
+        [
+          "What is really on the wire?",
+          "tcpdump, Wireshark"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Wireshark is the best teacher of all. Record while you open one page, then go through it line by line until you can explain each packet."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding a fault"
+    },
+    {
+      "type": "prose",
+      "text": "Work from the bottom up, and change one thing at a time."
+    },
+    {
+      "type": "list",
+      "items": [
+        "Is the light on? Does the link have the speed it should?",
+        "Do I have an address? 169.254 means that no server answered.",
+        "Can I reach the router? If not, it is the cable, the Wi-Fi or the VLAN.",
+        "Can I reach 1.1.1.1? If not, the router or the provider.",
+        "Can I look up a name? If not, DNS. It often is.",
+        "Does only one site fail? Then it is not you.",
+        "Does small work and large hang? The MTU."
+      ]
+    },
+    {
+      "type": "callout",
+      "text": "Scan and attack only what is yours, or what you have written leave for. In Canada unauthorised use of a computer is a crime, also if nothing was broken."
+    },
+    {
+      "type": "problem",
+      "title": "Addresses",
+      "text": "You want to split 192.168.40.0/24 into four equal networks for tests. Which are they, and how many machines fit in each?",
+      "solution": [],
+      "answer": "192.168.40.0, .64, .128 and .192, each /26. 62 machines each."
+    },
+    {
+      "type": "problem",
+      "title": "Queue",
+      "text": "The modem holds 256 kB, your upload is 5 Mb/s. How much delay does a full queue add?",
+      "solution": [
+        "256,000 · 8 / 5,000,000."
+      ],
+      "answer": "0.41 s."
+    },
+    {
+      "type": "problem",
+      "title": "Diagnosis",
+      "text": "You can ping 1.1.1.1 but no page loads. What do you try next?",
+      "solution": [],
+      "answer": "Look up a name, for instance with dig example.com, then dig @1.1.1.1 example.com. If only the second works, your configured name server is at fault."
+    },
+    {
+      "type": "problem",
+      "title": "A tunnel",
+      "text": "WireGuard adds 60 bytes over IPv4 and 80 over IPv6. Which MTU suits inside on a line with 1500?",
+      "solution": [],
+      "answer": "1440, or 1420 to be safe for both. The usual setting is 1420."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: OpenWrt documentation, SQM and VLAN; Donenfeld, J. A. (2017), WireGuard: next generation kernel network tunnel, NDSS; Høiland-Jørgensen, T. et al. (2018), RFC 8290: The FlowQueue-CoDel packet scheduler; Sanders, C. (2017), Practical Packet Analysis, 3rd ed.; Linux manual pages, ip-netns(8) and tc-netem(8); Criminal Code (Canada), section 342.1."
+    }
+  ]
+}

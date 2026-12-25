@@ -1,0 +1,220 @@
+{
+  "title": "Paradigms",
+  "intro": "All programming languages can compute the same things. That was settled in 1936, before there were computers. So why are there thousands of them? For the same reason that there are many kinds of notation in mathematics. A good one makes the right thought short, and the wrong one hard to write.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One problem, five ways"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "A program is",
+        "Languages"
+      ],
+      "rows": [
+        [
+          "Imperative",
+          "Orders that change memory",
+          "C, Go, Python"
+        ],
+        [
+          "Functional",
+          "Expressions with a value, and nothing changes",
+          "Haskell, OCaml, Elixir, Excel"
+        ],
+        [
+          "Object-oriented",
+          "Things that keep a state and answer messages",
+          "Smalltalk, Java, Ruby"
+        ],
+        [
+          "Logic",
+          "Facts and rules, and you ask questions",
+          "Prolog, Datalog"
+        ],
+        [
+          "Declarative for one field",
+          "What you want, not how",
+          "SQL, regular expressions, HTML"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Most languages in use today mix the first three."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Functions all the way down"
+    },
+    {
+      "type": "prose",
+      "text": "Alonzo Church found the smallest language of all in 1936, the lambda calculus. It has only names, functions of one argument, and calls. No numbers, no loops, no truth values. Yet they can all be built."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "zero, succ = (lambda f: lambda x: x), (lambda n: lambda f: lambda x: f(n(f)(x)))\nadd = lambda a: lambda b: lambda f: lambda x: a(f)(b(f)(x))\nmul = lambda a: lambda b: lambda f: a(b(f))\ntrue, false = (lambda a: lambda b: a), (lambda a: lambda b: b)\nis_zero = lambda n: n(lambda _: false)(true)\npair, first, second = (lambda a: lambda b: lambda s: s(a)(b)), (lambda p: p(true)), (lambda p: p(false))\npred = lambda n: first(n(lambda p: pair(second(p))(succ(second(p))))(pair(zero)(zero)))\nfix = lambda f: (lambda x: f(lambda v: x(x)(v)))(lambda x: f(lambda v: x(x)(v)))       # recursion without a name\nfact = fix(lambda self: lambda n: is_zero(n)(lambda _: succ(zero))(lambda _: mul(n)(self(pred(n))))(None))\nnumber = lambda n: n(lambda k: k + 1)(0)                                                # only to look at the result\nthree = succ(succ(succ(zero)))\nprint(number(add(three)(three)), number(mul(three)(three)), number(fact(succ(succ(three)))))"
+    },
+    {
+      "type": "prose",
+      "text": "The number three is the act of doing something three times. Turing showed in 1937 that this calculus and his machines compute exactly the same functions (#/math/logic/computability)."
+    },
+    {
+      "type": "prose",
+      "text": "What does the functional way bring in daily work? If a function depends only on its arguments and changes nothing, you can test it alone, run it on many cores, keep its results, and swap it for its value in your head. Reality needs change, so the art is to keep a pure core with a thin rim that reads and writes."
+    },
+    {
+      "type": "prose",
+      "text": "Laziness goes one step further: compute nothing until it is needed. Then endless lists are ordinary values."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from itertools import count, islice, takewhile\ndef sieve(xs):\n    p = next(xs); yield p\n    yield from sieve(x for x in xs if x % p)\nprint(list(islice(sieve(count(2)), 12)))\nfib = lambda a=0, b=1: (yield a) or (yield from fib(b, a + b))\nprint(sum(x for x in takewhile(lambda v: v < 4_000_000, fib()) if x % 2 == 0))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Objects"
+    },
+    {
+      "type": "prose",
+      "text": "Simula, written in Oslo in the 1960s to simulate ships and factories, joined data with the code that works on it. Alan Kay, who made up the word object-oriented for Smalltalk, said later that the big idea was messaging, not classes."
+    },
+    {
+      "type": "prose",
+      "text": "Two decompositions stand against each other. Say you have shapes and things to do with them."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "You add often",
+        "Good way",
+        "Why"
+      ],
+      "rows": [
+        [
+          "New kinds of shape",
+          "Objects",
+          "One new class, nothing else changes"
+        ],
+        [
+          "New operations",
+          "Functions over cases",
+          "One new function, nothing else changes"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "To make both easy at once is the expression problem, named by Philip Wadler in 1998. Traits and type classes come near a solution."
+    },
+    {
+      "type": "prose",
+      "text": "Inheritance has fallen from favour. It ties the child to the inside of the parent. Newer languages like Go and Rust have none. They build from parts, and describe by interfaces what a part can do."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Rules and questions"
+    },
+    {
+      "type": "prose",
+      "text": "In Prolog you say what is true, and the machine searches. The engine underneath is the same unification that finds types (#/computing/compilers/types), plus a search that backs up."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import itertools  # endless and lazy sequences\nfresh = itertools.count()\ndef val(t, s):\n    while isinstance(t, str) and t[0].isupper() and t in s: t = s[t]\n    return t\ndef unify(a, b, s):\n    a, b = val(a, s), val(b, s)\n    if a == b: return s\n    if isinstance(a, str) and a[0].isupper(): return {**s, a: b}\n    if isinstance(b, str) and b[0].isupper(): return {**s, b: a}\n    if isinstance(a, tuple) and isinstance(b, tuple) and len(a) == len(b):\n        for x, y in zip(a, b):\n            s = unify(x, y, s)\n            if s is None: return None\n        return s\ndef rename(t, k): return tuple(rename(x, k) for x in t) if isinstance(t, tuple) else t + \"_%d\" % k if t[0].isupper() else t\ndef solve(goals, s, rules):\n    if not goals: yield s; return\n    for head, *body in rules:\n        k = next(fresh); t = unify(goals[0], rename(head, k), s)\n        if t is not None: yield from solve([rename(b, k) for b in body] + goals[1:], t, rules)\nrules = [((\"parent\", \"anna\", \"ben\"),), ((\"parent\", \"ben\", \"carl\"),), ((\"parent\", \"ben\", \"dora\"),), ((\"parent\", \"dora\", \"emil\"),),\n         ((\"ancestor\", \"X\", \"Y\"), (\"parent\", \"X\", \"Y\")), ((\"ancestor\", \"X\", \"Y\"), (\"parent\", \"X\", \"Z\"), (\"ancestor\", \"Z\", \"Y\"))]\nprint(\"whose ancestor is anna?\", [val(\"Who\", s) for s in solve([(\"ancestor\", \"anna\", \"Who\")], {}, rules)])\nprint(\"who is emil's ancestor?\", [val(\"Who\", s) for s in solve([(\"ancestor\", \"Who\", \"emil\")], {}, rules)])"
+    },
+    {
+      "type": "prose",
+      "text": "Look at the last two lines. The same two rules answer both questions. A function has a direction, a relation has none. Its smaller cousin Datalog, which always ends, is used to analyse programs and to describe who may do what."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Many things at once"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Model",
+        "Idea",
+        "Where"
+      ],
+      "rows": [
+        [
+          "Threads and locks",
+          "Share memory, take turns",
+          "C, Java (#/computing/operating-systems/synchronisation)"
+        ],
+        [
+          "Channels",
+          "Do not share. Send values down a pipe",
+          "Go"
+        ],
+        [
+          "Actors",
+          "Each has a mailbox and its own state",
+          "Erlang, Elixir"
+        ],
+        [
+          "Async",
+          "One thread, tasks that give way when they wait",
+          "JavaScript, Python, Rust"
+        ],
+        [
+          "Transactions",
+          "Do it all or nothing, repeat on conflict",
+          "Haskell, databases"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Erlang was made at Ericsson for telephone exchanges. Its maxim is let it crash: a small process that fails is restarted by its supervisor in a known good state. That is often safer than trying to handle every error."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How to choose"
+    },
+    {
+      "type": "prose",
+      "text": "Take the language that your colleagues know and that has the libraries you need. For learning it is different. Learn one of each kind, since each changes how you think: C for the machine, Python for daily work, Haskell or OCaml for types and functions, Prolog for relations, a Lisp for programs that write programs. Alan Perlis put it this way: a language that does not affect the way you think about programming is not worth knowing."
+    },
+    {
+      "type": "problem",
+      "title": "By hand",
+      "text": "Reduce (λx. λy. x) a b.",
+      "solution": [
+        "First (λy. a) b, then a."
+      ],
+      "answer": "a. It is the value true: it picks the first of two."
+    },
+    {
+      "type": "problem",
+      "title": "Which way?",
+      "text": "You write a compiler, with a fixed set of node kinds and ever new passes over them. Objects or functions over cases?",
+      "solution": [],
+      "answer": "Functions over cases. This is why so many compilers were first written in ML or OCaml, the first one for Rust among them."
+    },
+    {
+      "type": "problem",
+      "title": "Pure?",
+      "text": "Which are pure: a function that sorts a list in place, one that returns a sorted copy, one that returns the time?",
+      "solution": [],
+      "answer": "Only the second."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Church, A. (1936), An unsolvable problem of elementary number theory, Am. J. Math. 58, 345; Backus, J. (1978), Can programming be liberated from the von Neumann style?, CACM 21, 613; Hughes, J. (1989), Why functional programming matters, Computer Journal 32, 98; Van Roy, P. & Haridi, S. (2004), Concepts, Techniques, and Models of Computer Programming; Armstrong, J. (2003), Making reliable distributed systems in the presence of software errors; Perlis, A. J. (1982), Epigrams on programming, SIGPLAN Notices 17(9), 7; Abelson, H. & Sussman, G. J. (1996), Structure and Interpretation of Computer Programs, 2nd ed."
+    }
+  ]
+}

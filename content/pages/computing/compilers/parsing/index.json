@@ -1,0 +1,217 @@
+{
+  "title": "Parsing",
+  "intro": "Time flies like an arrow. Fruit flies like a banana. The words alone do not tell what belongs to what. In a language for machines this must never happen, so its sentences have rules, and the parser's job is to find the one tree that fits.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Grammars"
+    },
+    {
+      "type": "prose",
+      "text": "A grammar says how a thing can be made of smaller things. Chomsky studied such rules for human languages in 1956, and Backus and Naur used them for ALGOL in 1960."
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "expr   : expr \"+\" term | expr \"-\" term | term\nterm   : term \"*\" factor | term \"/\" factor | factor\nfactor : number | name | \"(\" expr \")\""
+    },
+    {
+      "type": "prose",
+      "text": "Why three levels, when one would do? With expr: expr + expr | expr * expr | number, the text 2 + 3 * 4 has two trees, with values 14 and 20. Such a grammar is ambiguous. The three levels force times to bind more tightly than plus. And because expr stands on the left of its own rule, 10 - 4 - 3 becomes (10 - 4) - 3."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One text, different trees",
+        "params": [
+          {
+            "key": "text",
+            "label": "text",
+            "control": "select",
+            "options": [
+              "2 + 3 * 4",
+              "10 - 4 - 3",
+              "2 * 3 + 4 * 5",
+              "1 + 2 + 3 + 4",
+              "2 * 3 - 4 - 5"
+            ],
+            "default": "2 + 3 * 4"
+          },
+          {
+            "key": "rule",
+            "label": "rules",
+            "control": "select",
+            "options": [
+              "usual",
+              "plus binds tighter",
+              "all alike, from the left",
+              "all alike, from the right"
+            ],
+            "default": "usual"
+          }
+        ],
+        "config": {
+          "sim": "parse-tree",
+          "xLabel": "place in the text",
+          "yLabel": "depth"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The dot below a sign is a number. Read from the bottom: what is deepest is done first. The value is in the legend."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Property",
+        "Decides",
+        "Example"
+      ],
+      "rows": [
+        [
+          "Precedence",
+          "Which of two different signs binds more tightly",
+          "* before +"
+        ],
+        [
+          "Associativity",
+          "Which of two equal ones is done first",
+          "- from the left, powers from the right"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "By hand: one function for each rule"
+    },
+    {
+      "type": "prose",
+      "text": "The method that most real compilers use is also the simplest to understand. Each rule becomes a function that eats its part of the text and returns a tree. One must only remove rules that begin with themselves, or the function would call itself for ever. Pratt found in 1973 that all levels of operators fit into one small loop, with a table of strengths."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import re\nLEFT = {\"+\": 1, \"-\": 1, \"*\": 2, \"/\": 2, \"^\": 4}\ndef parse(text):\n    toks = re.findall(r\"\\d+|[A-Za-z]\\w*|\\S\", text) + [\"end\"]; at = 0\n    def take(want=None):\n        nonlocal at\n        if want and toks[at] != want: raise SyntaxError(\"I expected %s but found %s\" % (want, toks[at]))\n        at += 1; return toks[at - 1]\n    def expr(least=0):\n        t = take()\n        if t == \"(\": left = expr(); take(\")\")\n        elif t == \"-\": left = (\"neg\", expr(3))\n        elif t.isdigit(): left = int(t)\n        elif t.isidentifier() and t != \"end\": left = t\n        else: raise SyntaxError(\"a value cannot begin with \" + t)\n        while toks[at] in LEFT and LEFT[toks[at]] > least:\n            op = take(); left = (op, left, expr(LEFT[op] - (op == \"^\")))\n        return left\n    tree = expr(); take(\"end\"); return tree\ndef show(t): return str(t) if not isinstance(t, tuple) else \"(-%s)\" % show(t[1]) if t[0] == \"neg\" else \"(%s%s%s)\" % (show(t[1]), t[0], show(t[2]))\nfor s in (\"1 + 2 * 3 - 4\", \"10 - 4 - 3\", \"2 ^ 3 ^ 2\", \"-x ^ 2 * (y + 1)\"): print(\"%-18s %s\" % (s, show(parse(s))))\nfor s in (\"(1 + 2\", \"1 + * 2\"):\n    try: parse(s)\n    except SyntaxError as e: print(\"%-18s %s\" % (s, e))"
+    },
+    {
+      "type": "prose",
+      "text": "The call expr(least) means: read an expression, but stop before any operator that is not stronger than least. For powers one asks for a little less than its own strength, so that they group from the right."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "By machine"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Reads",
+        "Decides",
+        "Used by"
+      ],
+      "rows": [
+        [
+          "LL, recursive descent",
+          "From the left, builds from the top",
+          "By the next token or a few",
+          "GCC, Clang, Go, V8, most new ones"
+        ],
+        [
+          "LR, LALR",
+          "From the left, builds from the bottom",
+          "When a whole rule has been seen",
+          "yacc, Bison. PostgreSQL, Ruby until lately"
+        ],
+        [
+          "PEG",
+          "From the top, ordered choices, remembers results",
+          "The first that fits",
+          "Python since 3.9"
+        ],
+        [
+          "Earley, CYK, GLR",
+          "Any grammar at all",
+          "Keeps all possibilities. Up to $n^3$",
+          "Human languages, editors"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "An LR parser keeps a stack and does one of two things: shift the next token onto it, or reduce the top of the stack to the left side of a rule. Knuth showed in 1965 that this can be steered by a finite table, in linear time, for every grammar that can be read from the left without guessing."
+    },
+    {
+      "type": "prose",
+      "text": "Where a grammar leaves two choices, the tool complains of a conflict. The classic is the dangling else: in if a then if b then x else y, to which if does the else belong? Nearly all languages say: to the nearest."
+    },
+    {
+      "type": "prose",
+      "text": "How hard is parsing in general? Leslie Valiant proved in 1975 that any context-free grammar can be parsed as fast as Boolean matrices can be multiplied. That is of theoretical interest. For the grammars people design, it is linear."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The tree"
+    },
+    {
+      "type": "prose",
+      "text": "The parser throws away brackets, commas and semicolons. What is left is the abstract syntax tree. In Python you can look at it."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import ast\nt = ast.parse(\"total = price * (1 + tax)\").body[0]\nprint(ast.dump(t.value))\nclass Swap(ast.NodeTransformer):\n    def visit_Mult(self, n): return ast.Add()\n    def visit_Add(self, n): return ast.Mult()\nprint(ast.unparse(Swap().visit(t)))"
+    },
+    {
+      "type": "prose",
+      "text": "Tools that format, search or rewrite code all work on such trees."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Errors"
+    },
+    {
+      "type": "prose",
+      "text": "Half the time a compiler is run, the program is wrong. So what the parser does with bad input matters more than what it does with good. It should say where, what it saw and what it expected, and then go on, to find more. A common way is to skip forward to a safe place, such as the next semicolon, and to continue from there. Editors need even more: they must build a sensible tree for a file in which you are just typing. Tree-sitter and similar tools do it, and re-read only what has changed."
+    },
+    {
+      "type": "problem",
+      "title": "Two trees",
+      "text": "How many trees has 1 - 2 - 3 - 4 if the grammar is only expr: expr - expr | number?",
+      "solution": [],
+      "hint": "Which minus is done last? Count for each.",
+      "answer": "5. The numbers go 1, 2, 5, 14, 42: the Catalan numbers."
+    },
+    {
+      "type": "problem",
+      "title": "Powers",
+      "text": "What is 2 ^ 3 ^ 2, grouped from the right and from the left?",
+      "solution": [],
+      "answer": "512 and 64."
+    },
+    {
+      "type": "problem",
+      "title": "Brackets",
+      "text": "Write a grammar for all correct texts of ( ) and [ ].",
+      "solution": [],
+      "answer": "S : nothing | \"(\" S \")\" S | \"[\" S \"]\" S. It has exactly one tree for each text."
+    },
+    {
+      "type": "problem",
+      "title": "A loop",
+      "text": "Why does a function for expr: expr \"+\" term | term never end, and how do you write it instead?",
+      "solution": [],
+      "answer": "It calls itself before reading anything. Write: read a term, then while the next token is +, read another and join it on the left."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Knuth, D. E. (1965), On the translation of languages from left to right, Information and Control 8, 607; Pratt, V. R. (1973), Top down operator precedence, POPL; Valiant, L. G. (1975), General context-free recognition in less than cubic time, J. Comput. Syst. Sci. 10, 308; Ford, B. (2004), Parsing expression grammars, POPL; van Rossum, G., Galindo, P. & Nikolaou, L. (2020), PEP 617: New PEG parser for CPython; Nystrom, R. (2021), Crafting Interpreters, ch. 6 and 17."
+    }
+  ]
+}

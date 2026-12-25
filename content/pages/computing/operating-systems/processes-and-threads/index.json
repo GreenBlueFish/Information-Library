@@ -1,0 +1,190 @@
+{
+  "title": "Processes and Threads",
+  "intro": "A program is a file, as dead as a recipe in a drawer. A process is the cooking: an address space, open files, a place in the code, an owner. The same recipe can be cooked five times at once in five kitchens, and one kitchen can have several cooks.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What belongs to a process"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Thing",
+        "Why"
+      ],
+      "rows": [
+        [
+          "An address space",
+          "Its own view of memory"
+        ],
+        [
+          "One or more threads",
+          "Each with registers, a stack and a place in the code"
+        ],
+        [
+          "Open files",
+          "The table of descriptors"
+        ],
+        [
+          "An identity",
+          "A number, a parent, an owner, a working directory"
+        ],
+        [
+          "Limits and counts",
+          "Time used, memory allowed"
+        ]
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/operating-systems/address-space.svg",
+      "alt": "A tall column of memory. From the bottom: code, constants, global data, the heap growing upward, a wide gap with shared libraries, the stack growing downward, and at the very top the kernel, out of reach.",
+      "caption": "The memory of one process. Addresses grow upward."
+    },
+    {
+      "type": "prose",
+      "text": "The stack holds what functions need while they run and gives it back by itself. The heap holds what must live longer. They grow towards each other, though with 47 bits of address nobody expects them to meet."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "States"
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/operating-systems/states.svg",
+      "alt": "Three circles: ready, running, waiting. Arrows: the scheduler picks from ready to running, time is up from running to ready, asks for something slow from running to waiting, it has arrived from waiting to ready. A start arrow leads to ready and an end arrow leaves running.",
+      "caption": "A thread moves between three states."
+    },
+    {
+      "type": "prose",
+      "text": "On a quiet laptop nearly all of the several hundred processes are waiting. They cost memory but no time."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Birth: fork and exec"
+    },
+    {
+      "type": "prose",
+      "text": "Unix makes a new process in two steps that look odd at first. The call fork copies the caller. Afterwards there are two processes, at the same line, that differ only in what fork returned: the child gets 0, the parent the child's number. The call exec then replaces the program in the present process by another."
+    },
+    {
+      "type": "prose",
+      "text": "Copying everything only to throw it away sounds wasteful. In fact nothing is copied: both share all pages, marked read-only, and a page is copied only when one of them writes to it (copy on write, see #/computing/operating-systems/virtual-memory)."
+    },
+    {
+      "type": "prose",
+      "text": "Why two steps? Because between them the child, still running your code, can rearrange its files. That is all a shell needs for redirection and pipes."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import os, sys, shlex\ndef run(line):\n    \"\"\"A tiny shell: programs, | pipes and > files.\"\"\"\n    stages, source, kids = [shlex.split(s) for s in line.split(\"|\")], None, []\n    for i, words in enumerate(stages):\n        out = None\n        if \">\" in words: k = words.index(\">\"); out, words = words[k + 1], words[:k]\n        pipe = os.pipe() if i + 1 < len(stages) else None\n        pid = os.fork()\n        if pid == 0:                                   # the child: arrange files, then become the program\n            if source is not None: os.dup2(source, 0)\n            if pipe: os.dup2(pipe[1], 1)\n            if out: os.dup2(os.open(out, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o644), 1)\n            for fd in range(3, 20):\n                try: os.close(fd)\n                except OSError: pass\n            try: os.execvp(words[0], words)\n            except FileNotFoundError: os._exit(127)\n        kids.append(pid)\n        if source is not None: os.close(source)\n        if pipe: os.close(pipe[1]); source = pipe[0]\n    return [os.waitstatus_to_exitcode(os.waitpid(k, 0)[1]) for k in kids]\nsys.stdout.flush()\nprint(run(\"printf 'pear\\\\napple\\\\nfig\\\\napple\\\\n' | sort | uniq -c\"))\nprint(run(\"echo saved > /tmp/out.txt\"), open(\"/tmp/out.txt\").read().strip())\nprint(run(\"nosuchprogram\"))"
+    },
+    {
+      "type": "prose",
+      "text": "It runs on Linux and Mac. A process that has ended leaves its result behind until the parent asks (wait). Until then it is called a zombie. If the parent dies first, process 1 adopts the child and does the asking."
+    },
+    {
+      "type": "prose",
+      "text": "Windows has no fork. It creates a process in one call with ten parameters. A good case has been made that fork, too, has outlived its time: it is slow for large processes and mixes badly with threads (Baumann and others, 2019)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Threads"
+    },
+    {
+      "type": "prose",
+      "text": "Threads of one process share the memory and the files. Each has its own stack and registers."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "Processes",
+        "Threads"
+      ],
+      "rows": [
+        [
+          "Do they share memory?",
+          "Only if they ask for it",
+          "All of it"
+        ],
+        [
+          "A crash",
+          "Takes down one",
+          "Takes down all"
+        ],
+        [
+          "To create",
+          "Some hundred microseconds",
+          "About ten"
+        ],
+        [
+          "To talk",
+          "Pipes, sockets, shared pages",
+          "Just write. That is the danger (#/computing/operating-systems/synchronisation)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Browsers give nearly every site its own process, since a break-in should stay within one. Databases disagree among themselves: PostgreSQL uses processes, MySQL threads."
+    },
+    {
+      "type": "prose",
+      "text": "There are lighter things still. A language's runtime can run thousands of its own tasks on a few threads: goroutines in Go, virtual threads in Java since version 21, async in Python and Rust. Such a task costs a few kilobytes, and a switch needs no kernel."
+    },
+    {
+      "type": "prose",
+      "text": "Python had a peculiarity for thirty years: one lock allowed only one thread at a time to run Python code. Since version 3.14 of 2025 a build without this lock is officially supported."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Switching"
+    },
+    {
+      "type": "prose",
+      "text": "To switch from one thread to another, the kernel saves the registers of the first, loads those of the second, and changes the address space if it is another process. That itself takes one or two microseconds. The hidden cost is often larger: caches and address tables are full of the other one's data."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import os, time\na, b = os.pipe(), os.pipe(); N = 20000\nif os.fork() == 0:\n    for _ in range(N): os.read(a[0], 1); os.write(b[1], b\"x\")\n    os._exit(0)\nt = time.perf_counter()\nfor _ in range(N): os.write(a[1], b\"x\"); os.read(b[0], 1)\nus = (time.perf_counter() - t) / N * 1e6; os.wait()\nprint(\"there and back between two processes: between 1 and 200 us?\", 1 < us < 200)"
+    },
+    {
+      "type": "prose",
+      "text": "Print us itself on your machine. Each round needs two switches and four calls."
+    },
+    {
+      "type": "problem",
+      "title": "How many?",
+      "text": "A program calls fork three times in a row, without looking at the results. How many processes are there at the end?",
+      "solution": [],
+      "hint": "Each fork is executed by all that exist.",
+      "answer": "8, the first one included."
+    },
+    {
+      "type": "problem",
+      "title": "Who sees it?",
+      "text": "A process sets x = 1, forks, and the child sets x = 2. What does the parent see? And with a thread in place of the child?",
+      "solution": [],
+      "answer": "1, since the child has its own copy. With a thread, 2 (sooner or later)."
+    },
+    {
+      "type": "problem",
+      "title": "Zombies",
+      "text": "A server starts a child for each visitor and never waits. What happens after some days?",
+      "solution": [],
+      "answer": "Each finished child keeps its entry in the process table. When the numbers run out, no new process can be made. The cure is to wait for them, or to tell the system that you do not care about the results."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Ritchie, D. M. & Thompson, K. (1974), The UNIX time-sharing system, CACM 17, 365; Kerrisk, M. (2010), The Linux Programming Interface, ch. 24 to 29; Baumann, A. et al. (2019), A fork() in the road, HotOS '19; Python documentation, What's New in Python 3.14, free-threaded Python; OpenJDK, JEP 444: Virtual Threads."
+    }
+  ]
+}

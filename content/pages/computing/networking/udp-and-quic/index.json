@@ -1,0 +1,252 @@
+{
+  "title": "UDP and QUIC",
+  "intro": "TCP makes you wait. If one packet is lost, everything after it stands in a queue until the repeat has come. For a file that is right. For a voice it is absurd: a word that arrives a second late is of no use, and has held up the words after it. So there is a second protocol, which promises nothing at all.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "UDP"
+    },
+    {
+      "type": "prose",
+      "text": "Eight bytes: two ports, a length, a checksum. Packets may be lost, doubled or swapped. There is no connection. Each one stands for itself and arrives whole or not at all."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Used for",
+        "Why"
+      ],
+      "rows": [
+        [
+          "DNS",
+          "One question, one answer. Opening a connection would take longer than the talk"
+        ],
+        [
+          "Voice and video calls",
+          "Late is as bad as lost"
+        ],
+        [
+          "Games",
+          "Only the newest position counts"
+        ],
+        [
+          "Finding devices, setting the clock",
+          "To many at once, or to someone unknown"
+        ],
+        [
+          "Tunnels (WireGuard), QUIC",
+          "A thin base on which to build one's own"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "What do calls do about loss? A small buffer at the receiver, 20 to 100 ms, evens out the different delays. Small gaps are filled by guessing. Packets can carry a coarse copy of the one before. If too much is lost, the sender takes a lower quality."
+    },
+    {
+      "type": "callout",
+      "text": "Whoever builds on UDP must himself take care not to choke the network. And a service that gives a large answer to a small question can be abused: an attacker asks with the victim's address, and the victim gets the flood. Answer small, or check first that the asker is really there."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The trouble with improving TCP"
+    },
+    {
+      "type": "prose",
+      "text": "TCP lives in the kernels of billions of devices, and boxes in the middle look into its header and throw away what they do not know. A good idea of 2011, to send data with the first packet (TCP Fast Open), hardly got anywhere for this reason. The people at Google drew a conclusion: build the new one on UDP, in the application, and encrypt nearly everything, so that no one on the way can get used to it. That became QUIC, a standard since 2021 (RFC 9000)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Starting faster"
+    },
+    {
+      "type": "prose",
+      "text": "TCP needs a round trip to open, then TLS needs its own. QUIC does both in one, since the first packet already carries the key exchange."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Until the first byte of the answer",
+        "params": [
+          {
+            "key": "think",
+            "label": "the server thinks (ms)",
+            "control": "range",
+            "min": 0,
+            "max": 200,
+            "step": 10,
+            "default": 20
+          },
+          {
+            "key": "dns",
+            "label": "name look-up first",
+            "control": "select",
+            "options": [
+              "yes",
+              "no"
+            ],
+            "default": "no"
+          },
+          {
+            "key": "at",
+            "label": "your round trip (ms)",
+            "control": "range",
+            "min": 5,
+            "max": 300,
+            "step": 5,
+            "default": 90
+          }
+        ],
+        "config": {
+          "sim": "first-byte",
+          "xLabel": "round trip (ms)",
+          "yLabel": "waiting time (ms)"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Round trips before the answer can come"
+      ],
+      "rows": [
+        [
+          "TCP + TLS 1.2",
+          "4"
+        ],
+        [
+          "TCP + TLS 1.3",
+          "3"
+        ],
+        [
+          "QUIC",
+          "2"
+        ],
+        [
+          "QUIC, server known from before",
+          "1"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "In the last case the question goes along with the first packet, encrypted with a key from last time (0-RTT). There is a catch. Someone who recorded it can send it again, and the server cannot tell. So only questions that change nothing may be sent like that. Buy this is not one."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Streams"
+    },
+    {
+      "type": "prose",
+      "text": "A page consists of a hundred pieces. HTTP/2 sends them mixed over one TCP connection. But TCP does not know about pieces. If one packet is lost, all wait, even those whose data has arrived. That is head-of-line blocking. QUIC has streams of its own, and a loss holds up only the stream to which it belongs."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Loss and many pieces",
+        "params": [
+          {
+            "key": "n",
+            "label": "pieces",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 20
+          },
+          {
+            "key": "size",
+            "label": "packets in each",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "rate",
+            "label": "packets in each round trip",
+            "control": "range",
+            "min": 5,
+            "max": 100,
+            "step": 5,
+            "default": 30
+          },
+          {
+            "key": "seed",
+            "label": "other luck",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "stream-blocking",
+          "xLabel": "loss (%)",
+          "yLabel": "average time until a piece is complete (round trips)"
+        }
+      }
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\ndef arrival(n, size, rate, loss, seed):\n    \"\"\"Average time at which each of n pieces is complete, if packets of all are mixed.\"\"\"\n    r = random.Random(seed); order = [p for _ in range(size) for p in range(n)]\n    t = []\n    for k in range(len(order)):\n        when = k / rate + 0.5\n        while r.random() < loss: when += 1                       # each repeat costs a round trip\n        t.append(when)\n    tcp, worst = [0] * n, 0\n    for k, p in enumerate(order): worst = max(worst, t[k]); tcp[p] = worst       # in order: wait for all before\n    quic = [max(t[k] for k in range(len(order)) if order[k] == p) for p in range(n)]\n    return sum(tcp) / n, sum(quic) / n\nfor loss in (0, 0.01, 0.05):\n    a = [arrival(20, 10, 30, loss, s) for s in range(200)]\n    print(\"loss %d%%: one pipe %.2f round trips, separate streams %.2f\" % (100 * loss, sum(x[0] for x in a) / 200, sum(x[1] for x in a) / 200))"
+    },
+    {
+      "type": "prose",
+      "text": "On good lines there is no difference. On bad ones, such as phones on a train, it shows."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Moving house"
+    },
+    {
+      "type": "prose",
+      "text": "A TCP connection is known by its two addresses. Walk out of the house, your phone goes from Wi-Fi to mobile data, the address changes and the connection is dead. QUIC gives each connection a number of its own. When packets with this number come from a new address, the server checks briefly that you can be reached there and goes on."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it costs"
+    },
+    {
+      "type": "prose",
+      "text": "Encryption for each packet and a passage into the kernel for each of them use more processor time than TCP, for which network cards have learned to do much of the work. That gap has been shrinking. Some networks block UDP or slow it down, so every client must be ready to fall back to TCP. In November 2026 about 21% of the requests that Cloudflare saw came over HTTP/3, that is over QUIC. The share has hardly moved since 2025, not least because programs that are not browsers seldom use it."
+    },
+    {
+      "type": "problem",
+      "title": "Which one?",
+      "text": "TCP or UDP: a bank transfer, a live football match for a million viewers, a sensor that reports the temperature every second?",
+      "solution": [],
+      "answer": "TCP (or QUIC). The match usually goes over HTTP in pieces of a few seconds, with some delay: TCP or QUIC. For a video call it would be UDP. The sensor: UDP is enough, since the next value comes soon."
+    },
+    {
+      "type": "problem",
+      "title": "Round trips",
+      "text": "A server in Sydney is 220 ms away and thinks for 20 ms. When does the first byte arrive with TCP and TLS 1.2, and with QUIC?",
+      "solution": [],
+      "answer": "4 · 220 + 20 = 900 ms, and 460 ms."
+    },
+    {
+      "type": "problem",
+      "title": "Replay",
+      "text": "Why may GET /weather go into 0-RTT and POST /transfer not?",
+      "solution": [],
+      "answer": "A copy of the first, sent by an attacker, only fetches the weather again. A copy of the second would transfer the money twice."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Postel, J. (1980), RFC 768: User Datagram Protocol; Iyengar, J. & Thomson, M. (2021), RFC 9000: QUIC; Thomson, M. & Turner, S. (2021), RFC 9001: Using TLS to secure QUIC; Langley, A. et al. (2017), The QUIC transport protocol: design and Internet-scale deployment, SIGCOMM; Eggert, L., Fairhurst, G. & Shepherd, G. (2017), RFC 8085: UDP usage guidelines; TechnologyChecker (December 2026), HTTP protocol adoption, from Cloudflare Radar data."
+    }
+  ]
+}

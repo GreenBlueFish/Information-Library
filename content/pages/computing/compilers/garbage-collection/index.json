@@ -1,0 +1,317 @@
+{
+  "title": "Garbage Collection",
+  "intro": "A program asks for memory all the time. If nobody gives it back, the machine fills up. If someone gives it back too early, another part of the program writes into what is now somebody else's. For fifty years most crashes and break-ins came from getting this wrong by hand. The alternative is to let the program clean up after itself.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three ways"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Who decides",
+        "Good",
+        "Bad"
+      ],
+      "rows": [
+        [
+          "By hand (C)",
+          "You",
+          "Full control, no extra cost",
+          "Leaks, use after free, double free"
+        ],
+        [
+          "By owner (Rust, C++ with smart pointers)",
+          "The compiler, by a rule",
+          "No collector, freed at a known moment",
+          "You must think about who owns what"
+        ],
+        [
+          "Collector (Java, Go, Python, JavaScript, C#)",
+          "The runtime",
+          "You need not think",
+          "Time, memory, pauses"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "What is garbage? A thing the program will never use again. That cannot be known in general. So collectors use a safe stand-in: a thing that cannot be reached any more, from the global variables, the stacks and the registers, by following pointers."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Counting"
+    },
+    {
+      "type": "prose",
+      "text": "Each object counts how many pointers lead to it. At zero it goes, at once, and takes its own pointers with it. Python and Swift do this. It is simple and spread evenly over time. But each copy of a pointer means a write to memory. And two objects that point to each other never reach zero."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import gc, sys, weakref\nclass Node: pass\ngc.disable()\na = Node(); w = weakref.ref(a); print(\"one name, count seen:\", sys.getrefcount(a) - 1)\ndel a; print(\"gone at once:\", w() is None)\na, b = Node(), Node(); a.other, b.other = b, a; w = weakref.ref(a)\ndel a, b; print(\"a circle, after both names are gone:\", \"still there\" if w() else \"gone\")\ngc.collect(); print(\"after tracing:\", \"still there\" if w() else \"gone\")"
+    },
+    {
+      "type": "prose",
+      "text": "So Python has a second collector, only for circles."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tracing"
+    },
+    {
+      "type": "prose",
+      "text": "Start from the roots, mark all that can be reached, throw away the rest. John McCarthy invented this for Lisp and published it in 1960, in passing."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/compilers/gc.svg",
+      "alt": "On the left the roots: stack and globals, with arrows into the heap. Objects that can be reached are green. Two objects that point only at each other, and one alone, are grey.",
+      "caption": "Green stays. Grey goes, the circle too."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "After marking",
+        "Cost",
+        "Remark"
+      ],
+      "rows": [
+        [
+          "Mark and sweep",
+          "Put the dead on a free list",
+          "Marking: the living. Sweeping: the whole heap",
+          "Nothing moves. Holes remain"
+        ],
+        [
+          "Mark and compact",
+          "Push the living together",
+          "Several passes",
+          "No holes"
+        ],
+        [
+          "Copying",
+          "Copy the living to an empty half, drop the old half",
+          "Only the living",
+          "Needs twice the room. New memory is taken by moving one pointer"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def cheney(heap, roots):\n    \"\"\"Copy the living, breadth first, with no stack: the new half is itself the queue (Cheney 1970).\"\"\"\n    new, moved = [], {}\n    def move(a):\n        if a is None: return None\n        if a not in moved: moved[a] = len(new); new.append(list(heap[a]))\n        return moved[a]\n    roots = [move(r) for r in roots]; scan = 0\n    while scan < len(new):\n        new[scan][1:] = [move(a) for a in new[scan][1:]]; scan += 1\n    return new, roots\n#        0            1               2             3 (dead)     4 and 5: a dead circle       6\nheap = [(\"list\", 2, 1), (\"one\", None), (\"two\", 6, 1), (\"alone\",), (\"x\", 5), (\"y\", 4), (\"three\", 0)]\nnew, roots = cheney(heap, [0])\nprint(len(heap), \"objects before,\", len(new), \"after:\", [o[0] for o in new])\nprint(\"all pointers inside:\", all(p is None or p < len(new) for o in new for p in o[1:]))"
+    },
+    {
+      "type": "prose",
+      "text": "How dear is it? Say the living take $L$, the heap is $H$, and marking costs $c$ for each byte. Each round frees $H - L$. So for each byte that the program asks for, the collector works"
+    },
+    {
+      "type": "math",
+      "tex": "\\text{cost} = \\frac{c\\,L}{H - L}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Room makes collecting cheap",
+        "params": [
+          {
+            "key": "c",
+            "label": "marking (GB/s)",
+            "control": "range",
+            "min": 0.5,
+            "max": 10,
+            "step": 0.5,
+            "default": 2
+          },
+          {
+            "key": "a",
+            "label": "the program asks for (GB/s)",
+            "control": "range",
+            "min": 0.1,
+            "max": 5,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "h",
+            "label": "your heap (times)",
+            "control": "range",
+            "min": 1.1,
+            "max": 8,
+            "step": 0.1,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "gc-cost",
+          "xLabel": "heap size (times what is alive)",
+          "yLabel": "time spent collecting (%)",
+          "yMin": -4.0,
+          "yMax": 100.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Give the heap twice what is alive, and marking 1 byte buys 1 byte. With five times, a quarter. A famous measurement found that tracing is as fast as freeing by hand with five times the memory, 17% slower with three times, and 70% slower with twice (Hertz and Berger, 2005)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Most things die young"
+    },
+    {
+      "type": "prose",
+      "text": "A string made to print one line is dead a moment later. What has survived a while will probably live long. So keep new objects in a small space of their own, the nursery. When it is full, copy the few survivors out. That costs next to nothing, since the dead are never looked at. The old space is collected rarely."
+    },
+    {
+      "type": "prose",
+      "text": "One thing must be watched: an old object that points to a young one. So each write of a pointer into an old object is noted, by a few extra instructions that the compiler inserts, the write barrier."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The heap over time",
+        "params": [
+          {
+            "key": "kind",
+            "label": "collector",
+            "control": "select",
+            "options": [
+              "whole heap",
+              "young and old"
+            ],
+            "default": "whole heap"
+          },
+          {
+            "key": "live",
+            "label": "really in use (MB)",
+            "control": "range",
+            "min": 10,
+            "max": 200,
+            "step": 10,
+            "default": 50
+          },
+          {
+            "key": "rate",
+            "label": "new memory (MB/s)",
+            "control": "range",
+            "min": 50,
+            "max": 1000,
+            "step": 50,
+            "default": 300
+          },
+          {
+            "key": "room",
+            "label": "heap may grow to (times)",
+            "control": "range",
+            "min": 1.2,
+            "max": 4,
+            "step": 0.1,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "gc-heap",
+          "xLabel": "time (s)",
+          "yLabel": "memory (MB)"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Pauses"
+    },
+    {
+      "type": "prose",
+      "text": "If the program changes pointers while the collector walks, the collector may miss something. The simple cure is to stop the program. With a large heap that takes seconds. A game has 16 ms for a picture."
+    },
+    {
+      "type": "prose",
+      "text": "To work side by side one uses three colours (Dijkstra and others, 1978). White: not seen. Grey: seen, but its pointers not yet followed. Black: done. An object can only be lost if a black one is made to point to a white one while no grey one leads there. So whenever a pointer is written, a barrier paints one of the two grey."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Collector",
+        "Pauses",
+        "Way"
+      ],
+      "rows": [
+        [
+          "Java G1, the default everywhere since version 27 (September 2026)",
+          "Aims at 200 ms or less, usually far below",
+          "The heap in regions, the ones with most garbage first"
+        ],
+        [
+          "Java ZGC",
+          "Under 1 ms, for heaps up to terabytes",
+          "Even moves objects while the program runs, with a check at each load"
+        ],
+        [
+          "Go",
+          "Well under 1 ms",
+          "Side by side, moves nothing"
+        ],
+        [
+          "Python",
+          "Counting is spread out. The circle finder may pause",
+          "Counts, plus a search for circles"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Fast answers, high throughput, little memory: you may choose two."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Leaks all the same"
+    },
+    {
+      "type": "prose",
+      "text": "A collector keeps all that can be reached. A list to which you only add, a cache without a limit, a listener that nobody removed: the memory grows as before. Weak pointers help, which do not keep a thing alive."
+    },
+    {
+      "type": "prose",
+      "text": "And it collects only memory. Files and connections must be closed by you, at a known moment, with constructs made for it such as with in Python or defer in Go."
+    },
+    {
+      "type": "problem",
+      "title": "Cost",
+      "text": "1 GB is alive, the heap may be 3 GB, marking runs at 2 GB/s, the program asks for 4 GB/s. Which share of the time goes into marking?",
+      "solution": [
+        "Each round marks 1 GB, 0.5 s, and frees 2 GB, which last 0.5 s."
+      ],
+      "answer": "Half, if one waits for the other. Give it more room, or a nursery."
+    },
+    {
+      "type": "problem",
+      "title": "Which method?",
+      "text": "In a heap of 10 GB 100 MB are alive. Which is cheaper, sweeping or copying?",
+      "solution": [],
+      "answer": "Copying, by far: it touches 100 MB. Sweeping looks at all 10 GB."
+    },
+    {
+      "type": "problem",
+      "title": "Circles",
+      "text": "Why does a doubly linked list in Swift need weak links?",
+      "solution": [],
+      "answer": "Swift only counts. Neighbours point at each other and would never reach zero. The link backwards is made weak, so that it does not count."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: McCarthy, J. (1960), Recursive functions of symbolic expressions and their computation by machine, CACM 3, 184; Cheney, C. J. (1970), A nonrecursive list compacting algorithm, CACM 13, 677; Dijkstra, E. W. et al. (1978), On-the-fly garbage collection, CACM 21, 966; Hertz, M. & Berger, E. D. (2005), Quantifying the performance of garbage collection vs. explicit memory management, OOPSLA; Jones, R., Hosking, A. & Moss, E. (2023), The Garbage Collection Handbook, 2nd ed.; OpenJDK, JEP 523 (G1 as the default everywhere) and JEP 439 (Generational ZGC)."
+    }
+  ]
+}

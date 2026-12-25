@@ -1,0 +1,383 @@
+{
+  "title": "Scheduling",
+  "intro": "Two hundred threads want to run and there are eight cores. Whatever you decide, somebody waits. Serve the short ones first and the long ones starve. Give all the same and your typing lags behind a video being compressed. There is no best answer, only a choice of whom to annoy.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What do we want?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Measure",
+        "Means",
+        "Matters to"
+      ],
+      "rows": [
+        [
+          "Turnaround",
+          "From arrival to the end",
+          "Batch work"
+        ],
+        [
+          "Response",
+          "From arrival to the first time it runs",
+          "People"
+        ],
+        [
+          "Throughput",
+          "Work finished each second",
+          "Owners of the machine"
+        ],
+        [
+          "Fairness",
+          "Equal shares for equals",
+          "Everyone who shares"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Who runs when",
+        "params": [
+          {
+            "key": "policy",
+            "label": "policy",
+            "control": "select",
+            "options": [
+              "first come",
+              "shortest first",
+              "shortest rest first",
+              "in turns",
+              "fair by virtual time"
+            ],
+            "default": "first come"
+          },
+          {
+            "key": "q",
+            "label": "slice (ms)",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "n",
+            "label": "jobs",
+            "control": "range",
+            "min": 3,
+            "max": 8,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "sw",
+            "label": "switching costs (ms)",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.1,
+            "default": 0
+          },
+          {
+            "key": "seed",
+            "label": "other jobs",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "sched-gantt",
+          "xLabel": "time (ms)",
+          "yLabel": "job"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Policy",
+        "Good",
+        "Bad"
+      ],
+      "rows": [
+        [
+          "First come, first served",
+          "Simple, no switches",
+          "One long job holds up all: the convoy"
+        ],
+        [
+          "Shortest first",
+          "Least average turnaround, provably",
+          "You must know the lengths. Long ones may starve"
+        ],
+        [
+          "Shortest rest first",
+          "The same with jobs that arrive later",
+          "The same"
+        ],
+        [
+          "In turns (round robin)",
+          "Quick response",
+          "Worst turnaround when all jobs are of equal length"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Why is shortest first best? If a longer job stands directly before a shorter one, swap them. The longer now ends later by the short one's length, the shorter earlier by the long one's. The sum falls. Repeat until sorted. It is the exchange argument again (#/computing/algorithms/greedy-and-divide)."
+    },
+    {
+      "type": "prose",
+      "text": "How long should a slice be? If it is short, response is good and the switches eat the time. With a slice of 1 ms and 2 µs for a switch only 0.2% is lost, so the hidden cost of cold caches decides. Usual are 1 to 10 ms."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Learning from the past"
+    },
+    {
+      "type": "prose",
+      "text": "Nobody tells the system how long a job will be. But it can watch. A thread that gives up the processor before its slice ends is probably waiting for a person or a disk. Serve it at once when it comes back. One that uses up every slice is computing, so let it wait and give it longer slices. This is the multi-level feedback queue from 1962, for which among other things Fernando Corbató received the Turing Award. Windows still works along these lines, with 32 levels."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fairness as arithmetic"
+    },
+    {
+      "type": "prose",
+      "text": "Linux took another road. Give each thread a clock, its virtual time, that runs while it runs, and more slowly the more important it is. Always run the one whose clock is furthest behind. That is all. After any while, all clocks show about the same, so each has had its share."
+    },
+    {
+      "type": "math",
+      "tex": "\\Delta v_i = \\Delta t \\cdot \\frac{1024}{w_i}, \\qquad \\text{share}_i = \\frac{w_i}{\\sum_j w_j}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Three threads, one core",
+        "params": [
+          {
+            "key": "a",
+            "label": "nice of A",
+            "control": "range",
+            "min": -10,
+            "max": 19,
+            "step": 1,
+            "default": 0
+          },
+          {
+            "key": "b",
+            "label": "nice of B",
+            "control": "range",
+            "min": -10,
+            "max": 19,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "c",
+            "label": "nice of C",
+            "control": "range",
+            "min": -10,
+            "max": 19,
+            "step": 1,
+            "default": 0
+          },
+          {
+            "key": "s",
+            "label": "C sleeps until (ms)",
+            "control": "range",
+            "min": 0,
+            "max": 150,
+            "step": 10,
+            "default": 60
+          },
+          {
+            "key": "q",
+            "label": "slice (ms)",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 3
+          }
+        ],
+        "config": {
+          "sim": "fair-share",
+          "xLabel": "time (ms)",
+          "yLabel": "processor time received (ms)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The weight is set by the nice value: from −20, the most selfish, to 19, the politest. Each step changes the weight by about 1.25, so one step means some 10% of the processor between two threads."
+    },
+    {
+      "type": "prose",
+      "text": "Look at C. When it wakes, its clock is far behind. If it kept that, it would block the others for as long as it slept. So a thread that wakes is set close to the others."
+    },
+    {
+      "type": "prose",
+      "text": "From 2007 this scheduler was called CFS. Since version 6.6 of 2023 Linux uses a refinement, EEVDF, from a paper of 1995. Each thread also has a slice that it asks for. Among all threads that have not yet had their share, the one whose slice would be due first runs next. So a thread can ask for short slices and gets quick service, without getting more in total."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import heapq\ndef simulate(weights, slice_ms, total):\n    \"\"\"Always run the thread whose virtual time is least.\"\"\"\n    q, got = [(0.0, i) for i in range(len(weights))], [0.0] * len(weights)\n    for _ in range(int(total / slice_ms)):\n        v, i = heapq.heappop(q); got[i] += slice_ms\n        heapq.heappush(q, (v + slice_ms * 1024 / weights[i], i))\n    return got\nnice = {-5: 3121, 0: 1024, 5: 335}\ngot = simulate([nice[n] for n in (-5, 0, 5)], 3, 9000)\nfor n, g in zip((-5, 0, 5), got): print(\"nice %2d: %4.1f%% received, %4.1f%% due\" % (n, 100 * g / 9000, 100 * nice[n] / sum(nice.values())))"
+    },
+    {
+      "type": "prose",
+      "text": "Since version 6.12 of 2024 one can also load a scheduler of one's own into a running Linux (sched_ext). It is checked before, and if it misbehaves, the kernel throws it out and carries on with the old one. Large companies use this to fit the scheduler to one application."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Many cores"
+    },
+    {
+      "type": "prose",
+      "text": "One queue for all cores would be a bottleneck. So each core has its own, and from time to time an idle one steals from a busy one. But moving a thread leaves its cached data behind. And cores are no longer equal: phones and laptops mix fast hungry ones with slow thrifty ones, and two threads on one core with hyper-threading get less than two on separate cores."
+    },
+    {
+      "type": "prose",
+      "text": "More cores also help only so far."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Speed-up on many cores",
+        "params": [
+          {
+            "key": "p",
+            "label": "part that can be shared (%)",
+            "control": "range",
+            "min": 50,
+            "max": 100,
+            "step": 1,
+            "default": 95
+          },
+          {
+            "key": "k",
+            "label": "cost of talking (for each pair, millionths)",
+            "control": "range",
+            "min": 0,
+            "max": 2000,
+            "step": 50,
+            "default": 0
+          },
+          {
+            "key": "n",
+            "label": "cores",
+            "control": "range",
+            "min": 1,
+            "max": 128,
+            "step": 1,
+            "default": 16
+          }
+        ],
+        "config": {
+          "sim": "core-speedup",
+          "xLabel": "cores",
+          "yLabel": "times faster"
+        }
+      }
+    },
+    {
+      "type": "math",
+      "tex": "S(n) = \\frac{1}{(1-p) + p/n} \\le \\frac{1}{1-p}",
+      "caption": "Amdahl's law. With 95% shared, never more than 20 times."
+    },
+    {
+      "type": "prose",
+      "text": "If cores also have to talk to each other, the curve not only flattens but turns down."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Deadlines"
+    },
+    {
+      "type": "prose",
+      "text": "An airbag does not need fairness. It needs an answer within a few milliseconds, always. A real-time scheduler gives guarantees."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Rule",
+        "Priority",
+        "Safe if the load is at most"
+      ],
+      "rows": [
+        [
+          "Rate monotonic",
+          "Fixed: shorter period, higher priority",
+          "$n(2^{1/n} - 1)$, falling to 69%"
+        ],
+        [
+          "Earliest deadline first",
+          "Whoever is due first",
+          "100% on one core"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Both results are from Liu and Layland in 1973. Since 6.12 ordinary Linux can be built as a real-time system. That work took twenty years, mostly spent on finding each place where the kernel could not be interrupted."
+    },
+    {
+      "type": "prose",
+      "text": "Beware of priority inversion. In 1997 the Pathfinder lander kept resetting itself on Mars. A low-priority task held a lock that a high-priority one needed, and a medium one kept the low one from running. The cure, sent up by radio, was to let the holder of a lock inherit the priority of whoever waits for it."
+    },
+    {
+      "type": "problem",
+      "title": "Order",
+      "text": "Jobs of 6, 2 and 4 ms arrive together. What is the average turnaround for first come and for shortest first?",
+      "solution": [
+        "6, 8, 12 against 2, 6, 12."
+      ],
+      "answer": "8.7 ms and 6.7 ms."
+    },
+    {
+      "type": "problem",
+      "title": "Shares",
+      "text": "Two threads have nice 0 and nice 5. Which shares do they get?",
+      "solution": [],
+      "hint": "Weights 1024 and 335.",
+      "answer": "75% and 25%."
+    },
+    {
+      "type": "problem",
+      "title": "Limits",
+      "text": "A program spends 10% of its time in a part that cannot be divided. What is the most that 8 cores can give, and that any number can?",
+      "solution": [
+        "1 / (0.1 + 0.9/8) and 1 / 0.1."
+      ],
+      "answer": "4.7 times and 10 times."
+    },
+    {
+      "type": "problem",
+      "title": "Deadlines",
+      "text": "Three tasks need 1 ms every 4, 2 ms every 6 and 3 ms every 10. Is the load safe under rate monotonic, and under earliest deadline first?",
+      "solution": [
+        "0.25 + 0.333 + 0.3 = 0.883. The bound for three is 3(2^(1/3) − 1) = 0.780."
+      ],
+      "answer": "Earliest deadline first: yes. Rate monotonic: the simple bound does not promise it. It may still work, but you must check in detail."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Corbató, F. J., Daggett, M. M. & Daley, R. C. (1962), An experimental time-sharing system, AFIPS; Stoica, I. & Abdel-Wahab, H. (1995), Earliest eligible virtual deadline first, Old Dominion University TR-95-22; Liu, C. L. & Layland, J. W. (1973), Scheduling algorithms for multiprogramming in a hard-real-time environment, J. ACM 20, 46; Amdahl, G. M. (1967), AFIPS; Gunther, N. J. (2007), Guerrilla Capacity Planning; Linux kernel documentation, EEVDF, sched_ext and real-time; Reeves, G. E. (1997), What really happened on Mars."
+    }
+  ]
+}

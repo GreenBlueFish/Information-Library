@@ -1,0 +1,173 @@
+{
+  "title": "Ethernet and Switching",
+  "intro": "Inside one building there are no routes to plan. You shout a name, and whoever it is answers. That works because the network is small and everyone is assumed to be honest. Most of what follows is about what to do when neither is true any more.",
+  "blocks": [
+    {
+      "type": "prose",
+      "text": "The frame and the learning switch are explained in Ethernet (#/electronics/communication-protocols/ethernet). Here we put many of them together."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who has this address?"
+    },
+    {
+      "type": "prose",
+      "text": "Your computer wants to send to 192.168.1.20. It sees from its own address and mask that this is on the same network. But a frame needs a MAC address. So it asks all: who has 192.168.1.20? The owner answers, and both remember it for some minutes. This is ARP, from 1982."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Host:\n    def __init__(self, ip, mac, lan): self.ip, self.mac, self.lan, self.cache = ip, mac, lan, {}; lan.append(self)\n    def ask(self, ip, log):\n        if ip in self.cache: return self.cache[ip]\n        log.append(\"%s asks all: who has %s?\" % (self.mac, ip))\n        for h in self.lan:\n            if h is not self and (mac := h.answer(ip, self)): self.cache[ip] = mac; log.append(\"%s answers\" % mac)\n        return self.cache.get(ip)\n    def answer(self, ip, asker):\n        if ip == self.ip: self.cache[asker.ip] = asker.mac; return self.mac\nclass Liar(Host):\n    def answer(self, ip, asker): return self.mac                     # \"that is me\", whatever the question\nlan, log = [], []\na, b = Host(\"192.168.1.10\", \"aa\", lan), Host(\"192.168.1.20\", \"bb\", lan)\na.ask(b.ip, log); a.ask(b.ip, log); print(log, \"B already knows A:\", b.cache)\nLiar(\"192.168.1.66\", \"ee\", lan); a.cache.clear(); print(\"with a liar in the room, B seems to be at\", a.ask(b.ip, []))"
+    },
+    {
+      "type": "prose",
+      "text": "Nobody checks the answer. So anyone on the same network can place himself between two others. Better switches compare answers with what the address server handed out. The real cure lies higher up: encrypt, so that sitting in between brings nothing (#/computing/networking/http-and-tls)."
+    },
+    {
+      "type": "prose",
+      "text": "IPv6 uses a somewhat different exchange (neighbour discovery) with the same weakness."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "No circles"
+    },
+    {
+      "type": "prose",
+      "text": "You want two cables between important switches, in case one breaks. But a frame has no counter that ends its life. If there is a circle, a frame to everyone goes round for ever and doubles at each branch. In a second the network is dead. This is a broadcast storm, and anyone can cause one by plugging both ends of a cable into the same box."
+    },
+    {
+      "type": "prose",
+      "text": "Radia Perlman invented the cure in 1985, over a weekend, and wrote a poem about it. The switches elect the one with the lowest number as root. Each finds its shortest way to the root and keeps that link. All other links are held open. What is left is a spanning tree. If a link fails, they work it out anew."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import heapq\ndef spanning_tree(links):\n    \"\"\"Each switch keeps only its cheapest way to the root, the lowest number. links: {(a, b): cost}\"\"\"\n    near = {}\n    for (a, b), c in links.items(): near.setdefault(a, []).append((b, c)); near.setdefault(b, []).append((a, c))\n    root, up, todo = min(near), {}, [(0, min(near), None)]\n    while todo:\n        cost, s, via = heapq.heappop(todo)\n        if s in up: continue\n        up[s] = via\n        for n, c in near[s]: heapq.heappush(todo, (cost + c, n, s))\n    used = {tuple(sorted((s, v))) for s, v in up.items() if v}\n    return root, sorted(used), sorted(set(links) - used)\nlinks = {(1, 2): 4, (1, 3): 4, (2, 3): 4, (2, 4): 4, (3, 4): 4, (4, 5): 19}\nprint(\"root %d, in use %s, held in reserve %s\" % spanning_tree(links))\ndel links[1, 3]\nprint(\"after a cut: root %d, in use %s, held in reserve %s\" % spanning_tree(links))"
+    },
+    {
+      "type": "prose",
+      "text": "The old version needed up to 50 seconds to recover, the newer one (RSTP, 2001) about one or less. The price of a tree is that good cables lie idle."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Several networks on one switch"
+    },
+    {
+      "type": "prose",
+      "text": "You want the cameras not to see the computers. Buy a second switch, or draw a line in software. A VLAN is a number from 1 to 4094. Each port belongs to one. On a link between switches, frames of all VLANs travel together, and each carries its number in a tag of four bytes."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/networking/vlan.svg",
+      "alt": "Two switches joined by one cable marked trunk. On each, some ports are blue for computers and some orange for cameras. Above, a router with one link carries both numbers and is the only way between them.",
+      "caption": "One cable carries both, and only the router can let one speak to the other."
+    },
+    {
+      "type": "prose",
+      "text": "Between VLANs nothing passes, except through a router, and there you can write rules. This is the most useful single thing to do in a home network (#/computing/networking/home-lab)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Data centres"
+    },
+    {
+      "type": "prose",
+      "text": "In a data centre most traffic runs between servers and not to the outside. A tree would choke at its root. So one builds two rows: every switch of the lower row is joined to every one of the upper. All ways have the same length, and many can be used at once. Charles Clos drew this in 1953 for telephone exchanges."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How many servers?",
+        "params": [
+          {
+            "key": "t",
+            "label": "tiers",
+            "control": "select",
+            "options": [
+              "2",
+              "3"
+            ],
+            "default": "2"
+          },
+          {
+            "key": "over",
+            "label": "more ports down than up (times)",
+            "control": "range",
+            "min": 1,
+            "max": 4,
+            "step": 1,
+            "default": 1
+          },
+          {
+            "key": "k",
+            "label": "your switches have (ports)",
+            "control": "range",
+            "min": 8,
+            "max": 128,
+            "step": 8,
+            "default": 64
+          }
+        ],
+        "config": {
+          "sim": "leaf-spine",
+          "xLabel": "ports on each switch",
+          "yLabel": "servers (power of ten)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With 64 ports and two tiers one gets 2048 servers without any bottleneck, with three tiers 65,536."
+    },
+    {
+      "type": "prose",
+      "text": "How is a packet sent along one of many equal ways? By a hash of the five numbers that name its connection. So all packets of one connection stay in order, and different ones spread. If two big ones fall on the same way, bad luck. For machine learning, where few huge streams run at the same time, this is a serious problem, and newer networks spread single packets and sort them at the end."
+    },
+    {
+      "type": "prose",
+      "text": "Such networks route IP down to each server and avoid spanning trees. If the servers need to believe that they are neighbours, their frames are wrapped into UDP packets (VXLAN), with 24 bits for the number of the virtual network, enough for 16 million customers."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Larger frames"
+    },
+    {
+      "type": "prose",
+      "text": "The limit of 1500 bytes is from 1980. Many devices take 9000 (jumbo frames). It saves work for the processor. But all on the same network must agree, and one old device in between makes large packets vanish. For most people it is not worth the trouble."
+    },
+    {
+      "type": "problem",
+      "title": "Same or not?",
+      "text": "A has 10.0.3.7 with mask /22. Is 10.0.1.200 its neighbour? And 10.0.4.1?",
+      "solution": [],
+      "hint": "/22 leaves 10 bits for hosts: blocks of 1024 addresses, or four values of the third number.",
+      "answer": "The network is 10.0.0.0 to 10.0.3.255. So yes and no."
+    },
+    {
+      "type": "problem",
+      "title": "Reserve",
+      "text": "Six switches stand in a ring. How many links does the spanning tree block? What if each is joined with each?",
+      "solution": [
+        "A tree on six has five links. Six minus five, and fifteen minus five."
+      ],
+      "answer": "1 and 10."
+    },
+    {
+      "type": "problem",
+      "title": "Why both?",
+      "text": "Why do we need MAC addresses at all, if each machine has an IP address?",
+      "solution": [],
+      "answer": "IP addresses change with the place, and the link must work before there is one, for instance to ask for it. And a link can carry protocols other than IP. The two layers can change separately."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Plummer, D. C. (1982), RFC 826: An Ethernet address resolution protocol; Perlman, R. (1985), An algorithm for distributed computation of a spanning tree in an extended LAN, SIGCOMM; Perlman, R. (1999), Interconnections, 2nd ed.; Al-Fares, M., Loukissas, A. & Vahdat, A. (2008), A scalable, commodity data center network architecture, SIGCOMM; Mahalingam, M. et al. (2014), RFC 7348: VXLAN; IEEE Std 802.1Q-2022."
+    }
+  ]
+}

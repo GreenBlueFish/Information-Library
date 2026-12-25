@@ -35,6 +35,7 @@ import * as space from "./space-and-cpu.js";
 import * as chips from "./chips-and-radio.js";
 import * as power from "./sensing-power-fab.js";
 import * as wires from "./wires-sound-algorithms.js";
+import * as systems from "./systems.js";
 
 export const SIMS = {
   "radar-reach": power.radarReach,
@@ -452,4 +453,37 @@ export const SIMS = {
   "two-choices": wires.twoChoices,
   "sat-threshold": wires.satThreshold,
   "tsp-local": wires.tspLocal,
+  "syscall-batch": systems.syscallBatch,
+  "sched-gantt": systems.schedGantt,
+  "fair-share": systems.fairShare,
+  "core-speedup": systems.coreSpeedup,
+  "lost-updates": systems.lostUpdates,
+  "tlb-reach": systems.tlbReach,
+  "page-replace": systems.pageReplace,
+  "inode-reads": systems.inodeReads,
+  "write-amplify": systems.writeAmplify,
+  "queue-delay": systems.queueDelay,
+  "vm-exits": systems.vmExits,
+  "aslr-guess": systems.aslrGuess,
+  "parse-tree": systems.parseTree,
+  "loop-speed": systems.loopSpeed,
+  "live-ranges": systems.liveRanges,
+  "gc-cost": systems.gcCost,
+  "gc-heap": systems.gcHeap,
+  "jit-warmup": systems.jitWarmup,
+  "header-share": systems.headerShare,
+  "leaf-spine": systems.leafSpine,
+  "subnet-map": systems.subnetMap,
+  "count-to-infinity": systems.countToInfinity,
+  "tcp-ceiling": systems.tcpCeiling,
+  "tcp-window": systems.tcpWindow,
+  "tcp-fair": systems.tcpFair,
+  "first-byte": systems.firstByte,
+  "stream-blocking": systems.streamBlocking,
+  "dns-cache": systems.dnsCache,
+  "wifi-crowd": systems.wifiCrowd,
+  "wifi-range": systems.wifiRange,
+  "password-time": systems.passwordTime,
+  "hijack-spread": systems.hijackSpread,
+  bufferbloat: systems.bufferbloat,
 };

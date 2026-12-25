@@ -1,0 +1,212 @@
+{
+  "title": "DNS",
+  "intro": "Until 1983 there was one text file with the names of all computers on the network. Someone in California kept it by hand, and everyone fetched a copy now and then. What replaced it answers trillions of questions a day, belongs to nobody, and is so reliable that when it does fail, half the world thinks the Internet is broken.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A tree of names"
+    },
+    {
+      "type": "prose",
+      "text": "Read www.uwaterloo.ca from the right. At the top is a root without a name. Below it ca, below that uwaterloo, below that www. Each level is run by someone else, and each knows only whom to ask about the next."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/networking/dns.svg",
+      "alt": "A laptop asks a resolver. The resolver asks a root server and is sent to the ca servers, asks these and is sent to the servers of uwaterloo.ca, and these give the address. Numbered arrows from 1 to 8.",
+      "caption": "Eight messages for the first question. The next one needs two."
+    },
+    {
+      "type": "prose",
+      "text": "Your computer asks a resolver, usually at your provider or a public one such as 1.1.1.1 or 8.8.8.8. The resolver does the walking and remembers all it learns."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import struct\ndef question(name, kind=1, ident=0x1234):\n    q = b\"\".join(bytes([len(p)]) + p.encode() for p in name.split(\".\")) + b\"\\0\"\n    return struct.pack(\">HHHHHH\", ident, 0x0100, 1, 0, 0, 0) + q + struct.pack(\">HH\", kind, 1)\ndef name_at(m, i):\n    out, end = [], None\n    while m[i]:\n        if m[i] >= 192: end = end or i + 2; i = (m[i] & 63) << 8 | m[i + 1]        # a pointer to an earlier name\n        else: out.append(m[i + 1:i + 1 + m[i]].decode()); i += 1 + m[i]\n    return \".\".join(out), end or i + 1\ndef answers(m):\n    _, i = name_at(m, 12); i += 4\n    for _ in range(struct.unpack(\">H\", m[6:8])[0]):\n        n, i = name_at(m, i); kind, _, ttl, size = struct.unpack(\">HHIH\", m[i:i + 10]); i += 10\n        yield n, kind, ttl, \".\".join(map(str, m[i:i + size])) if kind == 1 else m[i:i + size]; i += size\nq = question(\"www.example.com\")\nprint(len(q), \"bytes:\", q.hex(\" \"))\nreply = q[:2] + b\"\\x81\\x80\" + q[4:6] + b\"\\0\\1\" + q[8:] + bytes.fromhex(\"c00c 0001 0001 00000e10 0004 5db8d70e\")\nprint(list(answers(reply)))"
+    },
+    {
+      "type": "prose",
+      "text": "To ask for real, send q with a UDP socket to port 53 of a resolver and pass what comes back to answers."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Record",
+        "Says"
+      ],
+      "rows": [
+        [
+          "A, AAAA",
+          "The IPv4 or IPv6 address"
+        ],
+        [
+          "CNAME",
+          "This is another name for that"
+        ],
+        [
+          "MX",
+          "Mail for this domain goes there"
+        ],
+        [
+          "NS",
+          "These servers know about this part of the tree"
+        ],
+        [
+          "TXT",
+          "Free text. Used to prove that a domain is yours, and who may send mail for it"
+        ],
+        [
+          "CAA",
+          "Who may issue certificates for it"
+        ],
+        [
+          "HTTPS",
+          "Speak HTTP/3 with me at once, and here is a key"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Caches make it work"
+    },
+    {
+      "type": "prose",
+      "text": "Each answer carries a time to live. As long as it lasts, the resolver answers from memory. So the root, which stands above everything, sees only a small part of the traffic."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How often the cache knows",
+        "params": [
+          {
+            "key": "rate",
+            "label": "questions for this name (each hour, power of ten)",
+            "control": "range",
+            "min": -1,
+            "max": 5,
+            "step": 0.1,
+            "default": 2
+          },
+          {
+            "key": "ttl",
+            "label": "your time to live (s, power of ten)",
+            "control": "range",
+            "min": 0,
+            "max": 5.5,
+            "step": 0.1,
+            "default": 2.5
+          }
+        ],
+        "config": {
+          "sim": "dns-cache",
+          "xLabel": "time to live (s, power of ten)",
+          "yLabel": "answered from memory (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "math",
+      "tex": "\\text{hits} = \\frac{\\lambda T}{1 + \\lambda T}",
+      "caption": "With questions at random, λ each second, and a time to live T."
+    },
+    {
+      "type": "prose",
+      "text": "A long time to live is quick and robust. A short one lets you change your mind soon. Before moving a server, lower it a day ahead. There is no way to call back an answer that has been given."
+    },
+    {
+      "type": "prose",
+      "text": "Thirteen names serve the root. Behind them stand well over a thousand machines all over the world that share these addresses. A packet simply goes to the nearest (anycast, #/computing/networking/bgp)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Lies"
+    },
+    {
+      "type": "prose",
+      "text": "The first DNS believed any answer that came in time and had the right number, one of 65,536. In 2008 Dan Kaminsky showed how to win that game within seconds: ask for thousands of names that do not exist, and with each false answer, slip in a false server for the whole domain. All makers released the cure on the same day. It chooses the port at random too, which makes guessing up to 65,000 times harder."
+    },
+    {
+      "type": "prose",
+      "text": "A complete cure is to sign the answers (DNSSEC). Each level signs the key of the next, and the root key is known to everyone. On 11 October 2026 the root changed to a new key, only the second time ever, with trouble for few. But less than half of all look-ups are checked, and most large sites do not sign, because a mistake makes the whole domain vanish."
+    },
+    {
+      "type": "prose",
+      "text": "Anyone on the way can read the questions. So they are now often sent encrypted, over TLS or HTTPS. Your provider then sees less, and the operator of the resolver sees all."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When it breaks"
+    },
+    {
+      "type": "prose",
+      "text": "It is always DNS, say system administrators, and are right remarkably often."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "When",
+        "What"
+      ],
+      "rows": [
+        [
+          "October 2016",
+          "A flood from hijacked cameras drowned the provider Dyn. Twitter, Netflix and others could not be found"
+        ],
+        [
+          "October 2021",
+          "Facebook withdrew the routes to its own name servers by a wrong command. Engineers could not even get into the building, since the door system needed the network"
+        ],
+        [
+          "October 2025",
+          "Two programs at Amazon that update DNS got in each other's way and left an empty record for a database service in Virginia. Hundreds of services stood still for most of a day"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The last was a race, as in a textbook (#/computing/operating-systems/synchronisation)."
+    },
+    {
+      "type": "problem",
+      "title": "How many?",
+      "text": "A resolver has nothing in memory. How many questions does it send for a.b.example.com, if example.com serves all names below it?",
+      "solution": [],
+      "answer": "Three: to the root, to com, to example.com."
+    },
+    {
+      "type": "problem",
+      "title": "Hits",
+      "text": "A name is asked for 60 times an hour and has a time to live of 300 s. Which share comes from memory?",
+      "solution": [
+        "λT = 60 · 300 / 3600 = 5."
+      ],
+      "answer": "5/6, or 83%."
+    },
+    {
+      "type": "problem",
+      "title": "Moving",
+      "text": "Your site has a time to live of one day. You want to move it on Friday at noon. What do you do, and when?",
+      "solution": [],
+      "answer": "By Thursday noon at the latest, set the time to live to a few minutes. After Friday noon change the address, and leave the old server running for a while. Then raise the time again."
+    },
+    {
+      "type": "problem",
+      "title": "Nothing there",
+      "text": "Why should a resolver also remember that a name does not exist?",
+      "solution": [],
+      "answer": "Because many programs ask again and again for names with typing errors or old ones. The time for this is given in the domain's SOA record."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Mockapetris, P. (1987), RFC 1034 and RFC 1035; Arends, R. et al. (2005), RFC 4033 to 4035: DNSSEC; Hoffman, P. & McManus, P. (2018), RFC 8484: DNS queries over HTTPS; Jung, J. et al. (2002), DNS performance and the effectiveness of caching, IEEE/ACM Trans. Networking 10, 589; ICANN (15 October 2026), Root zone KSK rollover completed as planned; Janardhan, S. (2021), More details about the October 4 outage, Engineering at Meta; Amazon Web Services (2025), Summary of the Amazon DynamoDB service disruption in the Northern Virginia region."
+    }
+  ]
+}
