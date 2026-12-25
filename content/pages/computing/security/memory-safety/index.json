@@ -1,0 +1,281 @@
+{
+  "title": "Memory Safety",
+  "intro": "In C, an array is an address and a promise. The programmer promises not to go past the end. If he does, nothing stops him: the program reads or writes whatever lies there. Since the first Internet worm of 1988 this one broken promise has been the most fruitful source of serious holes in the world.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Kinds of mistakes"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Name",
+        "What happens",
+        "Example"
+      ],
+      "rows": [
+        [
+          "Reading past the end",
+          "Secrets leak out",
+          "Heartbleed, 2014"
+        ],
+        [
+          "Writing past the end",
+          "Neighbouring data are changed",
+          "Morris worm, 1988"
+        ],
+        [
+          "Use after free",
+          "A pointer to memory that now belongs to something else",
+          "Most holes in browsers"
+        ],
+        [
+          "Double free",
+          "The list of free blocks is damaged",
+          "Mail and chat programs"
+        ],
+        [
+          "Not initialised",
+          "Old contents are read",
+          "Kernels that hand out old memory"
+        ],
+        [
+          "Wrong type",
+          "A number is used as a pointer",
+          "JavaScript engines"
+        ],
+        [
+          "Overflow of a number",
+          "A computed size wraps around and is too small",
+          "Image and font readers"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A look at it"
+    },
+    {
+      "type": "code",
+      "lang": "c",
+      "source": "#include <stdio.h>\n#include <string.h>\nstruct account { char name[8]; int admin; };\nint main(void) {\n    struct account a = {\"\", 0};\n    const char *input = \"Alexandria\";          /* ten letters for eight places */\n    char *p = (char *)&a; size_t n = strlen(input) + 1;\n    for (size_t i = 0; i < n && i < sizeof a; i++) p[i] = input[i];   /* what a careless copy would do */\n    printf(\"admin is now %d\\n\", a.admin);\n    struct account b = {\"\", 0};\n    snprintf(b.name, sizeof b.name, \"%s\", input);                     /* knows the size of the target */\n    printf(\"name %s, admin %d\\n\", b.name, b.admin);\n}"
+    },
+    {
+      "type": "prose",
+      "text": "The last letters of a long name landed in the field behind it. 24,937 is ia read as a number. No one attacked anything here. That is the point: the same fault that sometimes crashes a program lets a chosen input change a chosen value. If the neighbour is a return address instead of a number, the input can decide where the program goes on."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/security/overflow.svg",
+      "alt": "Two rows of memory cells. Above: eight cells for a name, four cells for admin, all zero. Below: the letters Alexandria run through all eight name cells and two more into admin.",
+      "caption": "The computer sees no border between the fields. It exists only in the programmer's head."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Heartbleed"
+    },
+    {
+      "type": "prose",
+      "text": "A TLS connection can ask: are you still there? Send back these 4 letters: bird. The server copied as many letters as the question claimed to have, up to 64 kilobytes, without comparing with how many had really come. So one could send 4 letters, claim 64,000, and get back whatever lay behind them in memory: passwords, session tokens, even private keys. The repair was a comparison. The fault had been in OpenSSL for two years, and about 17% of all secure web servers had it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Walls"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Wall",
+        "Since about",
+        "Idea",
+        "Remaining gap"
+      ],
+      "rows": [
+        [
+          "Canary",
+          "1998",
+          "A random number before the return address, checked at the end",
+          "Writes that jump over it"
+        ],
+        [
+          "Data are not code (NX)",
+          "2003",
+          "Memory is either writable or executable",
+          "Existing code can be put together anew"
+        ],
+        [
+          "Random addresses (ASLR, #/computing/operating-systems/security-model)",
+          "2003",
+          "The attacker does not know where anything is",
+          "One leaked address"
+        ],
+        [
+          "Control flow checks",
+          "2014",
+          "Jumps only to where jumps are meant to go",
+          "Changing data only"
+        ],
+        [
+          "Memory tags",
+          "2019",
+          "Each block and pointer has a colour, and they must match",
+          "One in 16 matches by chance"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Each made attacks harder and dearer. None removed the cause. Apple switched memory tags on for the kernel and many programs of its iPhone 17 in September 2025."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding them before others"
+    },
+    {
+      "type": "prose",
+      "text": "A sanitizer adds a check to every access. Programs run about half as fast and stop at the first false step."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Tool",
+        "Finds",
+        "Cost"
+      ],
+      "rows": [
+        [
+          "AddressSanitizer",
+          "Past the end, use after free",
+          "2 times slower"
+        ],
+        [
+          "MemorySanitizer",
+          "Not initialised",
+          "3 times"
+        ],
+        [
+          "UndefinedBehaviorSanitizer",
+          "Overflow and others",
+          "Little"
+        ],
+        [
+          "Valgrind",
+          "Much, without compiling again",
+          "20 times"
+        ],
+        [
+          "Fuzzing",
+          "Feeds random inputs, keeps those that reach new code",
+          "Let it run for ever"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\ndef parse(b):\n    \"\"\"A reader with a hidden fault: type 7 with a length above what is there.\"\"\"\n    if len(b) < 3 or b[0] != 0x7F: return \"no\"\n    if b[1] == 7:\n        if b[2] > len(b) - 3: raise IndexError(\"reads past the end\")\n        return \"seven\"\n    return \"other\"\ndef fuzz(guided, seed=1, tries=200000):\n    r = random.Random(seed); pool = [bytes(4)]; seen = set()\n    for n in range(1, tries):\n        x = bytearray(r.choice(pool)); x[r.randrange(4)] = r.randrange(256)\n        try: way = parse(bytes(x))\n        except IndexError: return n\n        key = (way, x[0] == 0x7F, x[0] == 0x7F and x[1] == 7)          # which branches were taken\n        if guided and key not in seen: seen.add(key); pool.append(bytes(x))\n    return None\nprint(\"guided by coverage: found after\", fuzz(True), \"tries\"); print(\"blind:\", fuzz(False))"
+    },
+    {
+      "type": "prose",
+      "text": "Blind changes of one byte never pass two checks in a row. Keeping each input that reached something new climbs step by step. Google's OSS-Fuzz has found over 13,000 holes in 1000 open projects in this way by 2025. Since 2024 language models have also been finding faults by reading code, some of them decades old."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Languages without the problem"
+    },
+    {
+      "type": "prose",
+      "text": "Java, Go, Python and Swift check each access and free memory by themselves. Rust checks at compile time who owns what, and needs no collector (#/computing/compilers/garbage-collection). Microsoft and Google both reported that about 70% of their serious holes were of this kind. Android wrote its new parts in Rust and other safe languages, without rewriting the old ones. The share fell from 76% in 2019 to below 20% in 2025."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "New code in a safe language",
+        "params": [
+          {
+            "key": "new",
+            "label": "new code each year (% of all)",
+            "control": "range",
+            "min": 2,
+            "max": 30,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "safe",
+            "label": "of that in a safe language (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 100
+          },
+          {
+            "key": "half",
+            "label": "half-life of old faults (years)",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 0.5,
+            "default": 3
+          }
+        ],
+        "config": {
+          "sim": "memory-share",
+          "xLabel": "years",
+          "yLabel": "faults of this kind that remain (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The surprise in it: old code gets safer by itself, because its faults are found over time. Faults live mostly in new code. So what counts is the language of what you write from now on."
+    },
+    {
+      "type": "problem",
+      "title": "The missing check",
+      "text": "A message says: my text has n bytes. m bytes really came. What must the program check before it copies?",
+      "solution": [],
+      "answer": "That n is at most m, and that n fits into the target."
+    },
+    {
+      "type": "problem",
+      "title": "Overflow of a size",
+      "text": "A program reads width and height, each 65,536, and reserves width times height times 1 byte, computed with 32 bits. How much does it reserve?",
+      "solution": [
+        "The product is 2 to the 32, which wraps to 0."
+      ],
+      "hint": "65,536 is 2 to the 16.",
+      "answer": "Nothing. All later writes go past the end."
+    },
+    {
+      "type": "problem",
+      "title": "A colour by chance",
+      "text": "With 16 colours, how likely is it that a wrong access slips through three times in a row?",
+      "solution": [
+        "(1/16)^3."
+      ],
+      "answer": "1 in 4096. After one failure the program has usually been stopped, and someone has noticed."
+    },
+    {
+      "type": "problem",
+      "title": "Why not rewrite?",
+      "text": "Why does it make sense to write only new code in Rust and leave the old?",
+      "solution": [],
+      "answer": "Most faults are in young code, old faults are found over the years, and a rewrite makes new mistakes and costs much."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Szekeres, L. et al. (2013), SoK: Eternal war in memory, IEEE S&P; Aleph One (1996), Smashing the stack for fun and profit, Phrack 49; Durumeric, Z. et al. (2014), The matter of Heartbleed, IMC; Serebryany, K. et al. (2012), AddressSanitizer, USENIX ATC; Miller, M. (2019), Trends in software vulnerability mitigation, BlueHat; Vander Stoep, J. & Rebert, A. (2024), Eliminating memory safety vulnerabilities at the source, Google Security Blog; Google Security Blog (November 2025), Rust in Android; Apple Security Research (2025), Memory integrity enforcement."
+    }
+  ]
+}

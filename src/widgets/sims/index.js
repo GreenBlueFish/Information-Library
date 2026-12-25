@@ -36,6 +36,7 @@ import * as chips from "./chips-and-radio.js";
 import * as power from "./sensing-power-fab.js";
 import * as wires from "./wires-sound-algorithms.js";
 import * as systems from "./systems.js";
+import * as secdata from "./security-data.js";
 
 export const SIMS = {
   "radar-reach": power.radarReach,
@@ -486,4 +487,34 @@ export const SIMS = {
   "password-time": systems.passwordTime,
   "hijack-spread": systems.hijackSpread,
   bufferbloat: systems.bufferbloat,
+  "baud-guess": secdata.baudGuess,
+  "dump-time": secdata.dumpTime,
+  "dump-agree": secdata.dumpAgree,
+  "firmware-map": secdata.firmwareMap,
+  "timing-average": secdata.timingAverage,
+  "cpa-traces": secdata.cpaTraces,
+  "device-break": secdata.deviceBreak,
+  "risk-years": secdata.riskYears,
+  "crack-share": secdata.crackShare,
+  "memory-share": secdata.memoryShare,
+  "lateral-moves": secdata.lateralMoves,
+  "alarm-worth": secdata.alarmWorth,
+  "patch-race": secdata.patchRace,
+  "worm-curve": secdata.wormCurve,
+  "defence-layers": secdata.defenceLayers,
+  "phish-odds": secdata.phishOdds,
+  "join-cost": secdata.joinCost,
+  "index-height": secdata.indexHeight,
+  "scan-or-seek": secdata.scanOrSeek,
+  "tx-conflicts": secdata.txConflicts,
+  "group-commit": secdata.groupCommit,
+  "lsm-cost": secdata.lsmCost,
+  "replica-lag": secdata.replicaLag,
+  "quorum-up": secdata.quorumUp,
+  "raft-election": secdata.raftElection,
+  "shard-move": secdata.shardMove,
+  "hot-shard": secdata.hotShard,
+  "tail-scale": secdata.tailScale,
+  "late-events": secdata.lateEvents,
+  "catch-up": secdata.catchUp,
 };

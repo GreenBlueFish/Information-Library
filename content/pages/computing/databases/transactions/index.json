@@ -1,0 +1,254 @@
+{
+  "title": "Transactions",
+  "intro": "Take twenty dollars from Ann. Give twenty dollars to Bob. If the power fails in between, twenty dollars have ceased to exist. A transaction ties both lines together: either both happen or neither. The idea sounds obvious. Doing it for ten thousand people at once, without letting them wait for each other, took thirty years and a Turing Award.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Four letters"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Letter",
+        "Promise",
+        "Kept by"
+      ],
+      "rows": [
+        [
+          "Atomicity",
+          "All or nothing",
+          "A log that allows undoing"
+        ],
+        [
+          "Consistency",
+          "The rules hold before and after",
+          "Constraints, and your program"
+        ],
+        [
+          "Isolation",
+          "As if no one else were there",
+          "Locks or versions"
+        ],
+        [
+          "Durability",
+          "Once confirmed it stays, even if the power fails",
+          "A log on the disk before the answer"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import sqlite3\ndb = sqlite3.connect(\":memory:\", isolation_level=None)\ndb.executescript(\"CREATE TABLE account(name TEXT PRIMARY KEY, cents INTEGER CHECK(cents >= 0)); INSERT INTO account VALUES('ann',5000),('bob',1000);\")\ndef pay(a, b, cents):\n    try:\n        db.execute(\"BEGIN IMMEDIATE\")\n        db.execute(\"UPDATE account SET cents = cents + ? WHERE name = ?\", (cents, b))\n        db.execute(\"UPDATE account SET cents = cents - ? WHERE name = ?\", (cents, a))\n        db.execute(\"COMMIT\"); return \"done\"\n    except sqlite3.IntegrityError as e: db.execute(\"ROLLBACK\"); return \"undone: %s\" % e\nprint(pay(\"ann\", \"bob\", 2000), dict(db.execute(\"SELECT * FROM account\"))); print(pay(\"ann\", \"bob\", 9000), dict(db.execute(\"SELECT * FROM account\")))"
+    },
+    {
+      "type": "prose",
+      "text": "In the second payment Bob had already been given his money when the rule for Ann broke. ROLLBACK took it back. Amounts are whole cents: decimal fractions in floating point do not add up exactly."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What goes wrong without isolation"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Name",
+        "Story"
+      ],
+      "rows": [
+        [
+          "Dirty read",
+          "You read what another has written, and he then takes it back"
+        ],
+        [
+          "Lost update",
+          "Two read 100, both add 10, both write 110"
+        ],
+        [
+          "Read skew",
+          "You read Ann's account before a transfer and Bob's after it. The sum is wrong"
+        ],
+        [
+          "Phantom",
+          "You count the rows twice, and in between one was added"
+        ],
+        [
+          "Write skew",
+          "Two doctors on call each see that the other is there, and both go home"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The last is the finest. Each transaction alone was right. Each changed a different row, so nothing collided. Together they broke the rule that one must stay."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Levels"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Level",
+        "Dirty read",
+        "Lost update",
+        "Read skew",
+        "Write skew"
+      ],
+      "rows": [
+        [
+          "Read uncommitted",
+          "Possible",
+          "Possible",
+          "Possible",
+          "Possible"
+        ],
+        [
+          "Read committed",
+          "No",
+          "Possible",
+          "Possible",
+          "Possible"
+        ],
+        [
+          "Snapshot (often called repeatable read)",
+          "No",
+          "No, one is refused",
+          "No",
+          "Possible"
+        ],
+        [
+          "Serialisable",
+          "No",
+          "No",
+          "No",
+          "No"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Serialisable means: the result is the same as if they had run one after the other in some order. It is the only level at which you need not think. Most databases do not use it unless told: PostgreSQL and Oracle begin at read committed. Names are not reliable either. Oracle's serialisable is a snapshot. Test it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Locks"
+    },
+    {
+      "type": "prose",
+      "text": "Two-phase locking: take a lock on everything you read or write, and release none before the end. Readers share, writers do not. It gives full isolation and two problems. Readers wait for writers, and two can wait for each other (deadlock, #/computing/operating-systems/synchronisation). The database notices the circle and ends one of them. So a program must be prepared to begin again."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Versions (MVCC)"
+    },
+    {
+      "type": "prose",
+      "text": "Do not overwrite. Write a new version with the number of the transaction. A reader sees the newest version that was finished when he began. Readers never wait, writers wait only for writers. Old versions are cleared away when no one can see them any more."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Store:\n    def __init__(self, **d): self.v = {k: [(0, x)] for k, x in d.items()}; self.clock = 0\n    def begin(self): return {\"at\": self.clock, \"w\": {}, \"r\": set()}\n    def read(self, t, k): t[\"r\"].add(k); return t[\"w\"].get(k, [x for n, x in self.v[k] if n <= t[\"at\"]][-1])\n    def write(self, t, k, x): t[\"w\"][k] = x\n    def commit(self, t, full=False):\n        watch = set(t[\"w\"]) | (t[\"r\"] if full else set())\n        if t[\"w\"] and any(self.v[k][-1][0] > t[\"at\"] for k in watch): return \"refused\"\n        self.clock += 1\n        for k, x in t[\"w\"].items(): self.v[k].append((self.clock, x))\n        return \"ok\"\ndef doctors(full):\n    s = Store(ann=\"on call\", bob=\"on call\"); a, b = s.begin(), s.begin()\n    for t, me, other in ((a, \"ann\", \"bob\"), (b, \"bob\", \"ann\")):\n        if s.read(t, other) == \"on call\": s.write(t, me, \"home\")\n    out = s.commit(a, full), s.commit(b, full); t = s.begin(); return out, s.read(t, \"ann\"), s.read(t, \"bob\")\ndef counter():\n    s = Store(n=100); a, b = s.begin(), s.begin()\n    for t in (a, b): s.write(t, \"n\", s.read(t, \"n\") + 10)\n    return s.commit(a), s.commit(b), s.read(s.begin(), \"n\")\nprint(\"two add 10:       \", counter()); print(\"snapshot:         \", doctors(False)); print(\"reads checked too:\", doctors(True))"
+    },
+    {
+      "type": "prose",
+      "text": "The snapshot saves the counter, since both write the same row. It does not save the hospital. If the reads are checked too, the second doctor is refused, tries again, and sees that she must stay."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How often must one begin again?",
+        "params": [
+          {
+            "key": "k",
+            "label": "rows each one changes",
+            "control": "range",
+            "min": 1,
+            "max": 50,
+            "step": 1,
+            "default": 5
+          },
+          {
+            "key": "n",
+            "label": "hot rows (power of ten)",
+            "control": "range",
+            "min": 1,
+            "max": 7,
+            "step": 0.1,
+            "default": 3
+          },
+          {
+            "key": "t",
+            "label": "your number at once",
+            "control": "range",
+            "min": 2,
+            "max": 500,
+            "step": 2,
+            "default": 50
+          }
+        ],
+        "config": {
+          "sim": "tx-conflicts",
+          "xLabel": "transactions at the same time",
+          "yLabel": "refused (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Many short transactions on scattered rows hardly ever meet. A single counter that everyone raises stops everything. Then split it into a hundred and add them when asked."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Across several machines"
+    },
+    {
+      "type": "prose",
+      "text": "Two-phase commit: a coordinator asks all, can you? If all say yes and have written it down, he says, do it. If he dies after the yes, the others hold their locks and wait. The cure is to let the coordinator be a group that agrees (Consensus, #/computing/databases/consensus). The other cure is to avoid it: note the message to the other system in the same transaction as the change, and send it later, as often as necessary (outbox)."
+    },
+    {
+      "type": "problem",
+      "title": "Which anomaly?",
+      "text": "Two people book the last seat. Both saw it free, both wrote into the same row of the seat.",
+      "solution": [],
+      "answer": "Lost update. A snapshot refuses the second."
+    },
+    {
+      "type": "problem",
+      "title": "And this?",
+      "text": "Two people each book a different room, and a rule says that only one of the two may be booked on the same day.",
+      "solution": [],
+      "answer": "Write skew. Only serialisable isolation or a common row that both must change prevents it."
+    },
+    {
+      "type": "problem",
+      "title": "Cents",
+      "text": "Why are amounts of money not stored as floating point?",
+      "solution": [],
+      "answer": "0.1 has no exact binary form, and sums drift. Whole cents or a decimal type are exact."
+    },
+    {
+      "type": "problem",
+      "title": "One after the other",
+      "text": "T1: x = x + 1. T2: x = 2x. At the start x = 5. Which results are allowed under serialisable isolation?",
+      "solution": [
+        "T1 then T2: 12. T2 then T1: 11."
+      ],
+      "answer": "12 and 11. A 10 or 6 would be a lost update."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Gray, J. et al. (1976), Granularity of locks and degrees of consistency in a shared data base; Härder, T. & Reuter, A. (1983), Principles of transaction-oriented database recovery, ACM Computing Surveys 15, 287; Berenson, H. et al. (1995), A critique of ANSI SQL isolation levels, SIGMOD; Cahill, M. J., Röhm, U. & Fekete, A. D. (2008), Serializable isolation for snapshot databases, SIGMOD; Kleppmann, M. (2017), Designing Data-Intensive Applications, ch. 7; Bailis, P. et al. (2013), Highly available transactions, VLDB."
+    }
+  ]
+}

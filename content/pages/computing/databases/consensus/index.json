@@ -1,0 +1,281 @@
+{
+  "title": "Consensus",
+  "intro": "Two generals want to attack a town together. Their messengers may be caught. Attack at dawn, writes one. Did he get it? The other confirms. Did the confirmation arrive? No finite number of messengers ever makes both certain. It is proven. Computers must live with that, and yet a cluster of five agrees thousands of times a second. The trick is to ask for a little less.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is asked"
+    },
+    {
+      "type": "list",
+      "items": [
+        "All that decide, decide the same.",
+        "Only something that was proposed is decided.",
+        "Those that run come to a decision in the end."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Fischer, Lynch and Paterson proved in 1985 that no method can guarantee all three if messages may take arbitrarily long and even one machine may stop. One cannot tell a dead machine from a slow one. The way out: never be wrong, and be finished as soon as the network behaves for a while."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Majorities"
+    },
+    {
+      "type": "prose",
+      "text": "Every decision needs more than half. Two majorities always share at least one member, and he remembers. So there can never be two different decisions."
+    },
+    {
+      "type": "math",
+      "tex": "\\text{to survive } f \\text{ failures you need } 2f+1 \\text{ machines}"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Machines",
+        "Majority",
+        "May fail"
+      ],
+      "rows": [
+        [
+          "1",
+          "1",
+          "0"
+        ],
+        [
+          "2",
+          "2",
+          "0"
+        ],
+        [
+          "3",
+          "2",
+          "1"
+        ],
+        [
+          "4",
+          "3",
+          "1"
+        ],
+        [
+          "5",
+          "3",
+          "2"
+        ],
+        [
+          "7",
+          "4",
+          "3"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A fourth machine brings nothing: one more that can fail, and no more failures allowed. That is why the numbers are odd."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Raft"
+    },
+    {
+      "type": "prose",
+      "text": "Leslie Lamport described Paxos in 1989 as the story of a Greek parliament. For years hardly anyone understood it. Diego Ongaro and John Ousterhout designed Raft in 2014 with the declared aim of being understandable. Both do in essence the same."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/databases/raft.svg",
+      "alt": "Three states: follower, candidate, leader. From follower to candidate: no sign of life. From candidate to leader: votes of a majority. From candidate and leader back to follower: someone has a higher term.",
+      "caption": "Each server is always in one of three states. Terms are numbered and only go up."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Part",
+        "Rule"
+      ],
+      "rows": [
+        [
+          "Term",
+          "Time is divided into numbered terms with at most one leader each"
+        ],
+        [
+          "Election",
+          "A follower that hears nothing for a random time raises the term and asks for votes. Each has one vote in each term"
+        ],
+        [
+          "Log",
+          "The leader adds entries and sends them out. When a majority has written one, it is committed"
+        ],
+        [
+          "Safety",
+          "Votes go only to those whose log is at least as up to date"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The last rule guarantees that a new leader has every committed entry: it needs a majority of votes, a majority has the entry, and the two share someone."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\ndef elect(n, spread, rng, travel=10):\n    \"\"\"Milliseconds until one of n followers is elected. Timers start at 150 ms, plus a random part.\"\"\"\n    now = 0\n    while True:\n        t = sorted((150 + rng.random() * spread, i) for i in range(n)); first, who = t[0]\n        votes = {who: 1}\n        for w, i in t[1:]:\n            if w < first + travel: votes[i] = 1                 # it woke up itself before the request arrived\n            else: votes[who] += 1\n        if votes[who] > n // 2: return now + first + 2 * travel\n        now += first + travel                                   # no majority: all wait again\nrng = random.Random(1)\nfor s in (15, 20, 50, 150, 500):\n    r = [elect(5, s, rng) for _ in range(2000)]; print(\"random part up to %3d ms: %4.0f ms on average\" % (s, sum(r) / len(r)))"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How long without a leader?",
+        "params": [
+          {
+            "key": "n",
+            "label": "servers",
+            "control": "range",
+            "min": 3,
+            "max": 9,
+            "step": 2,
+            "default": 5
+          },
+          {
+            "key": "t",
+            "label": "a message travels (ms)",
+            "control": "range",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "s",
+            "label": "your random part (ms)",
+            "control": "range",
+            "min": 5,
+            "max": 600,
+            "step": 5,
+            "default": 150
+          },
+          {
+            "key": "seed",
+            "label": "another run",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "raft-election",
+          "xLabel": "random part of the waiting time (ms)",
+          "yLabel": "time until elected (ms)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Without chance all wake at the same time, all vote for themselves, and no one wins. A little randomness breaks the tie. It must be clearly longer than a message travels, or no election ever ends. Too much makes everyone wait."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it costs"
+    },
+    {
+      "type": "prose",
+      "text": "Each decision needs a round trip to the nearer half and a durable write at each. Within a building that is under a millisecond. Across continents it is a tenth of a second. So consensus is used for little and important things: who is the leader, which machines belong to the group, who holds a lock. etcd, which carries Kubernetes, and ZooKeeper are such memories for a few megabytes. Spanner and CockroachDB run thousands of small Raft or Paxos groups side by side, one for each piece of the data."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A lock can expire"
+    },
+    {
+      "type": "prose",
+      "text": "You hold a lock for ten seconds. Your program is stopped for fifteen, by garbage collection for instance. It wakes, believes that it still has the lock, and writes. Only the storage can prevent it: each lock comes with a number that grows, and whoever shows an older one is refused."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Storage:\n    def __init__(self): self.seen, self.data = 0, None\n    def write(self, token, x):\n        if token < self.seen: return \"refused, token %d is older than %d\" % (token, self.seen)\n        self.seen, self.data = token, x; return \"ok\"\ns = Storage(); print(s.write(33, \"from A\")); print(s.write(34, \"from B\")); print(s.write(33, \"from A, after a nap\"), \"|\", s.data)"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "If some lie"
+    },
+    {
+      "type": "prose",
+      "text": "Up to here machines were dead or silent, never false. If some may lie or have been taken over (Byzantine faults, Lamport and others, 1982), 3f + 1 are needed instead of 2f + 1, and more messages. Aircraft computers and blockchains do that. In your own data centre it is rarely worth it."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Kind",
+        "Who takes part",
+        "Cost"
+      ],
+      "rows": [
+        [
+          "Raft, Paxos",
+          "Known, honest",
+          "One round trip"
+        ],
+        [
+          "PBFT and descendants",
+          "Known, up to a third may lie",
+          "Two to three rounds"
+        ],
+        [
+          "Bitcoin",
+          "Anyone, as long as most computing power is honest",
+          "Ten minutes, and as much electricity as a country"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Tested by torture"
+    },
+    {
+      "type": "prose",
+      "text": "Kyle Kingsbury has been testing databases since 2013 with a tool called Jepsen that cuts networks and stops clocks. A large part of those that promised strong guarantees did not keep them. Do not write your own consensus. Use one that has been through this."
+    },
+    {
+      "type": "problem",
+      "title": "How many?",
+      "text": "A cluster should survive the loss of three machines. How many does it need?",
+      "solution": [],
+      "answer": "7."
+    },
+    {
+      "type": "problem",
+      "title": "Two halves",
+      "text": "Five servers are split into 2 and 3 by a broken cable. The leader is on the side with two. What happens?",
+      "solution": [],
+      "answer": "It can commit nothing more, as it lacks a majority. The three elect a new leader with a higher term. When the cable is repaired, the old one steps down and drops its uncommitted entries."
+    },
+    {
+      "type": "problem",
+      "title": "Six",
+      "text": "Why is a cluster of six no better than one of five?",
+      "solution": [],
+      "answer": "The majority is four, so only two may fail, just as with five. And there is one more that can."
+    },
+    {
+      "type": "problem",
+      "title": "Two generals",
+      "text": "Is Raft a solution to the problem of the two generals?",
+      "solution": [],
+      "answer": "No. There both must act with certainty at a fixed time. Raft only promises that no one ever decides differently, and that it gets on when messages arrive again."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Fischer, M. J., Lynch, N. A. & Paterson, M. S. (1985), Impossibility of distributed consensus with one faulty process, J. ACM 32, 374; Lamport, L. (1998), The part-time parliament, ACM TOCS 16, 133; Lamport, L. (2001), Paxos made simple; Ongaro, D. & Ousterhout, J. (2014), In search of an understandable consensus algorithm, USENIX ATC; Castro, M. & Liskov, B. (1999), Practical Byzantine fault tolerance, OSDI; Lamport, L., Shostak, R. & Pease, M. (1982), The Byzantine generals problem, ACM TOPLAS 4, 382; Corbett, J. C. et al. (2012), Spanner, OSDI; Kleppmann, M. (2016), How to do distributed locking; Kingsbury, K., Jepsen analyses."
+    }
+  ]
+}

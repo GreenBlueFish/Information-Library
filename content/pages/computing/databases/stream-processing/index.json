@@ -1,0 +1,265 @@
+{
+  "title": "Stream Processing",
+  "intro": "A table shows how things are. A log shows how they came to be. If you have the log, you can always compute the table, also the one from last Tuesday, also one that nobody had thought of then. Turn this round, and a database becomes a mere by-product of a stream of events.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The log"
+    },
+    {
+      "type": "prose",
+      "text": "A log like Kafka (LinkedIn, 2011) is a file to which one only adds. Each entry has a number. Readers remember how far they have come. Many can read independently, each at its own pace, and one that was broken for an hour simply goes on where it stopped."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Queue",
+        "Log"
+      ],
+      "rows": [
+        [
+          "A message is gone when someone has taken it",
+          "It stays for days or for ever"
+        ],
+        [
+          "Work is shared out",
+          "Every kind of reader sees everything"
+        ],
+        [
+          "Going back is impossible",
+          "Go back to entry 5000 and start again"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Log:\n    def __init__(self): self.e = []\n    def add(self, x): self.e.append(x); return len(self.e) - 1\n    def read(self, at): return self.e[at:]\nlog = Log()\nfor x in ((\"ann\", 50), (\"bob\", 10), (\"ann\", -20), (\"bob\", 5)): log.add(x)\ndef balance(until=None):\n    s = {}\n    for who, n in log.read(0)[:until]: s[who] = s.get(who, 0) + n\n    return s\nprint(\"now\", balance()); print(\"after two events\", balance(2))"
+    },
+    {
+      "type": "prose",
+      "text": "The order holds only within one piece (partition) of the log. So put everything that must stay in order under one key."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two clocks"
+    },
+    {
+      "type": "prose",
+      "text": "A phone in the subway counts steps at 14:05 and reports them at 14:25. Which hour do they belong to? The time of the event is what you mean. The time of arrival is what is easy."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Window",
+        "Example"
+      ],
+      "rows": [
+        [
+          "Tumbling",
+          "Each hour for itself"
+        ],
+        [
+          "Sliding",
+          "The last hour, renewed every minute"
+        ],
+        [
+          "Session",
+          "Until the user has been silent for 30 minutes"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When is an hour over?"
+    },
+    {
+      "type": "prose",
+      "text": "One can never know whether another one is on its way. A watermark is a guess: everything up to 14:00 has probably arrived. Choose it early, and you miss late ones. Choose it late, and everybody waits."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How long to wait?",
+        "params": [
+          {
+            "key": "med",
+            "label": "typical delay (s)",
+            "control": "range",
+            "min": 0.1,
+            "max": 60,
+            "step": 0.1,
+            "default": 5
+          },
+          {
+            "key": "sp",
+            "label": "spread (some are much later)",
+            "control": "range",
+            "min": 0.2,
+            "max": 2,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "w",
+            "label": "your waiting time (s)",
+            "control": "range",
+            "min": 0,
+            "max": 300,
+            "step": 1,
+            "default": 30
+          }
+        ],
+        "config": {
+          "sim": "late-events",
+          "xLabel": "waiting time after the window closes (s)",
+          "yLabel": "events that have arrived (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def windows(events, size, wait):\n    \"\"\"events: (happened, arrived). Counts by window. A window is closed when the watermark passes its end.\"\"\"\n    count, closed, late, mark = {}, {}, 0, float(\"-inf\")\n    for t, _ in sorted(events, key=lambda e: e[1]):\n        w = t // size * size\n        if w in closed: late += 1\n        else: count[w] = count.get(w, 0) + 1\n        mark = max(mark, t - wait)\n        for v in [v for v in count if v + size <= mark]: closed[v] = count.pop(v)\n    return closed, count, \"late: %d\" % late\nE = [(1, 2), (4, 5), (12, 13), (8, 14), (16, 17), (3, 21), (25, 26)]\nprint(windows(E, 10, 0)); print(windows(E, 10, 5))"
+    },
+    {
+      "type": "prose",
+      "text": "With no waiting, two events come too late for the first window. With five seconds only one does. For the rest: drop them, or send a corrected result afterwards. A good system can do both."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Once, exactly"
+    },
+    {
+      "type": "prose",
+      "text": "The network fails after your message. Did it arrive? If you do not send again, it may be lost (at most once). If you do, it may be there twice (at least once). Exactly once does not exist on the wire. Exactly once in its effect does: send again as often as necessary, and make the receiver recognise what it already has."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\ndef deliver(n, loss, resend, remember, seed=1):\n    r = random.Random(seed); total, seen = 0, set()\n    for i in range(n):\n        while True:\n            if r.random() > loss:                       # the message arrives\n                if not (remember and i in seen): total += 1; seen.add(i)\n                if r.random() > loss: break             # and so does the answer\n            if not resend: break\n    return total\nfor name, a, b in ((\"send once\", False, False), (\"send until answered\", True, False), (\"and recognise doubles\", True, True)): print(\"%-22s %d of 10000\" % (name, deliver(10000, 0.1, a, b)))"
+    },
+    {
+      "type": "prose",
+      "text": "An operation that may be repeated without harm is called idempotent. Set the balance to 30 is. Add 10 is not. Give each request a number, and it becomes so."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "State"
+    },
+    {
+      "type": "prose",
+      "text": "A stream program remembers sums. If its machine dies, they are gone. So it writes snapshots now and then. In Flink the source puts markers into the stream. When a marker has passed through all steps, their states together form one consistent picture (after Chandy and Lamport, 1985). After a crash everything goes back to the last picture, and the sources to the entry that belongs to it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Falling behind"
+    },
+    {
+      "type": "prose",
+      "text": "If more comes in than is processed, the backlog grows without limit. After an outage one must be faster than the stream to catch up."
+    },
+    {
+      "type": "math",
+      "tex": "t_{catch\\ up} = \\frac{\\lambda\\, t_{outage}}{\\mu-\\lambda}",
+      "caption": "λ is what comes in each second, μ what can be processed."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "After an outage",
+        "params": [
+          {
+            "key": "in",
+            "label": "coming in (events a second)",
+            "control": "range",
+            "min": 100,
+            "max": 10000,
+            "step": 100,
+            "default": 5000
+          },
+          {
+            "key": "cap",
+            "label": "capacity (events a second)",
+            "control": "range",
+            "min": 100,
+            "max": 20000,
+            "step": 100,
+            "default": 6000
+          },
+          {
+            "key": "out",
+            "label": "outage (min)",
+            "control": "range",
+            "min": 1,
+            "max": 120,
+            "step": 1,
+            "default": 30
+          }
+        ],
+        "config": {
+          "sim": "catch-up",
+          "xLabel": "time (min)",
+          "yLabel": "backlog (thousand events)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "At 5000 a second with room for 6000, a break of half an hour takes two and a half hours to make up. Whoever plans only for the average is always too late."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Do you need it?"
+    },
+    {
+      "type": "prose",
+      "text": "Most reports do not. If a result is wanted once a day, a job at night is ten times simpler. Streams are worth it for fraud, alarms, positions, and for keeping several systems in step: change data capture reads the log of a database and passes each change on to the search index and the cache, instead of the program having to write to three places and failing at the second."
+    },
+    {
+      "type": "problem",
+      "title": "How far?",
+      "text": "A reader stands at entry 12,000,000. The log ends at 12,900,000 and grows by 1000 a second. The reader manages 4000. When has it caught up?",
+      "solution": [
+        "900,000 / (4000 - 1000)."
+      ],
+      "answer": "After 300 seconds."
+    },
+    {
+      "type": "problem",
+      "title": "Idempotent?",
+      "text": "Which may be repeated: delete file 7. Send an e-mail. Set the light to on. Switch the light over.",
+      "solution": [],
+      "answer": "The first and the third."
+    },
+    {
+      "type": "problem",
+      "title": "Which clock?",
+      "text": "An invoice counts calls in March. A call began on 31 March at 23:58 and was reported on 1 April. Which time counts?",
+      "solution": [],
+      "answer": "That of the event. So the count for March can only be closed some time into April."
+    },
+    {
+      "type": "problem",
+      "title": "Lost or twice?",
+      "text": "Each message is lost with 10%. How many of 10,000 arrive if each is sent once?",
+      "solution": [],
+      "answer": "About 9000."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Kreps, J. (2013), The log: what every software engineer should know about real-time data's unifying abstraction; Kreps, J., Narkhede, N. & Rao, J. (2011), Kafka: a distributed messaging system for log processing, NetDB; Akidau, T. et al. (2015), The dataflow model, VLDB; Chandy, K. M. & Lamport, L. (1985), Distributed snapshots, ACM TOCS 3, 63; Carbone, P. et al. (2015), Lightweight asynchronous snapshots for distributed dataflows; Kleppmann, M. (2017), Designing Data-Intensive Applications, ch. 11."
+    }
+  ]
+}

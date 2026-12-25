@@ -1,0 +1,256 @@
+{
+  "title": "Side Channels",
+  "intro": "A safe can be perfect and still click. A program that checks a password letter by letter takes a little longer for each letter that is right. A chip draws a little more current when it writes ones. The mathematics is sound. The physics talks.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Time"
+    },
+    {
+      "type": "prose",
+      "text": "Compare a guess with the secret from the left and stop at the first difference. Then a guess whose first letter is right takes one step longer. Instead of all combinations together, an attacker tries one place after the other: for 8 letters 26 times 8 tries instead of 26 to the 8."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def careless(a, b):\n    steps = 0\n    for x, y in zip(a, b):\n        steps += 1\n        if x != y: return False, steps\n    return len(a) == len(b), steps\ndef careful(a, b):\n    diff = len(a) ^ len(b); steps = 0\n    for x, y in zip(a, b): diff |= ord(x) ^ ord(y); steps += 1\n    return diff == 0, steps\nfor g in (\"aaaaaa\", \"saaaaa\", \"secaaa\", \"secret\"): print(g, careless(g, \"secret\"), careful(g, \"secret\"))"
+    },
+    {
+      "type": "prose",
+      "text": "In Python use hmac.compare_digest, which was made for this. The difference may be nanoseconds and lie under a thousand times more noise. Averaging brings it out."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How many measurements to hear a click?",
+        "params": [
+          {
+            "key": "d",
+            "label": "true difference (ns)",
+            "control": "range",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "s",
+            "label": "noise (ns)",
+            "control": "range",
+            "min": 10,
+            "max": 5000,
+            "step": 10,
+            "default": 500
+          },
+          {
+            "key": "n",
+            "label": "your measurements (power of ten)",
+            "control": "range",
+            "min": 1,
+            "max": 7,
+            "step": 0.1,
+            "default": 4
+          }
+        ],
+        "config": {
+          "sim": "timing-average",
+          "xLabel": "measurements (power of ten)",
+          "yLabel": "difference seen, with its uncertainty (ns)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Noise falls with the square root of the number of measurements. To halve the uncertainty takes four times as many. In 2003 Brumley and Boneh took a private key from a web server in this way over a local network."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Power"
+    },
+    {
+      "type": "prose",
+      "text": "A line in CMOS costs energy when it changes. So the current depends on the data, usually on the number of ones: the Hamming weight. Simple power analysis reads a single curve. A naive RSA squares for each bit of the key and also multiplies if the bit is one, and the two look different."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/hardware-hacking/spa.svg",
+      "alt": "A power curve over time with low humps for squaring and high humps for multiplying. Below it the operations S, S M, S, S M, S M, S and the bits 0 1 0 1 1 0 read from them.",
+      "caption": "A curve that spells the key. The cure is to do the same steps for every bit."
+    },
+    {
+      "type": "prose",
+      "text": "Differential and correlation power analysis (Kocher and others, 1999, Brier and others, 2004) find what no eye can see. The attacker knows the data that went in. For each possible value of one key byte he predicts how many ones an intermediate value would have, and asks which prediction goes along with the measured current. Only 256 guesses for each byte, and 16 bytes one after the other."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The right guess rises from the noise",
+        "params": [
+          {
+            "key": "s",
+            "label": "noise (against the signal)",
+            "control": "range",
+            "min": 0.5,
+            "max": 10,
+            "step": 0.5,
+            "default": 3
+          },
+          {
+            "key": "n",
+            "label": "curves",
+            "control": "range",
+            "min": 50,
+            "max": 2000,
+            "step": 50,
+            "default": 600
+          },
+          {
+            "key": "seed",
+            "label": "another run",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "cpa-traces",
+          "xLabel": "measured curves",
+          "yLabel": "correlation"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The simulation below does it to a toy: a single byte, mixed with the key and sent through a scrambled table."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nrnd = random.Random(2)\nS = list(range(256)); rnd.shuffle(S)                       # stands for the S-box\nones = [bin(x).count(\"1\") for x in range(256)]\nKEY = 0x5A; data = [rnd.randrange(256) for _ in range(500)]\npower = [ones[S[d ^ KEY]] + rnd.gauss(0, 3) for d in data]  # the current follows the ones, plus noise\ndef corr(a, b):\n    n = len(a); ma, mb = sum(a) / n, sum(b) / n\n    return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (sum((x - ma) ** 2 for x in a) * sum((y - mb) ** 2 for y in b)) ** 0.5\nscore = sorted(((corr([ones[S[d ^ k]] for d in data], power), k) for k in range(256)), reverse=True)\nfor c, k in score[:3]: print(\"%02x  %.2f\" % (k, c))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Caches and speculation"
+    },
+    {
+      "type": "prose",
+      "text": "Whether a value lies in the cache (#/computing/operating-systems/virtual-memory) can be told from the time to read it. So one program can learn which addresses another one used. In January 2018 Meltdown and Spectre showed that even work which the processor began on a guess and threw away leaves traces there. Almost all fast processors were affected. The repairs cost speed, and new variants have appeared every year since."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Other leaks"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Channel",
+        "Shown"
+      ],
+      "rows": [
+        [
+          "Radio waves from a screen cable",
+          "The picture on a monitor, from some distance (van Eck, 1985)"
+        ],
+        [
+          "Sound of a computer's coils",
+          "An RSA key, with a microphone (Genkin and others, 2014)"
+        ],
+        [
+          "A power light on a device",
+          "Keys, from a video of the light (Nassi and others, 2023)"
+        ],
+        [
+          "Size and timing of packets",
+          "Which page you read, though encrypted"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Faults"
+    },
+    {
+      "type": "prose",
+      "text": "Instead of listening one can push: a short dip in the supply or the clock, a flash of light, and one instruction goes wrong. If it was the jump that says signature bad, the device goes on. In 1997 Boneh, DeMillo and Lipton showed that a single wrong RSA signature can reveal the key. Even software can cause faults: reading rows of DRAM very often flips bits in the neighbouring row (Rowhammer, 2014)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What helps"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Measure",
+        "Against"
+      ],
+      "rows": [
+        [
+          "The same steps and addresses for all secrets",
+          "Time, caches, simple power"
+        ],
+        [
+          "Masks: work with x and r mixed, r new each time",
+          "Correlation. An attacker must then combine two points"
+        ],
+        [
+          "Noise, random waits",
+          "Makes it dearer, not impossible"
+        ],
+        [
+          "Check the result before giving it out",
+          "Faults"
+        ],
+        [
+          "Change keys often",
+          "Fewer curves for each key"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "From the left",
+      "text": "A code has 6 digits and is checked from the left, stopping at the first error. How many tries does a timing attack need at most?",
+      "solution": [
+        "10 for each place."
+      ],
+      "answer": "60 instead of a million."
+    },
+    {
+      "type": "problem",
+      "title": "Averages",
+      "text": "One measurement has 1000 ns of noise. How many are needed to bring the uncertainty of the mean down to 5 ns?",
+      "solution": [
+        "(1000 / 5) squared."
+      ],
+      "answer": "40,000."
+    },
+    {
+      "type": "problem",
+      "title": "Weights",
+      "text": "How many ones do 0x00, 0xFF and 0x5A have?",
+      "solution": [],
+      "answer": "0, 8 and 4."
+    },
+    {
+      "type": "problem",
+      "title": "Random waiting",
+      "text": "A program waits for a random time after each check. Does that stop the timing attack?",
+      "solution": [],
+      "answer": "No. The waiting time averages out. More measurements are needed, that is all."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Kocher, P. (1996), Timing attacks on implementations of Diffie-Hellman, RSA, DSS, CRYPTO; Kocher, P., Jaffe, J. & Jun, B. (1999), Differential power analysis, CRYPTO; Brier, E., Clavier, C. & Olivier, F. (2004), Correlation power analysis with a leakage model, CHES; Brumley, D. & Boneh, D. (2003), Remote timing attacks are practical, USENIX Security; Kocher, P. et al. (2019), Spectre attacks, IEEE S&P; Kim, Y. et al. (2014), Flipping bits in memory without accessing them, ISCA; Genkin, D., Shamir, A. & Tromer, E. (2014), RSA key extraction via low-bandwidth acoustic cryptanalysis, CRYPTO; Nassi, B. et al. (2023), Video-based cryptanalysis."
+    }
+  ]
+}

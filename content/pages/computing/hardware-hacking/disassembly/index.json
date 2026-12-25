@@ -1,0 +1,202 @@
+{
+  "title": "Disassembly",
+  "intro": "A compiler throws away the names, the comments and the types. What is left does exactly what the original did, and tells no one why. Reading it is like finding a machine in a cellar with all labels scratched off. You turn one wheel and watch what moves.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two directions"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Method",
+        "You see",
+        "You miss"
+      ],
+      "rows": [
+        [
+          "Static: read the code",
+          "All paths, also the rare ones",
+          "Real values"
+        ],
+        [
+          "Dynamic: run it and watch",
+          "Real values, real order",
+          "Paths that were not taken"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Good work goes back and forth. The code says that something is compared, the debugger says with what."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding instructions"
+    },
+    {
+      "type": "prose",
+      "text": "On ARM (in its 32-bit mode) and MIPS each instruction has four bytes. On x86 they have 1 to 15, and starting one byte too late gives other, equally plausible code. A linear sweep decodes one after the other and stumbles over data in between. Recursive descent follows the jumps, and misses code that is reached only through computed addresses. Tools combine both."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "# A tiny processor: opcode byte, then its operands. 1 push n, 2 add, 3 jump to, 4 jump to if zero, 5 print, 0 stop\nNAME = {0: (\"stop\", 0), 1: (\"push\", 1), 2: (\"add\", 0), 3: (\"jump\", 1), 4: (\"jzero\", 1), 5: (\"print\", 0)}\ncode = bytes([1, 7, 1, 5, 2, 3, 11, 1, 99, 2, 1, 5, 0])      # bytes 7 to 10 are never reached: a table\ndef linear(b):\n    i = 0\n    while i < len(b):\n        n, k = NAME.get(b[i], (\"??\", 0)); yield i, n, *b[i + 1:i + 1 + k]; i += 1 + k\ndef follow(b, start=0):\n    seen, todo = {}, [start]\n    while todo:\n        i = todo.pop()\n        while i not in seen and i < len(b):\n            n, k = NAME.get(b[i], (\"??\", 0)); arg = b[i + 1:i + 1 + k]; seen[i] = (n, *arg)\n            if n in (\"jump\", \"jzero\"): todo.append(arg[0])\n            if n in (\"jump\", \"stop\"): break\n            i += 1 + k\n    return seen\nprint(\"in a row: \", [x for x in linear(code)])\nprint(\"by jumps: \", sorted(follow(code).items()))"
+    },
+    {
+      "type": "prose",
+      "text": "The first list loses its way in the table: at the end it sees push 5, stop, where the processor sees print, stop."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The marks of the compiler"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "In the machine code",
+        "In the source"
+      ],
+      "rows": [
+        [
+          "Save registers, lower the stack pointer",
+          "A function begins"
+        ],
+        [
+          "Restore them, return",
+          "It ends"
+        ],
+        [
+          "Compare, conditional jump forward",
+          "if"
+        ],
+        [
+          "Compare, jump backward",
+          "Loop"
+        ],
+        [
+          "Multiply by an odd huge number, then shift",
+          "Division by a constant"
+        ],
+        [
+          "Load from pointer + 0, + 4, + 8",
+          "Fields of a structure"
+        ],
+        [
+          "Jump to an address from a table",
+          "switch"
+        ],
+        [
+          "A constant such as 0x6A09E667",
+          "SHA-256. Its starting values are known"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "That last row is worth a list of its own: cryptography is full of fixed numbers. Searching for them tells in seconds which algorithms are used and where."
+    },
+    {
+      "type": "prose",
+      "text": "The division trick (#/computing/compilers/code-generation) can be undone. If a number x is multiplied by m and shifted right by s, the divisor is close to 2^s / m."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def divisor(m, s): return 2 ** s / m\nprint(round(divisor(0xCCCCCCCD, 35), 6), round(divisor(0xAAAAAAAB, 33), 6), round(divisor(0x51EB851F, 37), 6))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where to begin"
+    },
+    {
+      "type": "prose",
+      "text": "Not at the beginning. Start at something you understand: a text that appears on the screen. Find where it is used. That function reports the error. Who calls it? Give each function a name as soon as you have a suspicion, even a poor name. After twenty names the rest begins to speak."
+    },
+    {
+      "type": "list",
+      "items": [
+        "Texts and error messages",
+        "Calls to the system and to known libraries",
+        "Known constants",
+        "Functions that are called from very many places: usually copy, compare, print"
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Decompilers"
+    },
+    {
+      "type": "prose",
+      "text": "Ghidra (published by the American NSA in 2019, free), IDA, Binary Ninja and others turn machine code back into something like C. They rebuild the control flow graph (#/computing/compilers/intermediate-representation), find variables by following values, and guess types from use. What they cannot know: names, comments, and whether four bytes are a number or a pointer."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/hardware-hacking/decompile.svg",
+      "alt": "Three columns. Left, eight lines of machine code with addresses. Middle, a flow graph with a test, a loop body and an exit. Right, C code with a while loop over s until a zero byte, counting n. Arrows lead from left to right.",
+      "caption": "The way back: code, graph, structure. The names on the right were given by a human."
+    },
+    {
+      "type": "prose",
+      "text": "Since about 2023 language models help with naming and explaining. They are often right and always confident. Treat each answer as a hypothesis and test it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Comparing versions"
+    },
+    {
+      "type": "prose",
+      "text": "A maker publishes an update that fixes a hole and does not say what it was. Comparing both versions function by function shows the few that changed. This is why updates should be installed soon: from the day a fix is public, so is the hole, for anyone who can read."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Hiding"
+    },
+    {
+      "type": "prose",
+      "text": "Programs can resist: pack themselves and unpack only in memory, check for a debugger, replace simple steps by long equivalent ones. Theory sets limits in both directions. Rice's theorem says that no program can decide interesting questions about all others. But in practice what a processor can execute, a patient person can follow. Hiding costs an attacker time. It does not replace a real defence."
+    },
+    {
+      "type": "problem",
+      "title": "Which source?",
+      "text": "A function clears a register, loads a byte from an address, leaves if it is zero, adds one to the register and to the address, and jumps back. What is it?",
+      "solution": [],
+      "answer": "The length of a text (strlen)."
+    },
+    {
+      "type": "problem",
+      "title": "Undo",
+      "text": "A value is multiplied by 0x92492493 and the result is shifted right by 34. What was it divided by, roughly?",
+      "solution": [
+        "2^34 is 17,179,869,184. Divided by 2,454,267,027 that is 7.0000."
+      ],
+      "hint": "0x92492493 is 2,454,267,027.",
+      "answer": "By 7. (For unsigned numbers compilers add a small correction, since this constant alone is not exact for all of them.)"
+    },
+    {
+      "type": "problem",
+      "title": "Structure",
+      "text": "A function reads a 4-byte value at p + 0, adds 1, writes it back, then reads a pointer at p + 8. What might p point to?",
+      "solution": [],
+      "answer": "An object with a counter at the beginning, perhaps a reference count, and a pointer in its third field."
+    },
+    {
+      "type": "problem",
+      "title": "Which first?",
+      "text": "You want to know how a program checks a licence number. Where do you start?",
+      "solution": [],
+      "answer": "At the message for a wrong number. Find its use, then the decision just before it. For your own programs, or where the law and the owner allow it."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Eagle, C. & Nance, K. (2020), The Ghidra Book, No Starch; Yurichev, D., Reverse Engineering for Beginners; Schwarz, B., Debray, S. & Andrews, G. (2002), Disassembly of executable code revisited, WCRE; Cifuentes, C. (1994), Reverse Compilation Techniques, thesis; Warren, H. S. (2012), Hacker's Delight, 2nd ed."
+    }
+  ]
+}

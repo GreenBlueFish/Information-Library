@@ -1,0 +1,243 @@
+{
+  "title": "Web Security",
+  "intro": "A web server is a program that takes instructions from anyone on Earth. It asks your name, and somebody answers with a piece of a program. Nearly all classic web holes are one mistake in different clothes: data that a stranger sent was treated as code.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The list"
+    },
+    {
+      "type": "prose",
+      "text": "OWASP, a foundation, collects which faults occur most. Its list of 2025 (completed in January 2026) begins so:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Place",
+        "Name",
+        "In plain words"
+      ],
+      "rows": [
+        [
+          "1",
+          "Broken access control",
+          "You can see other people's things by changing a number in the address"
+        ],
+        [
+          "2",
+          "Security misconfiguration",
+          "The default password is still on"
+        ],
+        [
+          "3",
+          "Software supply chain failures",
+          "The hole came with a library"
+        ],
+        [
+          "4",
+          "Cryptographic failures",
+          "Not encrypted, or badly"
+        ],
+        [
+          "5",
+          "Injection",
+          "Data became code"
+        ],
+        [
+          "6",
+          "Insecure design",
+          "No one thought about abuse"
+        ],
+        [
+          "7",
+          "Authentication failures",
+          "Weak logins and sessions"
+        ],
+        [
+          "8",
+          "Software or data integrity failures",
+          "Unsigned updates"
+        ],
+        [
+          "9",
+          "Logging and alerting failures",
+          "Nobody noticed"
+        ],
+        [
+          "10",
+          "Mishandling of exceptional conditions",
+          "In case of an error it lets everyone in"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Injection"
+    },
+    {
+      "type": "prose",
+      "text": "A program builds a question to the database (#/computing/databases/sql) by gluing texts together. If a name contains a quotation mark, the text ends early and the rest is read as a command. The cure is old, simple and complete: send the question and the values separately."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import sqlite3\ndb = sqlite3.connect(\":memory:\")\ndb.executescript(\"CREATE TABLE people(name TEXT, city TEXT); INSERT INTO people VALUES('Ann','Guelph'),('Sean O''Neil','Galt');\")\ndef glued(name):\n    try: return db.execute(\"SELECT city FROM people WHERE name = '\" + name + \"'\").fetchall()\n    except sqlite3.Error as e: return \"broken: %s\" % e\ndef separate(name): return db.execute(\"SELECT city FROM people WHERE name = ?\", (name,)).fetchall()\nfor n in (\"Ann\", \"Sean O'Neil\"): print(n, \"|\", glued(n), \"|\", separate(n))"
+    },
+    {
+      "type": "prose",
+      "text": "Mr O'Neil is not an attacker, and yet he breaks the first version. That is the best way to see it: injection is an ordinary bug about quoting, and a program without it also works for people with an apostrophe. Filtering out bad words is no cure. Someone will find a spelling you did not think of."
+    },
+    {
+      "type": "prose",
+      "text": "The same mistake exists wherever texts are glued: commands for the shell, file paths, LDAP, and the instructions for a language model. For the last there is no clean separation yet. A model reads its orders and a stranger's web page as one text. So do not give a model that reads strangers' texts the right to do anything that matters without asking."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Scripts from strangers (XSS)"
+    },
+    {
+      "type": "prose",
+      "text": "A forum shows what its users write. If one writes a script tag and the forum puts it into the page as it is, the script runs in the browser of every reader, with that reader's rights on this site."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import html\ncomment = 'I like <b>maples</b> & \"birches\"'\nprint(\"<p>\" + comment + \"</p>\"); print(\"<p>\" + html.escape(comment) + \"</p>\")"
+    },
+    {
+      "type": "prose",
+      "text": "Escaping turns the signs with a meaning into harmless ones. Where the text goes matters: inside a tag, an address or a script the rules differ. Modern frameworks (React, Vue, templates in Django) escape by themselves. The holes that remain are where someone switched that off. A second net is the Content Security Policy, a header in which the site tells the browser from where scripts may come."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The same-origin policy"
+    },
+    {
+      "type": "prose",
+      "text": "Your browser holds the tabs of your bank and of a site with jokes at the same time. A script may read only what comes from its own origin: same protocol, same name, same port."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "From https://bank.example",
+        "To",
+        "May read?"
+      ],
+      "rows": [
+        [
+          "https://bank.example/other",
+          "Same origin",
+          "Yes"
+        ],
+        [
+          "http://bank.example",
+          "Other protocol",
+          "No"
+        ],
+        [
+          "https://www.bank.example",
+          "Other name",
+          "No"
+        ],
+        [
+          "https://bank.example:8443",
+          "Other port",
+          "No"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Forged requests (CSRF)"
+    },
+    {
+      "type": "prose",
+      "text": "Not reading is one thing. Sending is allowed. A foreign page can contain a form that sends a transfer to your bank, and the browser used to add your cookie to it. Two cures: a secret number in each form that the foreign page cannot know, and cookies marked SameSite, which are not sent with requests from other sites. Browsers based on Chromium have treated cookies in this way by default since 2020."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Mark on a cookie",
+        "Effect"
+      ],
+      "rows": [
+        [
+          "HttpOnly",
+          "Scripts cannot read it"
+        ],
+        [
+          "Secure",
+          "Only over HTTPS"
+        ],
+        [
+          "SameSite=Lax or Strict",
+          "Not sent along from other sites"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Broken access control"
+    },
+    {
+      "type": "prose",
+      "text": "Number one on the list, and the least technical. You look at your invoice at /invoice/1041 and change the number to 1042. If you see your neighbour's, the server asked who you are but not whether this is yours."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "INVOICES = {1041: (\"ann\", 120), 1042: (\"bob\", 90)}\ndef careless(user, n): return INVOICES.get(n)\ndef careful(user, n):\n    i = INVOICES.get(n)\n    return i if i and i[0] == user else \"not found\"      # the same answer for foreign and missing ones\nfor f in (careless, careful): print(f.__name__, f(\"ann\", 1041), f(\"ann\", 1042), f(\"ann\", 7))"
+    },
+    {
+      "type": "prose",
+      "text": "No scanner finds this reliably, since only you know who may see what. Put the check in one place that every request must pass, refuse by default, and write a test for each kind of user."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Requests from the inside (SSRF)"
+    },
+    {
+      "type": "prose",
+      "text": "A site offers to fetch a picture from an address you give. You give an address inside the company's own network, which only the server can reach. In 2019 this opened the data of about 100 million customers of the bank Capital One. Allow only listed targets, and check after the name has been resolved."
+    },
+    {
+      "type": "problem",
+      "title": "One rule",
+      "text": "Which single sentence prevents SQL injection?",
+      "solution": [],
+      "answer": "Never glue values into a command. Pass them separately, as parameters."
+    },
+    {
+      "type": "problem",
+      "title": "Same origin?",
+      "text": "May a script from https://shop.example read a reply from https://api.shop.example?",
+      "solution": [],
+      "answer": "Not by default, the name differs. The API can allow it with a CORS header."
+    },
+    {
+      "type": "problem",
+      "title": "Two different answers",
+      "text": "A site answers forbidden for foreign invoices and not found for missing ones. What does that reveal?",
+      "solution": [],
+      "answer": "Which numbers exist. With consecutive numbers also how many invoices are written each day."
+    },
+    {
+      "type": "problem",
+      "title": "In the browser",
+      "text": "A shop computes the price in the browser and sends it to the server. What is wrong?",
+      "solution": [],
+      "answer": "The buyer can send any price. The server must compute it from its own data."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: OWASP Foundation, OWASP Top 10:2025; OWASP Cheat Sheet Series; Zalewski, M. (2011), The Tangled Web, No Starch; Stuttard, D. & Pinto, M. (2011), The Web Application Hacker's Handbook, 2nd ed.; Barth, A. (2011), RFC 6454: The web origin concept; W3C, Content Security Policy Level 3; U.S. v. Paige Thompson (2019), complaint, W.D. Wash."
+    }
+  ]
+}

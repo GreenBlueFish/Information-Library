@@ -1,0 +1,307 @@
+{
+  "title": "Authentication",
+  "intro": "In 2009 a games company lost 32 million passwords that it had stored in plain text. Researchers counted them. The most common was 123456, chosen by almost one user in a hundred. People have not changed much. The machinery around them has, and it no longer needs to rely on their memory.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three kinds of proof"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Something you",
+        "Example",
+        "Weak point"
+      ],
+      "rows": [
+        [
+          "Know",
+          "Password, PIN",
+          "Can be told, guessed, used twice"
+        ],
+        [
+          "Have",
+          "Phone, security key",
+          "Can be lost or stolen"
+        ],
+        [
+          "Are",
+          "Fingerprint, face",
+          "Cannot be changed. Works as a key to a device, not as a secret"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Two factors means two of different kinds. A password and the name of your first pet are one factor, twice."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How passwords fall"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Works because",
+        "Stopped by"
+      ],
+      "rows": [
+        [
+          "Try stolen pairs elsewhere (stuffing)",
+          "People use the same password on many sites",
+          "A different one everywhere"
+        ],
+        [
+          "Try the most common ones on many accounts (spraying)",
+          "One in a hundred takes the top of the list",
+          "Block lists, limits"
+        ],
+        [
+          "Ask for it on a false page (phishing)",
+          "Pages can look alike",
+          "Passkeys, a password manager that knows the real address"
+        ],
+        [
+          "Guess offline after a leak",
+          "Fast hashes",
+          "Slow, salted hashes, long passwords"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What the server keeps"
+    },
+    {
+      "type": "prose",
+      "text": "Never the password. It keeps a random salt and the result of a slow function of both. The salt makes equal passwords look different, so that no table can be computed in advance and each account must be attacked alone. The slowness makes each guess dear."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hashlib, hmac, os, time\ndef store(pw):\n    salt = os.urandom(16)\n    return salt, hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1)\ndef check(pw, rec):\n    return hmac.compare_digest(hashlib.scrypt(pw.encode(), salt=rec[0], n=2 ** 14, r=8, p=1), rec[1])\na, b = store(\"correct horse\"), store(\"correct horse\")\nprint(\"same password, same record:\", a == b); print(check(\"correct horse\", a), check(\"wrong\", a))\nt = time.time(); [hashlib.sha256(b\"x%d\" % i).digest() for i in range(100000)]; fast = (time.time() - t) / 100000\nt = time.time(); check(\"x\", a); slow = time.time() - t\nprint(\"one guess costs at least 1000 times more:\", slow > 1000 * fast)"
+    },
+    {
+      "type": "prose",
+      "text": "scrypt and Argon2 also need much memory, which graphics cards do not have for thousands of attempts at once. Argon2id is the usual advice today."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How many fall after a leak?",
+        "params": [
+          {
+            "key": "hash",
+            "label": "stored with",
+            "control": "select",
+            "options": [
+              "plain fast hash",
+              "slow hash (scrypt)"
+            ],
+            "default": "plain fast hash"
+          },
+          {
+            "key": "days",
+            "label": "attacker's time for each account (seconds, power of ten)",
+            "control": "range",
+            "min": 0,
+            "max": 7,
+            "step": 0.1,
+            "default": 3
+          },
+          {
+            "key": "mgr",
+            "label": "people with a password manager (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 30
+          }
+        ],
+        "config": {
+          "sim": "crack-share",
+          "xLabel": "guesses for each account (power of ten)",
+          "yLabel": "accounts opened (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The curve is a rough model of real leaks: a few percent fall at once, most human passwords by ten thousand million guesses. Those from a password manager do not fall at all."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Good rules, bad rules"
+    },
+    {
+      "type": "prose",
+      "text": "In August 2025 the American standards institute NIST completed new rules (SP 800-63B-4). They turn much old practice around:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Old habit",
+        "Rule now"
+      ],
+      "rows": [
+        [
+          "Change it every 90 days",
+          "Only when there are signs that it leaked"
+        ],
+        [
+          "Must have a capital, a digit and a sign",
+          "No such rules. They lead to Password1!"
+        ],
+        [
+          "8 characters are enough",
+          "At least 15, if the password is the only factor"
+        ],
+        [
+          "No spaces, 16 at most",
+          "Allow at least 64, and spaces"
+        ],
+        [
+          "Question about your mother's name",
+          "Forbidden"
+        ],
+        [
+          "Take any",
+          "Refuse those on lists of common and leaked ones"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "How to check a password against a list of leaks without revealing it: hash it, send only the first five digits of the hash, receive all leaked hashes that begin so (several hundred), and compare at home."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hashlib\nleaked = [\"123456\", \"password\", \"qwerty\", \"dragon\", \"letmein\"]\nserver = {}\nfor p in leaked:\n    h = hashlib.sha1(p.encode()).hexdigest().upper(); server.setdefault(h[:5], []).append(h[5:])\ndef leaked_before(p):\n    h = hashlib.sha1(p.encode()).hexdigest().upper(); return h[5:] in server.get(h[:5], [])\nprint(leaked_before(\"dragon\"), leaked_before(\"a lamp that hums in the rain\"))"
+    },
+    {
+      "type": "prose",
+      "text": "SHA-1 is no longer good for signatures. Here it is only a way to sort."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One-time codes"
+    },
+    {
+      "type": "prose",
+      "text": "An authenticator app and the server share a secret. Both compute a keyed hash of the current half minute and take six digits."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import hmac, struct\ndef code(secret, now, digits=6):\n    h = hmac.new(secret, struct.pack(\">Q\", now // 30), \"sha1\").digest(); o = h[-1] & 15\n    return str((struct.unpack(\">I\", h[o:o + 4])[0] & 0x7FFFFFFF) % 10 ** digits).zfill(digits)\nprint(code(b\"12345678901234567890\", 59, 8), code(b\"12345678901234567890\", 1111111109, 8))"
+    },
+    {
+      "type": "prose",
+      "text": "Those are test values from the standard (RFC 6238). Codes by text message are weaker: a fraudster can talk a telephone company into moving your number to his card. And any code can be typed into a false page, which passes it on at once."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Passkeys"
+    },
+    {
+      "type": "prose",
+      "text": "A passkey is a pair of keys, made for one site. The private key stays in your device or password manager. To log in, the site sends a random number, you unlock with finger or PIN, and the device signs the number together with the address of the site."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/security/passkey.svg",
+      "alt": "Two rows. Above, the true site sends a challenge, the phone signs it with the key for that site, the site checks with the public key: accepted. Below, a false site passes on the challenge, but the phone looks for a key for the false address and finds none.",
+      "caption": "The browser fills in the address, not the user. So there is nothing to be tricked into."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Attack",
+        "Password",
+        "Password and code",
+        "Passkey"
+      ],
+      "rows": [
+        [
+          "Stolen from the server",
+          "Hash can be guessed",
+          "The same",
+          "Only a public key is there"
+        ],
+        [
+          "Used twice",
+          "Often",
+          "Often",
+          "Impossible"
+        ],
+        [
+          "False page",
+          "Works",
+          "Works, if quick",
+          "Finds no key"
+        ],
+        [
+          "Device lost",
+          "No matter",
+          "New set-up needed",
+          "Restore from the synchronised copy or a second key"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "After the login"
+    },
+    {
+      "type": "prose",
+      "text": "The server gives the browser a random number, the session token, and the browser shows it with each request. Whoever has it is logged in, with no password and no second factor. Many thefts today are of these. So tokens should live briefly, be bound to the device where possible, and be asked again before anything important."
+    },
+    {
+      "type": "problem",
+      "title": "One in a hundred",
+      "text": "An attacker tries 123456 once on each of 50,000 accounts of a site without any rules. If 0.9% use it, how many open?",
+      "solution": [],
+      "answer": "450, and no account saw more than one failed attempt."
+    },
+    {
+      "type": "problem",
+      "title": "Length",
+      "text": "A random password has 12 letters and digits (62 signs). How many are there, and how long do 10 to the 10 guesses a second take for half of them?",
+      "solution": [
+        "62^12 is 3.2 times 10^21. Half is 1.6 times 10^21, divided by 10^10 is 1.6 times 10^11 seconds."
+      ],
+      "answer": "About 5100 years."
+    },
+    {
+      "type": "problem",
+      "title": "Salt",
+      "text": "Two users have the same password. What does an attacker see in a stolen table without salt, and with?",
+      "solution": [],
+      "answer": "Without: two equal hashes, so one guess opens both. With: two different ones, and he must work twice."
+    },
+    {
+      "type": "problem",
+      "title": "Which attack?",
+      "text": "Many accounts are opened on the first attempt, each with a correct password, from thousands of addresses. What is going on?",
+      "solution": [],
+      "answer": "Stuffing: pairs from the leak of another site."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Grassi, P. et al. / NIST (2025), SP 800-63B-4: Authentication and authenticator management; Bonneau, J. (2012), The science of guessing, IEEE S&P; Bonneau, J. et al. (2012), The quest to replace passwords, IEEE S&P; Percival, C. & Josefsson, S. (2016), RFC 7914: scrypt; Biryukov, A. et al. (2021), RFC 9106: Argon2; M'Raihi, D. et al. (2011), RFC 6238: TOTP; W3C, Web Authentication Level 3; Imperva (2010), Consumer password worst practices."
+    }
+  ]
+}

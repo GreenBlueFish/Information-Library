@@ -1,0 +1,313 @@
+{
+  "title": "Flash Dumping",
+  "intro": "The program of most small devices lives in a chip with eight legs that anyone can ask politely. It does not know who is asking. Two dollars' worth of electronics and forty lines of code give you everything the maker shipped, and also your only way back if something goes wrong.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Eight legs"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Leg",
+        "Name",
+        "Meaning"
+      ],
+      "rows": [
+        [
+          "1",
+          "CS",
+          "Selects the chip when low"
+        ],
+        [
+          "2",
+          "DO",
+          "Data out"
+        ],
+        [
+          "3",
+          "WP",
+          "Write protection, or data line 2"
+        ],
+        [
+          "4",
+          "GND",
+          "Ground"
+        ],
+        [
+          "5",
+          "DI",
+          "Data in"
+        ],
+        [
+          "6",
+          "CLK",
+          "Clock"
+        ],
+        [
+          "7",
+          "HOLD",
+          "Pause, or data line 3"
+        ],
+        [
+          "8",
+          "VCC",
+          "3.3 V or 1.8 V. Look it up"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "It speaks SPI (#/electronics/communication-protocols/spi). A handful of commands suffice, and they are the same for nearly all makers."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Byte",
+        "Command",
+        "Then"
+      ],
+      "rows": [
+        [
+          "9F",
+          "Who are you?",
+          "3 bytes come: maker, type, size"
+        ],
+        [
+          "03",
+          "Read",
+          "3 address bytes, then data for as long as the clock runs"
+        ],
+        [
+          "05",
+          "Status",
+          "1 byte. Bit 0 says busy"
+        ],
+        [
+          "06",
+          "Allow writing",
+          "Needed before each write or erase"
+        ],
+        [
+          "02",
+          "Write a page",
+          "Address, up to 256 bytes. Can only turn ones into zeros"
+        ],
+        [
+          "20",
+          "Erase a sector",
+          "Address. 4096 bytes become all ones"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class Flash:\n    \"\"\"A model of a serial flash chip, as seen from the SPI bus.\"\"\"\n    def __init__(self, size): self.m = bytearray(b\"\\xff\" * size); self.ok = False\n    def ask(self, send, n=0):\n        c, a = send[0], int.from_bytes(send[1:4], \"big\")\n        if c == 0x9F: return bytes([0xEF, 0x40, len(self.m).bit_length() - 1])\n        if c == 0x03: return bytes(self.m[a:a + n])\n        if c == 0x06: self.ok = True\n        if c == 0x20 and self.ok: a &= ~0xFFF; self.m[a:a + 4096] = b\"\\xff\" * 4096; self.ok = False\n        if c == 0x02 and self.ok:\n            for i, x in enumerate(send[4:]): self.m[(a & ~255) | (a + i & 255)] &= x\n            self.ok = False\n        return b\"\"\nf = Flash(1 << 16)\nwho = f.ask(b\"\\x9f\"); print(\"maker %02x, size %d kB\" % (who[0], 2 ** who[2] // 1024))\nat = lambda a: a.to_bytes(3, \"big\")\nf.ask(b\"\\x06\"); f.ask(b\"\\x02\" + at(0) + b\"HELLO\"); print(f.ask(b\"\\x03\" + at(0), 5))\nf.ask(b\"\\x06\"); f.ask(b\"\\x02\" + at(0) + b\"WORLD\"); print(f.ask(b\"\\x03\" + at(0), 5), \"written over without erasing\")\nf.ask(b\"\\x06\"); f.ask(b\"\\x20\" + at(0)); f.ask(b\"\\x06\"); f.ask(b\"\\x02\" + at(0) + b\"WORLD\"); print(f.ask(b\"\\x03\" + at(0), 5))"
+    },
+    {
+      "type": "prose",
+      "text": "The second write shows the nature of flash: each bit is the AND of old and new. Only erasing brings ones back, and only for a whole sector."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "On the board or off it"
+    },
+    {
+      "type": "prose",
+      "text": "A spring clip grips the chip where it sits. That is quick, but the clip's supply also feeds the rest of the board, and the processor may wake up and talk on the same wires. If the answer to 9F is all zeros, all ones or changes each time, hold the processor in reset, or lift the supply leg, or take the chip off with hot air."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How long, and how sure?"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How long a copy takes",
+        "params": [
+          {
+            "key": "size",
+            "label": "chip",
+            "control": "select",
+            "options": [
+              "1 MB",
+              "8 MB",
+              "16 MB",
+              "128 MB"
+            ],
+            "default": "8 MB"
+          },
+          {
+            "key": "lines",
+            "label": "data lines",
+            "control": "select",
+            "options": [
+              "1",
+              "2",
+              "4"
+            ],
+            "default": "1"
+          },
+          {
+            "key": "clk",
+            "label": "your clock (MHz)",
+            "control": "range",
+            "min": 0.1,
+            "max": 50,
+            "step": 0.1,
+            "default": 4
+          }
+        ],
+        "config": {
+          "sim": "dump-time",
+          "xLabel": "clock (MHz)",
+          "yLabel": "time (s, power of ten)",
+          "yMin": -1.3,
+          "yMax": 4.4
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "A long wire and a poor clip limit the clock to a few MHz. One wrong bit in a million already means 67 wrong bits in 8 MB, and one may be enough to break a compressed file. So:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Read twice, compare the hashes.",
+        "If they differ, clean the legs, halve the clock, shorten the wires.",
+        "Look at the content: some readable text, long stretches of FF where nothing is stored.",
+        "Only then keep the file, with date, device and hash in its name."
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Do two copies agree?",
+        "params": [
+          {
+            "key": "size",
+            "label": "chip",
+            "control": "select",
+            "options": [
+              "1 MB",
+              "8 MB",
+              "16 MB",
+              "128 MB"
+            ],
+            "default": "8 MB"
+          },
+          {
+            "key": "e",
+            "label": "your error rate",
+            "control": "range",
+            "min": 0,
+            "max": 5,
+            "step": 0.1,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "dump-agree",
+          "xLabel": "wrong bits in a billion (power of ten)",
+          "yLabel": "chance (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Two equal copies are strong evidence against random errors, and no evidence against the same mistake made twice, such as a wrong chip type or an address that wraps around."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Other memories"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Memory",
+        "How",
+        "Difficulty"
+      ],
+      "rows": [
+        [
+          "eMMC in tablets and boxes",
+          "It behaves like an SD card: clock, command and one data line suffice",
+          "Middling, find the pads"
+        ],
+        [
+          "Parallel NAND",
+          "Many legs. Copy also the spare bytes that hold error correction",
+          "Special adapter"
+        ],
+        [
+          "Inside a microcontroller",
+          "Through SWD, if it is not locked",
+          "Easy or impossible"
+        ],
+        [
+          "Through the running system",
+          "The kernel shows its partitions as files, if you have a shell",
+          "Easiest of all"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Writing back"
+    },
+    {
+      "type": "prose",
+      "text": "Before you write a changed image, make sure that you can restore the old one. Write only the part you changed. And remember that the first sectors hold the boot loader: a mistake there and the console stays silent. Then only the clip helps."
+    },
+    {
+      "type": "problem",
+      "title": "Size",
+      "text": "A chip answers EF 40 17. How large is it?",
+      "solution": [
+        "17 in hexadecimal is 23. 2 to the 23 is 8,388,608 bytes."
+      ],
+      "hint": "The last byte is the power of two.",
+      "answer": "8 MB (64 megabits). EF is Winbond."
+    },
+    {
+      "type": "problem",
+      "title": "Patience",
+      "text": "How long does it take to read 16 MB at 2 MHz on one line?",
+      "solution": [
+        "16,777,216 times 8 bits is 134 million bits."
+      ],
+      "answer": "About 67 seconds, plus the overhead of the adapter."
+    },
+    {
+      "type": "problem",
+      "title": "AND",
+      "text": "A byte holds 0xF0. You write 0x3C without erasing. What stands there?",
+      "solution": [
+        "1111 0000 AND 0011 1100 is 0011 0000."
+      ],
+      "answer": "0x30."
+    },
+    {
+      "type": "problem",
+      "title": "The same",
+      "text": "Two copies agree, but both consist of the same 4 MB twice in an 8 MB file. What happened?",
+      "solution": [],
+      "answer": "The chip has probably only 4 MB, and the address wrapped around. Or the highest address line is not connected."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Winbond, W25Q64JV datasheet; JEDEC JESD216 (SFDP); JEDEC JESD84-B51 (eMMC); flashrom project documentation; van Woudenberg & O'Flynn (2021), ch. 3."
+    }
+  ]
+}

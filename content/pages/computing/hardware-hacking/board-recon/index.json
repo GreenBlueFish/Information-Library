@@ -1,0 +1,173 @@
+{
+  "title": "Board Recon",
+  "intro": "A board looks like a city from the air. And like a city it has a plan: a power station at the edge, one large building in the centre, a library close to it, and a few doors that the builders used and forgot to lock.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Who is who"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "What you see",
+        "What it probably is",
+        "How to be sure"
+      ],
+      "rows": [
+        [
+          "The largest chip, often under a metal lid",
+          "Main processor (system on a chip)",
+          "Label, datasheet"
+        ],
+        [
+          "A chip with 8 legs near it, 5 by 6 mm or less",
+          "Serial flash: the program",
+          "Label begins with 25 (W25Q64, MX25L128)"
+        ],
+        [
+          "A flat chip with balls or many legs, near the processor",
+          "DRAM: working memory, empty without power",
+          "Wavy tracks of equal length lead to it"
+        ],
+        [
+          "A small metal can or ceramic box",
+          "Crystal: the clock",
+          "Number in MHz on it"
+        ],
+        [
+          "Coils with a chip and large capacitors",
+          "Switching converter",
+          "One for each voltage"
+        ],
+        [
+          "A zigzag track, or a small gold socket",
+          "Antenna",
+          "At the edge of the board"
+        ],
+        [
+          "Small transformers beside the network sockets",
+          "Isolation of the Ethernet lines",
+          "Next to the RJ45"
+        ],
+        [
+          "4 to 6 pads in a row without a part",
+          "Console",
+          "See UART and JTAG (#/computing/hardware-hacking/uart-and-jtag)"
+        ],
+        [
+          "10, 14 or 20 pads in two rows",
+          "Debug port",
+          "Ground on every second pad"
+        ]
+      ]
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/hardware-hacking/board.svg",
+      "alt": "A router board from above. Power socket and converter at the left, a large processor in the middle, a memory chip right of it, an 8-pin flash chip above it, a row of four pads at the bottom, network sockets at the lower edge and an antenna at the right.",
+      "caption": "A typical router board. The parts for one job stand close together, since long tracks cost speed and cause noise."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Ground first"
+    },
+    {
+      "type": "prose",
+      "text": "Switch off. Set the multimeter to continuity (the beeper). The metal shell of a USB or network socket is almost always ground. With one probe there, touch other points with the second. Large copper areas and one end of most capacitors beep."
+    },
+    {
+      "type": "prose",
+      "text": "Then switch on and measure voltages against ground:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Voltage",
+        "Usual meaning"
+      ],
+      "rows": [
+        [
+          "12 or 5 V",
+          "Comes from the brick"
+        ],
+        [
+          "3.3 V",
+          "Flash, console, network"
+        ],
+        [
+          "1.8 V",
+          "Newer flash and mobile chips"
+        ],
+        [
+          "1.0 to 1.5 V",
+          "DRAM and processor core"
+        ],
+        [
+          "A value that moves",
+          "A signal that is being used"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Following a track"
+    },
+    {
+      "type": "prose",
+      "text": "Tracks vanish into holes (vias) and go on in another layer. For connections it is easier to beep than to look. Suppose the chip has 8 legs and you know from its datasheet that leg 6 is the clock. Beep from it to each test pad. If one of them beeps, you can read the chip without a clip."
+    },
+    {
+      "type": "prose",
+      "text": "To find the function of an unknown chip, count: which legs are at ground, which at supply, which move? With those three facts and the number of legs, a table of common pin layouts often leaves only one answer."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "CHIPS = {\"serial flash (25 series)\": {\"ground\": {4}, \"supply\": {8, 7, 3}, \"moves\": {1, 2, 5, 6}},\n         \"I2C EEPROM (24 series)\":   {\"ground\": {1, 2, 3, 4, 7}, \"supply\": {8}, \"moves\": {5, 6}},\n         \"RS-485 driver\":            {\"ground\": {5}, \"supply\": {8}, \"moves\": {1, 2, 3, 4, 6, 7}},\n         \"555 timer\":                {\"ground\": {1}, \"supply\": {8, 4}, \"moves\": {2, 3, 6, 7}}}\ndef likely(seen):\n    \"\"\"How many of the measured legs fit each known chip?\"\"\"\n    n = sum(len(v) for v in seen.values())\n    return sorted(((sum(len(seen[k] & c[k]) for k in seen) / n, name) for name, c in CHIPS.items()), reverse=True)\nseen = {\"ground\": {4}, \"supply\": {3, 7, 8}, \"moves\": {1, 5, 6}}\nfor score, name in likely(seen): print(\"%3.0f%%  %s\" % (100 * score, name))"
+    },
+    {
+      "type": "prose",
+      "text": "Leg 2 was not measured, and the answer is still clear."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Labels"
+    },
+    {
+      "type": "prose",
+      "text": "Chips carry a maker's sign, a part number and a date code. 2519 is usually week 19 of 2025. Typing the part number into a search engine with the word datasheet solves most of the board. Some makers sand labels off or order chips with their own numbers. Then position and neighbours must do."
+    },
+    {
+      "type": "problem",
+      "title": "Two similar chips",
+      "text": "Two chips with 8 legs lie near the processor. One is marked 25Q128, the other 24C02. Which one holds the program, and how large are they?",
+      "solution": [
+        "25Q128 is serial flash with 128 megabits, so 16 megabytes. 24C02 is an EEPROM with 2 kilobits, so 256 bytes."
+      ],
+      "hint": "The number is in thousands or millions of bits.",
+      "answer": "The first. The second holds perhaps a serial number and calibration."
+    },
+    {
+      "type": "problem",
+      "title": "Which voltage?",
+      "text": "A console pad rests at 1.8 V. Your adapter can be set to 3.3 or 5 V. May you connect it?",
+      "solution": [],
+      "answer": "Its receive pin usually yes, though 1.8 V may be too low for it to see as a one. Its transmit pin no: 3.3 V may damage the chip. Use an adapter or level shifter for 1.8 V."
+    },
+    {
+      "type": "problem",
+      "title": "Wavy tracks",
+      "text": "Why do the tracks between processor and DRAM make detours?",
+      "solution": [],
+      "answer": "So that all are equally long. The bits of a word must arrive at the same time, see Signal Integrity (#/electronics/pcb-design/signal-integrity)."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Huang, A. (2003), Hacking the Xbox; van Woudenberg & O'Flynn (2021), The Hardware Hacking Handbook, ch. 1 and 3; Winbond, W25Q64JV datasheet; Horowitz, P. & Hill, W. (2015), The Art of Electronics, 3rd ed."
+    }
+  ]
+}
