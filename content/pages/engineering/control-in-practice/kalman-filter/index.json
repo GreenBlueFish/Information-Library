@@ -1,0 +1,249 @@
+{
+  "title": "Kalman Filter",
+  "intro": "You walk through a dark flat you know. After each step you guess where you are. Now and then you touch a piece of furniture and correct the guess. If you have just come in, you trust your guess and hardly the vague thing under your hand. After twenty steps it is the other way round. Rudolf Kálmán wrote down in 1960 exactly how much to trust which. Nine years later it guided Apollo.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "One number"
+    },
+    {
+      "type": "prose",
+      "text": "Two people estimate your weight. One says 80, give or take 4. The other 74, give or take 2. What do you believe? Not the mean, 77. The second is surer. The right mixture weighs each by one over its variance (the square of its uncertainty)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def meet(a, va, b, vb):\n    k = va / (va + vb); return a + k * (b - a), (1 - k) * va        # k: how far to go towards b\nm, v = meet(80, 4 ** 2, 74, 2 ** 2); print(\"%.1f give or take %.2f\" % (m, v ** 0.5))"
+    },
+    {
+      "type": "prose",
+      "text": "Note the second number: the mixture is surer than either of the two alone."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Two opinions become one",
+        "params": [
+          {
+            "key": "a",
+            "label": "first says",
+            "control": "range",
+            "min": 0,
+            "max": 10,
+            "step": 0.5,
+            "default": 3
+          },
+          {
+            "key": "s",
+            "label": "give or take",
+            "control": "range",
+            "min": 0.3,
+            "max": 3,
+            "step": 0.1,
+            "default": 1.5
+          },
+          {
+            "key": "b",
+            "label": "second says",
+            "control": "range",
+            "min": 0,
+            "max": 10,
+            "step": 0.5,
+            "default": 7
+          },
+          {
+            "key": "t",
+            "label": "give or take",
+            "control": "range",
+            "min": 0.3,
+            "max": 3,
+            "step": 0.1,
+            "default": 0.8
+          }
+        ],
+        "config": {
+          "sim": "two-guesses",
+          "xLabel": "value",
+          "yLabel": "how likely"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The factor k is the Kalman gain. It is near 1 if the measurement is much better than the guess, and near 0 if it is much worse."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The loop"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Step",
+        "What happens",
+        "Uncertainty"
+      ],
+      "rows": [
+        [
+          "Predict",
+          "Move the guess on with the model: speed times time",
+          "Grows"
+        ],
+        [
+          "Measure",
+          "Read the sensor",
+          "Has its own"
+        ],
+        [
+          "Correct",
+          "Meet in between, by k",
+          "Shrinks"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nr = random.Random(4); true, guess, var, Q, R = 0.0, 0.0, 100.0, 0.05, 9.0; bad = good = 0\nfor t in range(1, 201):\n    true += 1 + r.gauss(0, Q ** 0.5); z = true + r.gauss(0, R ** 0.5)      # walks about 1 m a second; sensor off by 3 m\n    guess += 1; var += Q                                                    # predict\n    k = var / (var + R); guess += k * (z - guess); var *= 1 - k             # correct\n    bad += (z - true) ** 2; good += (guess - true) ** 2\nprint(\"sensor off by %.2f m, filter by %.2f m, gain at the end %.2f\" % ((bad / 200) ** 0.5, (good / 200) ** 0.5, k))"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A walker and a bad GPS",
+        "params": [
+          {
+            "key": "r",
+            "label": "sensor off by (m)",
+            "control": "range",
+            "min": 0.5,
+            "max": 10,
+            "step": 0.5,
+            "default": 3
+          },
+          {
+            "key": "q",
+            "label": "walker wanders (m each step)",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.2
+          },
+          {
+            "key": "b",
+            "label": "filter believes the sensor is off by (m)",
+            "control": "range",
+            "min": 0.5,
+            "max": 10,
+            "step": 0.5,
+            "default": 3
+          },
+          {
+            "key": "g",
+            "label": "GPS lost from 40 s to 60 s",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          }
+        ],
+        "config": {
+          "sim": "kalman-walk",
+          "xLabel": "time (s)",
+          "yLabel": "position away from the straight walk (m)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Take away the GPS for a while: the guess runs on by the model, and becomes less sure each second. When the signal returns, the large uncertainty makes the filter grasp at it. Nobody had to program that. It follows from the two numbers."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Several numbers at once"
+    },
+    {
+      "type": "prose",
+      "text": "Usually one tracks position, speed and the offset of the sensors together. Then the uncertainty becomes a table that also holds how the errors hang together. Because of that a filter that only measures position learns the speed too: if the guess always lags behind, the speed must be too small."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Form",
+        "For"
+      ],
+      "rows": [
+        [
+          "Kalman filter",
+          "Straight-line models. Then it is provably the best"
+        ],
+        [
+          "Extended (EKF)",
+          "Bent models, straightened at each step. Most drones"
+        ],
+        [
+          "Unscented (UKF)",
+          "More bent, by means of test points"
+        ],
+        [
+          "Particle filter",
+          "Anything, with thousands of guesses. A robot that does not know where it is"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two numbers to choose"
+    },
+    {
+      "type": "prose",
+      "text": "Q says how much you distrust the model, R how much you distrust the sensor. Only their ratio matters for the gain. R can be measured: leave the sensor at rest and take the variance. Q is mostly tuned by hand. If the filter lags behind, raise Q. If it trembles, lower it."
+    },
+    {
+      "type": "callout",
+      "text": "A filter that believes itself too sure stops listening. It says: I know where I am, give or take 2 cm, and is 40 m off. Always check whether the measurements lie within the uncertainty that it claims."
+    },
+    {
+      "type": "problem",
+      "title": "Meet",
+      "text": "Guess 10 with variance 4, measurement 16 with variance 2. New guess?",
+      "solution": [
+        "k = 4 / 6."
+      ],
+      "answer": "14, with variance 1.33."
+    },
+    {
+      "type": "problem",
+      "title": "Which gain?",
+      "text": "The sensor breaks and only sends noise, and you tell the filter so by making R huge. What does k do?",
+      "solution": [],
+      "answer": "It goes to 0. The filter runs on by the model."
+    },
+    {
+      "type": "problem",
+      "title": "Resting",
+      "text": "Q = 0 and a constant value, always the same sensor. What does the filter turn into?",
+      "solution": [],
+      "answer": "The mean of all measurements so far."
+    },
+    {
+      "type": "problem",
+      "title": "Mean?",
+      "text": "Why is the mean of two unequal opinions a waste?",
+      "solution": [],
+      "answer": "The unsure one pulls as strongly as the sure one."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Kálmán, R. E. (1960), A new approach to linear filtering and prediction problems, J. Basic Eng. 82, 35; McGee, L. A. & Schmidt, S. F. (1985), Discovery of the Kalman filter as a practical tool for aerospace and industry, NASA TM-86847; Labbe, R., Kalman and Bayesian Filters in Python (free online); Thrun, S., Burgard, W. & Fox, D. (2005), Probabilistic Robotics."
+    }
+  ]
+}

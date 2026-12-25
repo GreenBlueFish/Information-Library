@@ -1,0 +1,273 @@
+{
+  "title": "Filters and Sensors",
+  "intro": "A drone hangs still in the air. Its acceleration sensor reports an earthquake, since four motors shake it. Its gyroscope reports a slow turn that does not exist. Neither tells the truth. But they lie in different ways, and from two different lies one can work out the truth surprisingly well.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How sensors lie"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Fault",
+        "Looks like",
+        "Remedy"
+      ],
+      "rows": [
+        [
+          "Noise",
+          "Trembles about the right value",
+          "Average"
+        ],
+        [
+          "Offset",
+          "Always 0.3 too much",
+          "Measure at rest, subtract"
+        ],
+        [
+          "Drift",
+          "The offset creeps with time and warmth",
+          "Compare with something steady"
+        ],
+        [
+          "Scale",
+          "5% too much everywhere",
+          "Calibrate with two known points"
+        ],
+        [
+          "Steps",
+          "Jumps of 0.1",
+          "Finer converter, or a little noise and averaging"
+        ],
+        [
+          "Outliers",
+          "One reading of ten thousand",
+          "Median"
+        ],
+        [
+          "Delay",
+          "Right, but late",
+          "Measure faster, filter less"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "More on converters in Data Converters (#/electronics/data-converters)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The simplest filter"
+    },
+    {
+      "type": "prose",
+      "text": "Take a little of the new value and much of the old one."
+    },
+    {
+      "type": "math",
+      "tex": "y \\leftarrow y + \\alpha\\,(x - y)",
+      "caption": "With α near 0 calm and slow, near 1 quick and restless."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Calm costs time",
+        "params": [
+          {
+            "key": "k",
+            "label": "filter",
+            "control": "select",
+            "options": [
+              "running mean",
+              "one line of code",
+              "median of five"
+            ],
+            "default": "one line of code"
+          },
+          {
+            "key": "a",
+            "label": "strength",
+            "control": "range",
+            "min": 1,
+            "max": 60,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "n",
+            "label": "noise",
+            "control": "range",
+            "min": 0,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.3
+          },
+          {
+            "key": "o",
+            "label": "outliers",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          }
+        ],
+        "config": {
+          "sim": "smooth-lag",
+          "xLabel": "time (s)",
+          "yLabel": "value"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The time constant is about the step time divided by α. In a loop each filter is a delay, and delay makes loops swing. So filter as little as you can bear, and better in the outer loop than in the inner one."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nr = random.Random(2); raw = [10 + r.gauss(0, 0.2) for _ in range(9)]; raw[4] = 80\nmean = sum(raw) / 9; med = sorted(raw)[4]; print(\"mean %.2f, median %.2f\" % (mean, med))"
+    },
+    {
+      "type": "prose",
+      "text": "One bad reading ruins the mean. The median does not even notice."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Averaging"
+    },
+    {
+      "type": "prose",
+      "text": "The mean of n readings trembles less by the square root of n: a hundred readings, ten times calmer. It does nothing against offset and drift. They are the same in every reading."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two lies, one truth"
+    },
+    {
+      "type": "prose",
+      "text": "How far is the drone tilted?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Sensor",
+        "Good at",
+        "Bad at"
+      ],
+      "rows": [
+        [
+          "Accelerometer",
+          "The long run: down is always down",
+          "Every shake, every acceleration"
+        ],
+        [
+          "Gyroscope",
+          "Fast turns, not disturbed by shaking",
+          "The long run: small errors add up"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The complementary filter takes the fast part from the gyroscope and the slow part from the accelerometer, in one line:"
+    },
+    {
+      "type": "code",
+      "lang": "text",
+      "source": "angle = 0.98 * (angle + gyro * dt) + 0.02 * angle_from_accelerometer"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Tilt of a drone",
+        "params": [
+          {
+            "key": "a",
+            "label": "share of the gyroscope (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 98
+          },
+          {
+            "key": "n",
+            "label": "shaking",
+            "control": "range",
+            "min": 0,
+            "max": 20,
+            "step": 1,
+            "default": 8
+          },
+          {
+            "key": "b",
+            "label": "drift of the gyroscope (degrees per second)",
+            "control": "range",
+            "min": 0,
+            "max": 5,
+            "step": 0.25,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "tilt-fusion",
+          "xLabel": "time (s)",
+          "yLabel": "tilt (degrees)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "At 100% the drift wins, at 0% the shaking. In between lies a wide valley of good values. Your telephone does something like this whenever you turn it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Sampling"
+    },
+    {
+      "type": "prose",
+      "text": "Read at least ten times as fast as the loop should react, and read at even intervals. If something shakes faster than half your sampling rate, it shows up as a slow swing that does not exist (aliasing, #/electronics/data-converters). That cannot be removed afterwards. A small capacitor before the converter prevents it."
+    },
+    {
+      "type": "problem",
+      "title": "Which remedy?",
+      "text": "An ultrasonic sensor now and then says 0 when no echo comes. What do you use?",
+      "solution": [],
+      "answer": "A median, or throw away zeros."
+    },
+    {
+      "type": "problem",
+      "title": "How many?",
+      "text": "A reading trembles by 0.5 degrees. You want 0.1. How many readings do you average?",
+      "solution": [],
+      "answer": "25."
+    },
+    {
+      "type": "problem",
+      "title": "One line",
+      "text": "α = 0.1, a step every 10 ms. What is the time constant, roughly?",
+      "solution": [],
+      "answer": "0.1 s."
+    },
+    {
+      "type": "problem",
+      "title": "Drift",
+      "text": "A gyroscope drifts by 0.5 degrees per second. How wrong is the angle after a minute without help?",
+      "solution": [],
+      "answer": "30 degrees."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Mahony, R., Hamel, T. & Pflimlin, J.-M. (2008), Nonlinear complementary filters on the special orthogonal group, IEEE Trans. Autom. Control 53, 1203; Colton, S. (2007), The balance filter, MIT; Smith, S. W. (1997), The Scientist and Engineer's Guide to Digital Signal Processing (free online); Tukey, J. W. (1977), Exploratory Data Analysis."
+    }
+  ]
+}

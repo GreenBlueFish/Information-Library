@@ -1,0 +1,249 @@
+{
+  "title": "Feedback Basics",
+  "intro": "In 1788 James Watt let two iron balls turn on the shaft of his steam engine. If it ran too fast, they flew outwards and closed the valve. If it ran too slowly, they sank and opened it. No one had to stand beside it any more. When factories built better engines with less friction, many suddenly began to hunt: faster, slower, faster. It took eighty years until James Clerk Maxwell explained why.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Two ways to toast bread"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Example",
+        "If the bread is frozen"
+      ],
+      "rows": [
+        [
+          "Without looking (open loop)",
+          "A toaster with a timer",
+          "Pale bread"
+        ],
+        [
+          "With looking (closed loop)",
+          "You watch the colour",
+          "It simply takes longer"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Open loop is cheap, fast and never swings. It is right when the process is well known and nothing disturbs it. Closed loop deals with what nobody foresaw."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/control-in-practice/loop.svg",
+      "alt": "A loop. What you want goes into a circle that subtracts what is. The error goes to the controller, then the actuator, then the process. A disturbance pushes on the process from above. The output is measured by a sensor and led back to the circle.",
+      "caption": "The whole of control in one picture. The minus sign is the important part."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "On and off"
+    },
+    {
+      "type": "prose",
+      "text": "The simplest controller: too cold, on. Too warm, off. Every fridge does it. To keep it from clicking ten times a second it gets a gap: on below 3 degrees, off above 5. The temperature then runs up and down for ever, and that does not matter to the milk."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A thermostat",
+        "params": [
+          {
+            "key": "s",
+            "label": "wanted (°C)",
+            "control": "range",
+            "min": 15,
+            "max": 25,
+            "step": 0.5,
+            "default": 21
+          },
+          {
+            "key": "g",
+            "label": "gap (°C)",
+            "control": "range",
+            "min": 0.2,
+            "max": 4,
+            "step": 0.2,
+            "default": 1
+          },
+          {
+            "key": "o",
+            "label": "outside (°C)",
+            "control": "range",
+            "min": -25,
+            "max": 10,
+            "step": 1,
+            "default": -5
+          },
+          {
+            "key": "d",
+            "label": "sensor lags (min)",
+            "control": "range",
+            "min": 0,
+            "max": 10,
+            "step": 1,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "on-off-room",
+          "xLabel": "time (min)",
+          "yLabel": "temperature (°C)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The gap between two switchings is a compromise: small gap, exact temperature, worn-out relay."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Proportional"
+    },
+    {
+      "type": "prose",
+      "text": "Better: push the harder the further away you are."
+    },
+    {
+      "type": "math",
+      "tex": "u = K_p\\,(r - y)",
+      "caption": "want r, is y, push u. The gain is K_p."
+    },
+    {
+      "type": "prose",
+      "text": "Now it no longer swings between two ends. But something new appears. To hold the room at 21 degrees the heater must give, say, 800 watts all the time. At an error of zero a proportional controller gives nothing. So it settles a little below 21, where the error is just large enough for 800 watts. That remainder is called the steady-state error."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def settle(K, outside=-5, want=21, loss=40):            # loss: watts for each degree of difference\n    return (K * want + loss * outside) / (K + loss)       # where heating K (want - T) equals loss (T - outside)\nfor K in (100, 400, 1600): print(\"gain %4d W per degree: settles at %.1f\" % (K, settle(K)))"
+    },
+    {
+      "type": "prose",
+      "text": "More gain, smaller error. So why not a million?"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Delay is the enemy"
+    },
+    {
+      "type": "prose",
+      "text": "Because of time. You turn the shower warmer, nothing happens, you turn further, still nothing, further. Then the hot water arrives. You jump back and turn to cold. Again nothing for some seconds. The loop now corrects a state that is long past."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The shower",
+        "params": [
+          {
+            "key": "k",
+            "label": "how hard you turn",
+            "control": "range",
+            "min": 0.05,
+            "max": 1.5,
+            "step": 0.05,
+            "default": 0.3
+          },
+          {
+            "key": "d",
+            "label": "pipe delay (s)",
+            "control": "range",
+            "min": 0,
+            "max": 8,
+            "step": 0.5,
+            "default": 3
+          },
+          {
+            "key": "w",
+            "label": "wanted (°C)",
+            "control": "range",
+            "min": 30,
+            "max": 42,
+            "step": 1,
+            "default": 38
+          }
+        ],
+        "config": {
+          "sim": "lag-swing",
+          "xLabel": "time (s)",
+          "yLabel": "temperature (°C)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Play with it: with little delay you may turn hard. With much delay only gently. Rule of thumb: a loop cannot be faster than a few times its own delay. A push that comes half a swing too late pushes in the wrong direction, and then feedback feeds the swing (Stability, #/math/state-space)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What feedback gives and takes"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Gives",
+        "Takes"
+      ],
+      "rows": [
+        [
+          "Disturbances are smoothed out",
+          "It can swing or run away"
+        ],
+        [
+          "Cheap parts behave like exact ones",
+          "You need a sensor, and its noise comes in"
+        ],
+        [
+          "A bad model is good enough",
+          "It acts only after something has gone wrong"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Against the last one there is feedforward: if you see the hill, press the pedal before the car slows down. Good machines do both: a guess in advance, and feedback for the rest."
+    },
+    {
+      "type": "problem",
+      "title": "Which kind?",
+      "text": "A washing machine runs each programme for a fixed time. Another measures how cloudy the water is. Which is a closed loop?",
+      "solution": [],
+      "answer": "The second."
+    },
+    {
+      "type": "problem",
+      "title": "Settle",
+      "text": "Gain 160 W per degree, loss 40 W per degree, outside 0, wanted 20. Where does the room settle?",
+      "solution": [
+        "(160 × 20 + 0) / 200."
+      ],
+      "answer": "16 degrees. The gain is far too small."
+    },
+    {
+      "type": "problem",
+      "title": "Sign",
+      "text": "Someone swaps the two wires of a motor in a loop that holds a position. What happens?",
+      "solution": [],
+      "answer": "The error grows its own push. It runs to the end stop at full force. Test first with little power."
+    },
+    {
+      "type": "problem",
+      "title": "Body",
+      "text": "Your body holds 37 degrees. Name two actuators.",
+      "solution": [],
+      "answer": "Sweat glands, shivering muscles, blood vessels in the skin, and you, putting on a pullover."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Maxwell, J. C. (1868), On governors, Proc. R. Soc. 16, 270; Åström & Murray (2021), ch. 1; Bennett, S. (1979), A History of Control Engineering 1800 to 1930."
+    }
+  ]
+}

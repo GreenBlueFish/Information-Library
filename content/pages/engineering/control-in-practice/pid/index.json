@@ -1,0 +1,247 @@
+{
+  "title": "PID",
+  "intro": "A helmsman steers by compass. In 1922 Nicolas Minorsky watched such men on a battleship and noticed: they do not only look at how far off course they are. They also look at how long it has been so, and how fast it is changing. He put it into an equation. Today more than nine in ten controllers in industry are built on it.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three terms"
+    },
+    {
+      "type": "math",
+      "tex": "u = K_p\\,e + K_i \\int e\\,dt + K_d\\,\\frac{de}{dt}",
+      "caption": "The error e now, the error added up, the error's rate of change."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Term",
+        "Looks at",
+        "Does",
+        "Too much of it"
+      ],
+      "rows": [
+        [
+          "P",
+          "Now",
+          "Pushes in proportion",
+          "Swings"
+        ],
+        [
+          "I",
+          "The past",
+          "Removes the remaining error",
+          "Overshoots, swings slowly"
+        ],
+        [
+          "D",
+          "The near future",
+          "Brakes in time",
+          "Trembles, magnifies noise"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The I term is patient. As long as there is any error, it grows. It stops only when the error is zero, and then it holds just the push that is needed. The D term is a brake: if the error shrinks fast, you will soon be there, so ease off."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A mass on a track, to be moved to 1",
+        "params": [
+          {
+            "key": "p",
+            "label": "P",
+            "control": "range",
+            "min": 0,
+            "max": 40,
+            "step": 0.5,
+            "default": 8
+          },
+          {
+            "key": "i",
+            "label": "I",
+            "control": "range",
+            "min": 0,
+            "max": 30,
+            "step": 0.5,
+            "default": 0
+          },
+          {
+            "key": "d",
+            "label": "D",
+            "control": "range",
+            "min": 0,
+            "max": 12,
+            "step": 0.25,
+            "default": 1
+          },
+          {
+            "key": "w",
+            "label": "a steady push against it",
+            "control": "range",
+            "min": 0,
+            "max": 5,
+            "step": 0.5,
+            "default": 0
+          },
+          {
+            "key": "n",
+            "label": "noise of the sensor",
+            "control": "range",
+            "min": 0,
+            "max": 0.05,
+            "step": 0.005,
+            "default": 0
+          }
+        ],
+        "config": {
+          "sim": "pid-play",
+          "xLabel": "time (s)",
+          "yLabel": "position"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Try this order. Only P: it swings for ever, since nothing brakes. Add D: it comes to rest. Switch on the steady push: it stays short of the target. Add I: it creeps up to it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "In code"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "class PID:\n    def __init__(s, kp, ki, kd, lo, hi): s.kp, s.ki, s.kd, s.lo, s.hi = kp, ki, kd, lo, hi; s.sum = 0; s.last = None\n    def step(s, want, now, dt):\n        e = want - now\n        rate = 0 if s.last is None else (now - s.last) / dt; s.last = now   # rate of what is, not of the error\n        u = s.kp * e + s.sum - s.kd * rate\n        if s.lo < u < s.hi or u * e < 0: s.sum += s.ki * e * dt             # do not add up while at the limit\n        return max(s.lo, min(s.hi, u))\nT, pid = 15.0, PID(300, 0.5, 0, 0, 2000)                                    # a room: 40 W/K loss, 500 kJ/K\nfor t in range(4 * 3600 + 1):\n    if t % 3600 == 0: print(\"after %d h: %.2f degrees\" % (t // 3600, T))\n    T += (pid.step(21, T, 1) - 40 * (T + 5)) / 500e3"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three traps"
+    },
+    {
+      "type": "prose",
+      "text": "Wind-up. The motor already gives all it can, and the error is still large. The sum goes on growing. When the target is reached at last, the sum is huge, and the machine runs far past until it has been worked off. Remedy: do not add up while at the limit."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A tank heated with a weak heater",
+        "params": [
+          {
+            "key": "l",
+            "label": "largest power (kW)",
+            "control": "range",
+            "min": 1,
+            "max": 10,
+            "step": 0.5,
+            "default": 2.5
+          },
+          {
+            "key": "i",
+            "label": "I",
+            "control": "range",
+            "min": 0.1,
+            "max": 3,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "f",
+            "label": "stop adding at the limit",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          }
+        ],
+        "config": {
+          "sim": "windup",
+          "xLabel": "time (min)",
+          "yLabel": "temperature (°C)"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Kick. If you move the target suddenly, the error jumps, and D sees an infinite speed. Remedy: take the rate of the measured value, not of the error. In the code above it is done so."
+    },
+    {
+      "type": "prose",
+      "text": "Noise. The rate of a trembling signal trembles much more. Remedy: smooth it first (#/engineering/control-in-practice/filters-and-sensors), or do without D."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Which do you need?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Task",
+        "Take"
+      ],
+      "rows": [
+        [
+          "Speed of a motor, flow, pressure",
+          "PI"
+        ],
+        [
+          "Temperature",
+          "PI, sometimes PID"
+        ],
+        [
+          "Position of something heavy, a drone's angle",
+          "PD or PID"
+        ],
+        [
+          "Level of a tank that may vary",
+          "P"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Two loops, one in the other, are often better than one clever one. A drone's outer loop says: tilt by 10 degrees. The inner one, ten times faster, turns that into motor power. The outer one then sees a drone that simply obeys."
+    },
+    {
+      "type": "problem",
+      "title": "Which term?",
+      "text": "A robot arm always stops 2 mm too low when it carries a weight. What is missing?",
+      "solution": [],
+      "answer": "I."
+    },
+    {
+      "type": "problem",
+      "title": "Which term?",
+      "text": "It reaches the target quickly, then swings three times. What do you change?",
+      "solution": [],
+      "answer": "More D, or less P."
+    },
+    {
+      "type": "problem",
+      "title": "Wind-up",
+      "text": "You hold a drone on the ground while its height controller wants 2 m. You let go. What happens?",
+      "solution": [],
+      "answer": "It shoots up. The sum has grown the whole time."
+    },
+    {
+      "type": "problem",
+      "title": "Units",
+      "text": "The error is in degrees, the output in watts. What is the unit of $K_{i}$?",
+      "solution": [],
+      "answer": "Watts per degree and second."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Minorsky, N. (1922), Directional stability of automatically steered bodies, J. Am. Soc. Nav. Eng. 34, 280; Åström, K. J. & Hägglund, T. (2006), Advanced PID Control; Åström & Murray (2021), ch. 11; Wescott, T. (2000), PID without a PhD."
+    }
+  ]
+}
