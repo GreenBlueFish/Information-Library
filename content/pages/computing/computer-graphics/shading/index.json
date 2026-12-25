@@ -1,0 +1,339 @@
+{
+  "title": "Shading",
+  "intro": "Draw a circle and fill it with one grey. It is a disc. Let the grey darken towards one side, and it is a ball. Nothing else has changed. Our brain works out shape from brightness, all the time, and assumes that the light comes from above. Shading is the art of giving it what it expects.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Slanted light"
+    },
+    {
+      "type": "prose",
+      "text": "A beam that falls at an angle spreads over a larger area. So a surface receives light in proportion to the cosine of the angle between its normal and the light. Matt things send it out equally in all directions, so they look the same from everywhere (Lambert, 1760)."
+    },
+    {
+      "type": "math",
+      "tex": "L = \\frac{\\rho}{\\pi}\\,E\\,\\max(0,\\mathbf{n}\\cdot\\mathbf{l})",
+      "caption": "ρ is the share of light sent back: 0.04 for coal, 0.9 for fresh snow"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Across a lit ball",
+        "params": [
+          {
+            "key": "a",
+            "label": "light from (degrees)",
+            "control": "range",
+            "min": -90,
+            "max": 90,
+            "step": 5,
+            "default": -35
+          },
+          {
+            "key": "r",
+            "label": "roughness",
+            "control": "range",
+            "min": 0.05,
+            "max": 1,
+            "step": 0.05,
+            "default": 0.3
+          },
+          {
+            "key": "m",
+            "label": "material",
+            "control": "select",
+            "options": [
+              "plastic",
+              "metal",
+              "matt"
+            ],
+            "default": "plastic"
+          },
+          {
+            "key": "amb",
+            "label": "light from all sides (%)",
+            "control": "range",
+            "min": 0,
+            "max": 40,
+            "step": 2,
+            "default": 6
+          }
+        ],
+        "config": {
+          "sim": "shade-ball",
+          "xLabel": "place on the ball (left to right)",
+          "yLabel": "brightness (%)"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Highlights"
+    },
+    {
+      "type": "prose",
+      "text": "Smooth things also mirror. A rough surface is a field of tiny mirrors. The highlight comes from those that happen to stand halfway between light and eye."
+    },
+    {
+      "type": "math",
+      "tex": "\\mathbf{h}=\\frac{\\mathbf{l}+\\mathbf{v}}{|\\mathbf{l}+\\mathbf{v}|}"
+    },
+    {
+      "type": "prose",
+      "text": "Phong's formula of 1975 took a power of a cosine. It looks like plastic, whatever one does. Today nearly everyone uses microfacets (Cook and Torrance, 1982):"
+    },
+    {
+      "type": "math",
+      "tex": "f = \\frac{D(h)\\,F(v,h)\\,G(l,v)}{4\\,(n\\cdot l)(n\\cdot v)}"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Letter",
+        "Says",
+        "Usual formula"
+      ],
+      "rows": [
+        [
+          "D",
+          "How many of the tiny mirrors point towards h",
+          "GGX (Walter and others, 2007), with long tails"
+        ],
+        [
+          "F",
+          "How much a mirror throws back at this angle",
+          "Fresnel, in Schlick's short form"
+        ],
+        [
+          "G",
+          "How many are hidden by their neighbours",
+          "Smith"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fresnel"
+    },
+    {
+      "type": "prose",
+      "text": "Look straight down into a lake and you see the bottom. Look across it and you see the sky. Everything becomes a mirror at a flat angle, even paper."
+    },
+    {
+      "type": "math",
+      "tex": "F(\\theta) \\approx F_0 + (1-F_0)(1-\\cos\\theta)^5"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Everything mirrors at a flat angle",
+        "params": [
+          {
+            "key": "m",
+            "label": "material",
+            "control": "select",
+            "options": [
+              "water",
+              "glass",
+              "diamond",
+              "gold (red light)",
+              "iron"
+            ],
+            "default": "water"
+          },
+          {
+            "key": "a",
+            "label": "your angle",
+            "control": "range",
+            "min": 0,
+            "max": 89,
+            "step": 1,
+            "default": 60
+          }
+        ],
+        "config": {
+          "sim": "fresnel-angle",
+          "xLabel": "angle from the vertical (degrees)",
+          "yLabel": "thrown back (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Material",
+        "F₀",
+        "Colour of the highlight"
+      ],
+      "rows": [
+        [
+          "Water",
+          "0.02",
+          "White"
+        ],
+        [
+          "Plastic, glass",
+          "0.04",
+          "White"
+        ],
+        [
+          "Diamond",
+          "0.17",
+          "White"
+        ],
+        [
+          "Iron",
+          "0.56, 0.57, 0.58",
+          "Grey"
+        ],
+        [
+          "Gold",
+          "1.00, 0.77, 0.34",
+          "Yellow"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "This is the great difference: in plastics the highlight has the colour of the lamp, in metals that of the metal. And metals have no matt part. So a material can be described with few numbers: base colour, metal or not, roughness. Disney proposed such a set in 2012, and since then the same wood looks right in every light and every program."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def schlick(f0, c): return f0 + (1 - f0) * (1 - c) ** 5\ndef ggx(nh, rough): a2 = rough ** 4; return a2 / (3.14159265 * (nh * nh * (a2 - 1) + 1) ** 2)\nfrom math import cos, radians\nfor deg in (0, 45, 75, 85): print(\"%2d degrees: water %3.0f%%, plastic %3.0f%%\" % (deg, 100 * schlick(0.02, cos(radians(deg))), 100 * schlick(0.04, cos(radians(deg)))))\nprint(\"peak of the highlight, smooth to rough:\", [round(ggx(1, r), 1) for r in (0.2, 0.4, 0.8)])"
+    },
+    {
+      "type": "prose",
+      "text": "Two laws hold for every real material: light and eye may be exchanged (Helmholtz), and no more comes out than went in. Old formulas broke the second and glowed."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where is it computed?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Name",
+        "Computed at",
+        "Looks"
+      ],
+      "rows": [
+        [
+          "Flat",
+          "Each triangle",
+          "Faceted"
+        ],
+        [
+          "Gouraud, 1971",
+          "The corners, then spread",
+          "Highlights vanish between corners"
+        ],
+        [
+          "Phong shading",
+          "Each pixel, with a spread normal",
+          "Smooth"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Shadows and soft light"
+    },
+    {
+      "type": "prose",
+      "text": "A rasteriser does not know what lies between point and lamp. So one first draws the scene as the lamp sees it and keeps only the depth. Later one asks for each pixel: is it farther from the lamp than what the lamp saw there? Then it is in shadow (shadow map, Williams, 1978). With too few pixels in that picture, shadows have stairs."
+    },
+    {
+      "type": "prose",
+      "text": "Light that comes from everywhere (from the sky, from walls) is the hard part. For decades one put in a constant grey. Ambient occlusion darkens corners, probes store the light at some points in the room, and more and more it is traced (Ray Tracing, #/computing/computer-graphics/ray-tracing)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Too bright"
+    },
+    {
+      "type": "prose",
+      "text": "The sun is some 100,000 times brighter than a room, a screen manages 500 to 1. Tone mapping presses the range together like film did: linear in the middle, soft at the top. Without it a sky is a white hole."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Pressing light into a screen",
+        "params": [
+          {
+            "key": "e",
+            "label": "exposure (stops)",
+            "control": "range",
+            "min": -4,
+            "max": 4,
+            "step": 0.5,
+            "default": 0
+          },
+          {
+            "key": "kind",
+            "label": "curve",
+            "control": "select",
+            "options": [
+              "cut off",
+              "Reinhard",
+              "like film"
+            ],
+            "default": "like film"
+          }
+        ],
+        "config": {
+          "sim": "tone-curve",
+          "xLabel": "light in the scene (stops above middle grey)",
+          "yLabel": "value on the screen (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "problem",
+      "title": "Angle",
+      "text": "A lamp shines on a wall straight from the front and then at 60 degrees. What remains of the brightness?",
+      "solution": [],
+      "answer": "Half."
+    },
+    {
+      "type": "problem",
+      "title": "Which material?",
+      "text": "The highlight on a ball is yellow although the lamp is white, and the ball has no matt colour. What is it?",
+      "solution": [],
+      "answer": "A metal, gold or brass."
+    },
+    {
+      "type": "problem",
+      "title": "A lake",
+      "text": "How much does water throw back at 80 degrees from the vertical (cos = 0.174)?",
+      "solution": [
+        "0.02 + 0.98 × 0.826^5."
+      ],
+      "answer": "About 40%."
+    },
+    {
+      "type": "problem",
+      "title": "Energy",
+      "text": "A material has a matt part of 90% and adds a highlight of 20%. What is wrong?",
+      "solution": [],
+      "answer": "It sends out 110%. What is mirrored at the surface must be taken from the matt part."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Cook, R. L. & Torrance, K. E. (1982), A reflectance model for computer graphics, ACM TOG 1, 7; Walter, B. et al. (2007), Microfacet models for refraction through rough surfaces, EGSR; Schlick, C. (1994), An inexpensive BRDF model, CGF 13, 233; Burley, B. (2012), Physically-based shading at Disney, SIGGRAPH; Williams, L. (1978), Casting curved shadows on curved surfaces, SIGGRAPH; Reinhard, E. et al. (2002), Photographic tone reproduction, SIGGRAPH; Hoffman, N. (2013), Background: physics and math of shading."
+    }
+  ]
+}

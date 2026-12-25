@@ -1,0 +1,198 @@
+{
+  "title": "Finite Automata",
+  "intro": "A turnstile knows two things: locked or open. A coin opens it, a push locks it. That is a complete computer with one bit of memory. A surprising amount can be done in this way: lexers, search in texts, lifts, protocols. And it is the only kind of computer about which nearly every question can be answered.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Definition"
+    },
+    {
+      "type": "prose",
+      "text": "A deterministic finite automaton (DFA) has a finite set of states Q, an alphabet Σ, a rule δ that gives the next state for each state and letter, a start q₀ and some accepting states F. It reads the text once from left to right. If it ends in F, it says yes."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def run(delta, start, accept, text):\n    q = start\n    for c in text: q = delta[q, c]\n    return q in accept\n# Binary numbers divisible by 3. The state is the remainder of what has been read so far.\nthree = {(r, str(b)): (2 * r + b) % 3 for r in range(3) for b in (0, 1)}\nprint([n for n in range(25) if run(three, 0, {0}, format(n, \"b\"))])"
+    },
+    {
+      "type": "prose",
+      "text": "The state must hold all that matters about the past. Here that is the remainder: to append a bit b means n becomes 2n + b."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/theory-of-computation/divisible.svg",
+      "alt": "Three circles named 0, 1 and 2. From 0 a loop for 0 and an arrow for 1 to state 1. From 1 an arrow for 1 back to 0 and for 0 to 2. From 2 an arrow for 0 to 1 and a loop for 1. State 0 has a double ring.",
+      "caption": "Double rings accept. Try 1100, which is 12: 0, 1, 0, 0, 0."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "One automaton, step by step",
+        "params": [
+          {
+            "key": "word",
+            "label": "number read in binary",
+            "control": "range",
+            "min": 0,
+            "max": 255,
+            "step": 1,
+            "default": 182
+          },
+          {
+            "key": "m",
+            "label": "divisor",
+            "control": "range",
+            "min": 2,
+            "max": 9,
+            "step": 1,
+            "default": 3
+          }
+        ],
+        "config": {
+          "sim": "dfa-walk",
+          "xLabel": "letters read",
+          "yLabel": "state"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Guessing helps, but not here"
+    },
+    {
+      "type": "prose",
+      "text": "A nondeterministic automaton (NFA) may have several arrows for one letter, or none, and accepts if any path leads to yes. That makes it easier to build, but not stronger. A DFA can follow all paths at once: its states are sets of states of the NFA. From n states there may become up to 2^n."
+    },
+    {
+      "type": "prose",
+      "text": "Example: the k-th letter from the end is a 1. An NFA guesses where the end begins and needs k + 1 states. A DFA must remember the last k letters, which are 2^k states."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def determinise(delta, start, accept, sigma):\n    todo, D, S = [frozenset([start])], {}, {frozenset([start])}\n    while todo:\n        q = todo.pop()\n        for c in sigma:\n            r = frozenset(t for s in q for t in delta.get((s, c), ())); D[q, c] = r\n            if r not in S: S.add(r); todo.append(r)\n    return S, D, {q for q in S if q & accept}\nfor k in range(1, 9):\n    N = {(0, \"0\"): [0], (0, \"1\"): [0, 1]}; N.update({(i, c): [i + 1] for i in range(1, k) for c in \"01\"})\n    print(k + 1, \"states become\", len(determinise(N, 0, {k}, \"01\")[0]), end=\"; \")"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three descriptions, one thing"
+    },
+    {
+      "type": "prose",
+      "text": "Kleene showed in 1956 that DFA, NFA and regular expressions describe exactly the same languages. They are called regular. The class is closed under nearly everything: union, intersection, complement, concatenation, repetition, reversal."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "You want",
+        "You do"
+      ],
+      "rows": [
+        [
+          "Complement",
+          "Swap accepting and other states of a DFA"
+        ],
+        [
+          "Intersection",
+          "Run both at once: pairs of states"
+        ],
+        [
+          "Is the language empty?",
+          "Search for a path to an accepting state"
+        ],
+        [
+          "Do two automata agree?",
+          "Is the difference empty in both directions?"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "That all of this is decidable is a luxury. For programs none of it is."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The smallest one"
+    },
+    {
+      "type": "prose",
+      "text": "Two texts are equivalent if no continuation tells them apart: whatever follows, both are accepted or both are not. Myhill and Nerode proved in 1958 that the number of classes is exactly the number of states of the smallest DFA. And if there are infinitely many classes, the language is not regular."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def minimise(Q, sigma, delta, accept):\n    \"\"\"Split into classes until nothing splits any more (Moore, 1956).\"\"\"\n    part = {q: q in accept for q in Q}\n    while True:\n        sig = {q: (part[q],) + tuple(part[delta[q, c]] for c in sigma) for q in Q}\n        ids = {s: i for i, s in enumerate(sorted(set(sig.values())))}; new = {q: ids[sig[q]] for q in Q}\n        if len(set(new.values())) == len(set(part.values())): return new\n        part = new\nd = {(r, str(b)): (2 * r + b) % 6 for r in range(6) for b in (0, 1)}\nc = minimise(range(6), \"01\", d, {0, 3}); print(\"divisible by 3, counted modulo 6:\", len(set(c.values())), \"states suffice\", c)"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Too weak"
+    },
+    {
+      "type": "prose",
+      "text": "A DFA cannot count without limit. The proof that a's followed by equally many b's is not regular takes three lines. Consider a, aa, aaa, and so on. If aⁱ and aʲ led to the same state, then with bⁱ behind them both would be accepted or both not. But aⁱbⁱ belongs to it and aʲbⁱ does not. So all of them need different states, and there are infinitely many."
+    },
+    {
+      "type": "prose",
+      "text": "The pumping lemma says the same in another way: a long enough text in a regular language has a middle piece that can be repeated any number of times, since some state came twice."
+    },
+    {
+      "type": "callout",
+      "text": "A language can satisfy the pumping lemma and still not be regular. For a proof of the opposite, use Myhill and Nerode: it works in both directions."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Where they are used"
+    },
+    {
+      "type": "prose",
+      "text": "Searching for a word of length m in a text needs an automaton with m + 1 states and looks at each letter exactly once (Knuth, Morris, Pratt). Tools such as RE2 and ripgrep turn regular expressions into automata and are never slow. Many languages (Perl, Python, Java) use backtracking instead. For some patterns that takes exponential time, and a single bad pattern stopped a large part of the Web on 2 July 2019, when it used up all processors of Cloudflare."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import re, time\ndef t(n):\n    s = time.perf_counter(); re.match(r\"(a|a)*b\", \"a\" * n); return time.perf_counter() - s\na, b = t(12), t(20); print(\"8 letters more make it over 50 times slower:\", b > 50 * a)"
+    },
+    {
+      "type": "problem",
+      "title": "States",
+      "text": "How many states does the smallest DFA for texts over 0 and 1 with an even number of ones need?",
+      "solution": [],
+      "answer": "2."
+    },
+    {
+      "type": "problem",
+      "title": "Last letters",
+      "text": "The language of all texts whose third letter from the end is 1. How many states has the smallest DFA?",
+      "solution": [],
+      "answer": "8, one for each combination of the last three letters."
+    },
+    {
+      "type": "problem",
+      "title": "Regular?",
+      "text": "Texts over a and b with as many ab as ba in them, such as aba. Regular or not?",
+      "solution": [
+        "Changes alternate between ab and ba. So the numbers differ by at most one, and are equal exactly if the first and the last letter agree."
+      ],
+      "hint": "When do you change from a to b and back?",
+      "answer": "Regular. (The empty text belongs to it too.)"
+    },
+    {
+      "type": "problem",
+      "title": "Pairs",
+      "text": "A DFA with 4 and one with 6 states. How many are enough for the intersection?",
+      "solution": [],
+      "answer": "At most 24."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Kleene, S. C. (1956), Representation of events in nerve nets and finite automata; Rabin, M. O. & Scott, D. (1959), Finite automata and their decision problems, IBM J. Res. Dev. 3, 114; Nerode, A. (1958), Linear automaton transformations, Proc. AMS 9, 541; Sipser (2012), ch. 1; Cox, R. (2007), Regular expression matching can be simple and fast; Cloudflare (2019), Details of the Cloudflare outage on July 2, 2019."
+    }
+  ]
+}

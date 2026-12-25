@@ -1,0 +1,298 @@
+{
+  "title": "Animation",
+  "intro": "At Disney in the 1930s the best draughtsmen drew only the important moments: the hand at the top, the hand at the bottom. Others drew what lay in between. Computers have taken over the second job. The first is still hard. Physics alone gives motion. It does not give life.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "In between"
+    },
+    {
+      "type": "prose",
+      "text": "Two poses, one second apart. Moving evenly from one to the other looks like a machine. Living things speed up and slow down. So a curve is laid through the key values. Hermite curves take place and speed at both ends, Bézier curves four points, Catmull-Rom goes through all given points by itself."
+    },
+    {
+      "type": "math",
+      "tex": "p(t)=(1-t)^3P_0+3(1-t)^2t\\,P_1+3(1-t)t^2P_2+t^3P_3"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "From here to there",
+        "params": [
+          {
+            "key": "a",
+            "label": "first handle",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 40
+          },
+          {
+            "key": "b",
+            "label": "first handle, height",
+            "control": "range",
+            "min": -50,
+            "max": 150,
+            "step": 5,
+            "default": 0
+          },
+          {
+            "key": "c",
+            "label": "second handle",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 60
+          },
+          {
+            "key": "d",
+            "label": "second handle, height",
+            "control": "range",
+            "min": -50,
+            "max": 150,
+            "step": 5,
+            "default": 100
+          }
+        ],
+        "config": {
+          "sim": "ease-curve",
+          "xLabel": "time (%)",
+          "yLabel": "way (%)",
+          "yMin": -55.0,
+          "yMax": 155.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Pull the heights beyond 0 and 100, and the thing takes a run-up and overshoots. Animators call it anticipation and follow-through, two of the twelve principles that Frank Thomas and Ollie Johnston of Disney wrote down in 1981. With squash and stretch, and slow in and slow out, they explain most of the difference between moving and alive."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Bones"
+    },
+    {
+      "type": "prose",
+      "text": "A figure has a skeleton: a tree of joints. Each bone has its placement relative to its parent. To find the hand, multiply from the shoulder down (forward kinematics). The skin follows: each corner belongs to up to four bones with weights."
+    },
+    {
+      "type": "math",
+      "tex": "\\mathbf{v}'=\\sum_i w_i\\,M_iB_i^{-1}\\,\\mathbf{v}"
+    },
+    {
+      "type": "prose",
+      "text": "Averaging matrices in this way is quick, but at a joint turned far it pulls in like a twisted sweet wrapper. Dual quaternions or extra corrections help."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Finding the cup"
+    },
+    {
+      "type": "prose",
+      "text": "The other way round: the hand should be there. Which angles? That is inverse kinematics. For two bones there is a formula from the law of cosines. For longer chains one approaches step by step. CCD turns one joint after the other so that the end points at the goal. FABRIK (2011) pulls the chain first to the goal and then back to its root, moving points only along lines."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import hypot\ndef fabrik(p, goal, tol=1e-3):\n    \"\"\"Points of a chain. Pull its end to the goal, then its root back, until both fit.\"\"\"\n    L = [hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) for i in range(len(p) - 1)]; root = p[0]; p = [list(q) for q in p]\n    def place(a, b, l): d = hypot(b[0] - a[0], b[1] - a[1]) or 1; return [a[0] + (b[0] - a[0]) * l / d, a[1] + (b[1] - a[1]) * l / d]\n    for n in range(1, 101):\n        p[-1] = list(goal)\n        for i in range(len(p) - 2, -1, -1): p[i] = place(p[i + 1], p[i], L[i])\n        p[0] = list(root)\n        for i in range(len(p) - 1): p[i + 1] = place(p[i], p[i + 1], L[i])\n        if hypot(p[-1][0] - goal[0], p[-1][1] - goal[1]) < tol: break\n    return n, [[round(c, 2) + 0.0 for c in q] for q in p]\nprint(fabrik([(0, 0), (1, 0), (2, 0), (3, 0)], (1, 2)))"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "An arm that reaches",
+        "params": [
+          {
+            "key": "x",
+            "label": "goal, x",
+            "control": "range",
+            "min": -4,
+            "max": 4,
+            "step": 0.2,
+            "default": 2
+          },
+          {
+            "key": "y",
+            "label": "goal, y",
+            "control": "range",
+            "min": -4,
+            "max": 4,
+            "step": 0.2,
+            "default": 2
+          },
+          {
+            "key": "n",
+            "label": "bones",
+            "control": "range",
+            "min": 2,
+            "max": 8,
+            "step": 1,
+            "default": 3
+          },
+          {
+            "key": "r",
+            "label": "rounds",
+            "control": "range",
+            "min": 0,
+            "max": 20,
+            "step": 1,
+            "default": 10
+          }
+        ],
+        "config": {
+          "sim": "ik-arm",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Physics"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Thing",
+        "Model"
+      ],
+      "rows": [
+        [
+          "Rigid bodies",
+          "Six numbers for place and turning, forces, collisions (#/computing/game-development/physics-and-collision)"
+        ],
+        [
+          "Cloth",
+          "Points and springs, or points and fixed distances"
+        ],
+        [
+          "Hair",
+          "Many thin chains, a few hundred computed, the rest in between"
+        ],
+        [
+          "Smoke and water",
+          "Navier-Stokes on a grid, or particles (#/physics/fluid-dynamics/simulation)"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Stiff springs are the trap. If a step is longer than about the time in which the spring swings, the simulation explodes."
+    },
+    {
+      "type": "math",
+      "tex": "\\Delta t < 2\\sqrt{m/k}"
+    },
+    {
+      "type": "prose",
+      "text": "Cloth hardly stretches, so its springs are stiff. Baraff and Witkin solved it in 1998 with implicit steps: use the forces at the end of the step instead of at its beginning. Position-based dynamics (Müller and others, 2007) forgets forces: move the points, then pull them back until the distances are right. It is not exact and never explodes."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A rope made of points",
+        "params": [
+          {
+            "key": "n",
+            "label": "points",
+            "control": "range",
+            "min": 3,
+            "max": 30,
+            "step": 1,
+            "default": 12
+          },
+          {
+            "key": "it",
+            "label": "rounds of correction",
+            "control": "range",
+            "min": 1,
+            "max": 60,
+            "step": 1,
+            "default": 15
+          },
+          {
+            "key": "t",
+            "label": "time (s)",
+            "control": "range",
+            "min": 0,
+            "max": 4,
+            "step": 0.1,
+            "default": 0.8
+          },
+          {
+            "key": "how",
+            "label": "held together by",
+            "control": "select",
+            "options": [
+              "corrections",
+              "springs"
+            ],
+            "default": "corrections"
+          }
+        ],
+        "config": {
+          "sim": "rope-steps",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Recorded people"
+    },
+    {
+      "type": "prose",
+      "text": "Motion capture films a person with dots on his joints. It gives the walk of a real human being, and with it the problem that recorded pieces must be joined. A state machine with crossfades was the rule for long. Motion matching (Ubisoft, 2016) instead searches in hours of recordings, several times a second, for the moment that best fits what the figure does now and will do. Since then networks have learnt from the recordings and need less memory."
+    },
+    {
+      "type": "prose",
+      "text": "The uncanny valley (Mori, 1970): the more human a figure looks, the more we like it, until shortly before the goal. There it turns into horror. Eyes and the corners of the mouth decide. That is why the heroes of animated films have big eyes and four fingers."
+    },
+    {
+      "type": "problem",
+      "title": "In between",
+      "text": "A Bézier curve with heights 0, 0, 1, 1. How far is it at t = 0.5?",
+      "solution": [
+        "3 × 0.5 × 0.25 × 1 + 0.125."
+      ],
+      "answer": "0.5."
+    },
+    {
+      "type": "problem",
+      "title": "Reach",
+      "text": "An arm has bones of 30 and 25 cm. Which distances from the shoulder can the hand reach?",
+      "solution": [],
+      "answer": "From 5 to 55 cm."
+    },
+    {
+      "type": "problem",
+      "title": "A stiff spring",
+      "text": "A point of 1 g hangs on a spring with 1000 N/m. How long may a step be at most?",
+      "solution": [
+        "2 × √(0.001/1000)."
+      ],
+      "answer": "2 ms. At 60 pictures a second that is at least 9 steps for each."
+    },
+    {
+      "type": "problem",
+      "title": "Twist",
+      "text": "Why does the skin of a lower arm collapse when it is turned by 180 degrees and two bones count half each?",
+      "solution": [],
+      "answer": "The mean of a matrix and the one turned by 180 degrees shrinks everything across the axis to zero."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Thomas, F. & Johnston, O. (1981), The Illusion of Life; Lasseter, J. (1987), Principles of traditional animation applied to 3D computer animation, SIGGRAPH; Kavan, L. et al. (2008), Geometric skinning with approximate dual quaternion blending, ACM TOG 27, 105; Aristidou, A. & Lasenby, J. (2011), FABRIK, Graphical Models 73, 243; Baraff, D. & Witkin, A. (1998), Large steps in cloth simulation, SIGGRAPH; Müller, M. et al. (2007), Position based dynamics, J. Vis. Comm. 18, 109; Clavet, S. (2016), Motion matching and the road to next-gen animation, GDC; Mori, M. (1970), The uncanny valley."
+    }
+  ]
+}

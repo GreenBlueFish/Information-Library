@@ -1,0 +1,212 @@
+{
+  "title": "Path Tracing",
+  "intro": "Hold a red book next to a white wall and the wall turns a little pink. The book is lit by the lamp, the wall by the book, and the book again by the wall. Everything lights everything. In 1986 James Kajiya wrote this down in one line, and next to it a way of solving it that is simple and unbearably slow. Today every animated film is made with it.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The equation"
+    },
+    {
+      "type": "prose",
+      "text": "What leaves a point in one direction is what it glows by itself plus everything that arrives, weighted by the material and the angle:"
+    },
+    {
+      "type": "math",
+      "tex": "L_o(\\mathbf{x},\\omega_o)=L_e(\\mathbf{x},\\omega_o)+\\int_\\Omega f(\\mathbf{x},\\omega_i,\\omega_o)\\,L_i(\\mathbf{x},\\omega_i)\\,(\\omega_i\\cdot\\mathbf{n})\\,d\\omega_i"
+    },
+    {
+      "type": "prose",
+      "text": "What arrives has left another point. So the unknown stands on both sides, and each bounce adds an integral over all directions. Ten bounces are twenty dimensions. A grid with ten points in each would have 10²⁰."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Dice"
+    },
+    {
+      "type": "prose",
+      "text": "Monte Carlo (#/probability) does not care about dimensions. Take random directions, evaluate, divide by the probability of having chosen them, average."
+    },
+    {
+      "type": "math",
+      "tex": "\\int f(x)\\,dx \\approx \\frac1N\\sum_{i=1}^{N}\\frac{f(x_i)}{p(x_i)}"
+    },
+    {
+      "type": "prose",
+      "text": "From the eye through the pixel, at the first hit a random direction, at the next again, until a lamp is reached. That is one path. The mean of thousands is the pixel. The error falls as 1/√N: half the noise costs four times the time."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/computer-graphics/samples.png",
+      "alt": "The same box with two balls four times: with 1, 16, 256 and 4096 paths for each pixel. The first is full of coloured dots, the last almost free of grain. The left wall is red, the right one green. Below the glass ball lies a bright spot.",
+      "caption": "1, 16, 256 and 4096 paths. Each step costs sixteen times as much and leaves a quarter of the noise."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Noise and patience",
+        "params": [
+          {
+            "key": "s",
+            "label": "scene",
+            "control": "select",
+            "options": [
+              "large lamp",
+              "small lamp",
+              "tiny lamp"
+            ],
+            "default": "small lamp"
+          },
+          {
+            "key": "how",
+            "label": "directions",
+            "control": "select",
+            "options": [
+              "at random",
+              "by the cosine",
+              "towards the lamp"
+            ],
+            "default": "at random"
+          },
+          {
+            "key": "seed",
+            "label": "another try",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "mc-converge",
+          "xLabel": "paths for each pixel (power of two)",
+          "yLabel": "brightness found"
+        }
+      }
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nfrom math import cos, sin, pi, sqrt\nr = random.Random(1)\ndef sky(z): return 1.0 if z > 0.95 else 0.0                    # a round lamp straight above; z is the cosine\ndef even(): return r.random(), 1 / (2 * pi)                     # all directions alike: cosine is uniform\ndef by_cos(): z = sqrt(r.random()); return z, z / pi\ndef to_lamp(): z = 0.95 + 0.05 * r.random(); return z, 1 / (2 * pi * 0.05)\nexact = 1 - 0.95 ** 2                                           # the integral of the cosine over the lamp, divided by pi\nfor name, f in ((\"all directions\", even), (\"by the cosine\", by_cos), (\"towards the lamp\", to_lamp)):\n    v = [sky(z) * z / pi / p for z, p in (f() for _ in range(20000))]; m = sum(v) / len(v)\n    print(\"%-17s %.4f, true %.4f, scatter of a single path %.3f\" % (name, m, exact, sqrt(sum((x - m) ** 2 for x in v) / len(v))))"
+    },
+    {
+      "type": "prose",
+      "text": "All three are right on average. The last scatters hundreds of times less. Choosing where the light comes from is called importance sampling, and it is nine tenths of the craft. If one does not know which choice is better, one uses both and weights them (multiple importance sampling, Veach, 1997, for which he also received an Oscar)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "When to stop"
+    },
+    {
+      "type": "prose",
+      "text": "A path could go on for ever. Stopping after five bounces makes everything a little too dark. Russian roulette does it without error: with probability q go on and divide the contribution by q, otherwise stop. The mean stays right."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What it can do by itself"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Effect",
+        "Where it comes from"
+      ],
+      "rows": [
+        [
+          "Soft shadows",
+          "Lamps have a size, and some paths hit them"
+        ],
+        [
+          "Coloured reflections",
+          "A path touches the red wall first"
+        ],
+        [
+          "Depth of field",
+          "Rays start at random points of a lens"
+        ],
+        [
+          "Motion blur",
+          "Each path has its own moment in time"
+        ],
+        [
+          "Bright patterns under a glass",
+          "Paths through the glass, found only rarely"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "The last (caustics) are its weak point: the path must meet a small lamp by chance after two refractions. One connects paths from both sides, or sends out light first and stores where it lands (photon maps, Jensen, 1996)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Taking away the noise"
+    },
+    {
+      "type": "prose",
+      "text": "In a game there is time for one or two paths. The rest is guessed:"
+    },
+    {
+      "type": "list",
+      "items": [
+        "From the last picture: where was this point before? Average over time.",
+        "From neighbours with the same normal and distance.",
+        "By paths that neighbours have found good (ReSTIR, 2020).",
+        "By a network that has learnt what finished pictures look like."
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "So of the pixels on your screen, most have not been computed, but well invented. In films one also uses such networks, but begins with hundreds of paths."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The opposite direction"
+    },
+    {
+      "type": "prose",
+      "text": "If a picture can be computed from a scene, can the scene be found from pictures? One needs a renderer through which derivatives can be taken. NeRF (2020) represents a room as a network that says for each point how dense and which colour, and 3D Gaussian splatting (Kerbl and others, 2023) as millions of soft blobs that are drawn quickly. Both learn from photographs, by comparing and correcting."
+    },
+    {
+      "type": "problem",
+      "title": "Four times",
+      "text": "A picture with 100 paths has 8% noise. How many are needed for 1%?",
+      "solution": [],
+      "answer": "6400."
+    },
+    {
+      "type": "problem",
+      "title": "Roulette",
+      "text": "A path goes on with probability 0.8. How long is it on average?",
+      "solution": [],
+      "answer": "1/(1 − 0.8) = 5 steps."
+    },
+    {
+      "type": "problem",
+      "title": "White room",
+      "text": "All walls of a closed room throw back 80% of the light. How much brighter is it than with the first hit alone?",
+      "solution": [
+        "1 + 0.8 + 0.64 + ... = 5."
+      ],
+      "answer": "Five times. That is why white rooms are bright, and why few bounces are not enough."
+    },
+    {
+      "type": "problem",
+      "title": "Always the lamp",
+      "text": "Why not send all directions towards the lamp?",
+      "solution": [],
+      "answer": "Then the light from walls would be missing. One adds both: lamps directly, and one random direction for the rest, in which lamps no longer count."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Kajiya, J. T. (1986), The rendering equation, SIGGRAPH; Veach, E. (1997), Robust Monte Carlo methods for light transport simulation, thesis, Stanford; Jensen, H. W. (1996), Global illumination using photon maps, EGWR; Bitterli, B. et al. (2020), Spatiotemporal reservoir resampling, SIGGRAPH; Mildenhall, B. et al. (2020), NeRF, ECCV; Kerbl, B. et al. (2023), 3D Gaussian splatting, SIGGRAPH; Pharr, Jakob & Humphreys (2023), Physically Based Rendering; Christensen, P. H. & Jarosz, W. (2016), The path to path-traced movies."
+    }
+  ]
+}

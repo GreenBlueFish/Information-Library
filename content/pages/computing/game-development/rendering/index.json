@@ -1,0 +1,246 @@
+{
+  "title": "Rendering",
+  "intro": "The city in a big game has a hundred thousand windows. On the screen you see three hundred. The craft of drawing a world consists for the most part of finding out quickly what need not be drawn. How a single picture comes about is in Computer Graphics (#/computing/computer-graphics). Here it is about the housekeeping around it.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What is in the picture?"
+    },
+    {
+      "type": "prose",
+      "text": "The camera sees a truncated pyramid. For each thing test its surrounding ball against the six planes of it. That costs a few multiplications and throws away what is beside and behind you, often three quarters of everything."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import tan, radians\ndef seen(c, r, fov=60, aspect=16 / 9, near=0.1, far=500):\n    \"\"\"Camera at the origin, looking along -z. Is a ball with centre c and radius r at least partly in view?\"\"\"\n    x, y, z = c; t = tan(radians(fov / 2)); s = t * aspect\n    if -z + r < near or -z - r > far: return False\n    return all(d >= -r * (1 + k * k) ** 0.5 for d, k in ((-z * t - y, t), (-z * t + y, t), (-z * s - x, s), (-z * s + x, s)))\nfor name, c, r in ((\"tree ahead\", (0, 0, -50), 3), (\"behind you\", (0, 0, 20), 3), (\"large rock at the side\", (70, 0, -50), 25), (\"lamp at the side\", (70, 0, -50), 1)): print(\"%-24s %s\" % (name, seen(c, r)))"
+    },
+    {
+      "type": "prose",
+      "text": "Then what is hidden: houses hide houses. One draws a few large things coarsely and tests the rest against them, or uses the depth of the last picture."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "What remains to be drawn",
+        "params": [
+          {
+            "key": "n",
+            "label": "a town: hidden by houses (%)",
+            "control": "range",
+            "min": 0,
+            "max": 95,
+            "step": 5,
+            "default": 70
+          },
+          {
+            "key": "lod",
+            "label": "share drawn coarsely (%)",
+            "control": "range",
+            "min": 0,
+            "max": 95,
+            "step": 5,
+            "default": 60
+          },
+          {
+            "key": "f",
+            "label": "angle of view",
+            "control": "range",
+            "min": 20,
+            "max": 120,
+            "step": 5,
+            "default": 70
+          }
+        ],
+        "config": {
+          "sim": "cull-share",
+          "xLabel": "angle of view (degrees)",
+          "yLabel": "things (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Fewer orders"
+    },
+    {
+      "type": "prose",
+      "text": "Each order to the graphics chip costs the processor some microseconds. Ten thousand trees one by one are ten thousand orders and take longer to order than to draw. So:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Idea"
+      ],
+      "rows": [
+        [
+          "Instancing",
+          "One order: this tree, at these 10,000 places"
+        ],
+        [
+          "Batching",
+          "Put what never moves and uses the same material into one large thing"
+        ],
+        [
+          "Atlas",
+          "Many small pictures in one large one"
+        ],
+        [
+          "The chip orders for itself",
+          "A compute shader writes the list of what is to be drawn"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Distance"
+    },
+    {
+      "type": "prose",
+      "text": "A tree at 5 m has 50,000 triangles, at 50 m 5000, at 200 m it is a picture on two triangles. When does one switch? When the difference is smaller than a pixel."
+    },
+    {
+      "type": "math",
+      "tex": "\\text{error in pixels} = \\frac{\\text{error in m}\\times\\text{rows}}{2\\,d\\,\\tan(\\theta/2)}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "When may the model be simpler?",
+        "params": [
+          {
+            "key": "e",
+            "label": "error of the simple model (cm)",
+            "control": "range",
+            "min": 0.1,
+            "max": 50,
+            "step": 0.1,
+            "default": 5
+          },
+          {
+            "key": "f",
+            "label": "angle of view (degrees)",
+            "control": "range",
+            "min": 20,
+            "max": 120,
+            "step": 5,
+            "default": 60
+          },
+          {
+            "key": "rows",
+            "label": "rows on the screen",
+            "control": "select",
+            "options": [
+              "1080",
+              "1440",
+              "2160"
+            ],
+            "default": "1440"
+          },
+          {
+            "key": "d",
+            "label": "your distance (m)",
+            "control": "range",
+            "min": 1,
+            "max": 300,
+            "step": 1,
+            "default": 50
+          }
+        ],
+        "config": {
+          "sim": "lod-switch",
+          "xLabel": "distance (m)",
+          "yLabel": "error (pixels)",
+          "yMin": -0.4,
+          "yMax": 10.4
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Switching suddenly is noticed at once (popping). One dissolves the old into the new with a pattern of dots."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Larger than memory"
+    },
+    {
+      "type": "prose",
+      "text": "A world of 100 square kilometres does not fit into 16 gigabytes. It is cut into tiles, and those near you are loaded. Running, you cross one tile in some seconds. In a jet the disk is too slow, and that is why many games have a top speed, narrow passages, and lifts in which you wait."
+    },
+    {
+      "type": "math",
+      "tex": "\\text{needed data rate} = \\frac{\\text{bytes for each tile}\\times\\text{new tiles}}{\\text{time to cross one}}"
+    },
+    {
+      "type": "prose",
+      "text": "A further enemy: numbers. Floating point with 32 bits has 24 bits for the digits. At 10 km from the origin the steps are a millimetre, at 100 km nearly a centimetre, and hands begin to tremble. One moves the origin along with the player."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import struct\nf32 = lambda x: struct.unpack(\"f\", struct.pack(\"f\", x))[0]\ndef step(x):\n    n, = struct.unpack(\"I\", struct.pack(\"f\", x)); return struct.unpack(\"f\", struct.pack(\"I\", n + 1))[0] - f32(x)\nfor km in (0.1, 1, 10, 100): print(\"%5.1f km from the origin: steps of %.3f mm\" % (km, 1000 * step(1000 * km)))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Light that does not change"
+    },
+    {
+      "type": "prose",
+      "text": "If lamp and wall stand still, light can be computed beforehand for hours and stored as a picture. It looks perfect and costs nothing. But nothing may move, and each change means hours of waiting. Newer engines (Lumen in Unreal 5, 2022) compute it as you play, coarsely, and average over many pictures."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Style is cheaper than power"
+    },
+    {
+      "type": "prose",
+      "text": "Real faces age badly: the great games of 2008 look like wax. Games with a style of their own from 2002 still look fresh: The Wind Waker, Okami, Journey, Hollow Knight. A style also hides what you cannot do. Few colours, one clear shape for each thing, and a light that leads the eye are worth more than ten times the triangles."
+    },
+    {
+      "type": "problem",
+      "title": "How far?",
+      "text": "A model has an error of 2 cm. Screen with 1080 rows, 60 degrees. From which distance is that under one pixel?",
+      "solution": [
+        "0.02 × 1080 / (2 × 0.577)."
+      ],
+      "answer": "From about 19 m."
+    },
+    {
+      "type": "problem",
+      "title": "Orders",
+      "text": "An order costs 5 µs. How many are possible in 4 ms?",
+      "solution": [],
+      "answer": "800."
+    },
+    {
+      "type": "problem",
+      "title": "Loading",
+      "text": "A tile has 200 MB and 200 m on a side, and running at 10 m/s you need three new ones for each crossing. Which data rate?",
+      "solution": [],
+      "answer": "30 MB a second. In a car at 50 m/s 150, in a jet at 300 m/s 900."
+    },
+    {
+      "type": "problem",
+      "title": "Trembling",
+      "text": "In a space game everything trembles as soon as one is far away. Why?",
+      "solution": [],
+      "answer": "Too few digits: far from the origin the numbers have large steps. Move the origin to the player, or use 64 bits."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Akenine-Möller et al. (2018), Real-Time Rendering, ch. 19; Gregory, J. (2018), ch. 11; Luebke, D. et al. (2003), Level of Detail for 3D Graphics; Haar, U. & Aaltonen, S. (2015), GPU-driven rendering pipelines, SIGGRAPH; Epic Games (2022), Lumen technical details; Simonsen, S. et al., GDC talks on world streaming."
+    }
+  ]
+}

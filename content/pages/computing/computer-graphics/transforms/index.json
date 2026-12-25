@@ -1,0 +1,256 @@
+{
+  "title": "Transforms",
+  "intro": "A dragon is modelled in the middle of an empty room, one metre long, looking north. In the game it is forty metres long, sits on a mountain, looks at you, and you see it from below through a camera with a wide angle. Its 200,000 corners have not been changed. Each was multiplied by one table of sixteen numbers.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Matrices"
+    },
+    {
+      "type": "prose",
+      "text": "Turning, scaling and shearing are linear maps (#/math/linear-algebra/matrices-as-maps): matrices with three rows. Moving is not one, since it takes zero somewhere else. The trick is a fourth coordinate w = 1. Then moving is linear as well, and all steps can be multiplied together into a single matrix."
+    },
+    {
+      "type": "math",
+      "tex": "\\begin{pmatrix} x' \\\\ y' \\\\ z' \\\\ 1 \\end{pmatrix} = \\begin{pmatrix} r_{11}&r_{12}&r_{13}&t_x \\\\ r_{21}&r_{22}&r_{23}&t_y \\\\ r_{31}&r_{32}&r_{33}&t_z \\\\ 0&0&0&1 \\end{pmatrix}\\begin{pmatrix} x \\\\ y \\\\ z \\\\ 1 \\end{pmatrix}"
+    },
+    {
+      "type": "prose",
+      "text": "Order matters. First turn, then move: the thing stands somewhere else, turned. First move, then turn: it has gone round the origin in an arc. The matrix that acts first stands on the right."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Order matters",
+        "params": [
+          {
+            "key": "a",
+            "label": "turn (degrees)",
+            "control": "range",
+            "min": -180,
+            "max": 180,
+            "step": 5,
+            "default": 60
+          },
+          {
+            "key": "t",
+            "label": "move to the right",
+            "control": "range",
+            "min": 0,
+            "max": 6,
+            "step": 0.5,
+            "default": 4
+          },
+          {
+            "key": "s",
+            "label": "scale",
+            "control": "range",
+            "min": 0.2,
+            "max": 2,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "o",
+            "label": "order",
+            "control": "select",
+            "options": [
+              "turn then move",
+              "move then turn"
+            ],
+            "default": "turn then move"
+          }
+        ],
+        "config": {
+          "sim": "transform-order",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "A direction has no place: give it w = 0, and moving leaves it alone. Normals of a surface need their own matrix, the inverse transposed, or they are no longer perpendicular after uneven scaling."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The journey of a corner"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Space",
+        "Origin",
+        "Brought there by"
+      ],
+      "rows": [
+        [
+          "Object",
+          "Middle of the thing",
+          "The modeller"
+        ],
+        [
+          "World",
+          "Somewhere in the game",
+          "Model matrix"
+        ],
+        [
+          "View",
+          "The camera, looking along −z",
+          "View matrix: the inverse of the camera's own placement"
+        ],
+        [
+          "Clip",
+          "A box from −w to w",
+          "Projection matrix"
+        ],
+        [
+          "Screen",
+          "Corner of the picture",
+          "Divide by w, stretch to the pixels"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Perspective"
+    },
+    {
+      "type": "prose",
+      "text": "Twice as far away is half as large. So one must divide by the distance, and a matrix cannot do that. But it can put the distance into w, and then everything is divided by w afterwards."
+    },
+    {
+      "type": "math",
+      "tex": "x_{screen} = \\frac{f\\,x}{-z},\\qquad f = \\frac{1}{\\tan(\\theta/2)}"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A cube through a camera",
+        "params": [
+          {
+            "key": "d",
+            "label": "distance",
+            "control": "range",
+            "min": 1.5,
+            "max": 20,
+            "step": 0.5,
+            "default": 4
+          },
+          {
+            "key": "fov",
+            "label": "angle of view (degrees)",
+            "control": "range",
+            "min": 10,
+            "max": 120,
+            "step": 5,
+            "default": 60
+          },
+          {
+            "key": "a",
+            "label": "turned (degrees)",
+            "control": "range",
+            "min": 0,
+            "max": 360,
+            "step": 5,
+            "default": 30
+          },
+          {
+            "key": "k",
+            "label": "keep the size",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          }
+        ],
+        "config": {
+          "sim": "perspective-cube",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Choose keep the size, and change distance and angle. From close by with a wide angle, noses grow and ears vanish. From afar with a narrow one everything looks flat. In films both are changed at the same time: Hitchcock's Vertigo."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import tan, radians, sin, cos\ndef mul(A, B): return [[sum(A[i][k] * B[k][j] for k in range(4)) for j in range(4)] for i in range(4)]\ndef app(A, p): v = [*p, 1]; return [sum(A[i][k] * v[k] for k in range(4)) for i in range(4)]\ndef move(x, y, z): return [[1, 0, 0, x], [0, 1, 0, y], [0, 0, 1, z], [0, 0, 0, 1]]\ndef turn_y(a): c, s = cos(radians(a)), sin(radians(a)); return [[c, 0, s, 0], [0, 1, 0, 0], [-s, 0, c, 0], [0, 0, 0, 1]]\ndef project(fov, aspect, n, f):\n    k = 1 / tan(radians(fov) / 2)\n    return [[k / aspect, 0, 0, 0], [0, k, 0, 0], [0, 0, (f + n) / (n - f), 2 * f * n / (n - f)], [0, 0, -1, 0]]\ndef pixel(M, p, w=1920, h=1080):\n    x, y, z, q = app(M, p); return round((x / q + 1) * w / 2), round((1 - y / q) * h / 2), round(z / q, 4)\nP = project(60, 16 / 9, 0.1, 100)\nfor name, M in ((\"5 m away\", move(0, 0, -5)), (\"10 m away\", move(0, 0, -10)), (\"turned by 90\", mul(move(0, 0, -5), turn_y(90)))):\n    print(\"%-13s\" % name, pixel(mul(P, M), (1, 1, 0)))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The depth value"
+    },
+    {
+      "type": "prose",
+      "text": "After the division, depth does not grow evenly. With the near plane at 0.1 and the far one at 100, half of all values lie in front of 0.2. Far away they are so close together that two surfaces begin to flicker through each other (z-fighting). Moving the near plane outwards helps most. Many engines today turn the values round (1 near, 0 far) and store them as floating point, which spreads the accuracy almost evenly."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Turning without tears"
+    },
+    {
+      "type": "prose",
+      "text": "Three angles (yaw, pitch, roll) are easy to read and hard to use. If the pitch is 90 degrees, yaw and roll do the same, and one direction of turning is lost (gimbal lock). Quaternions, four numbers with length 1, have no such place, can be interpolated evenly, and are cheap to correct."
+    },
+    {
+      "type": "math",
+      "tex": "q = \\Big(\\cos\\tfrac{\\theta}{2},\\ \\mathbf{n}\\sin\\tfrac{\\theta}{2}\\Big),\\qquad \\mathbf{v}' = q\\,\\mathbf{v}\\,q^{-1}"
+    },
+    {
+      "type": "prose",
+      "text": "The halves are no accident: q and −q are the same rotation. Hamilton found them on 16 October 1843 while walking beside a canal in Dublin and scratched the rule into a bridge."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import cos, sin, radians, acos, degrees\ndef qm(a, b):\n    w, x, y, z = a; p, q, r, s = b\n    return (w*p - x*q - y*r - z*s, w*q + x*p + y*s - z*r, w*r - x*s + y*p + z*q, w*s + x*r - y*q + z*p)\ndef rot(axis, deg): h = radians(deg) / 2; return (cos(h), *(sin(h) * c for c in axis))\ndef turn(q, v): return tuple(round(c, 6) + 0.0 for c in qm(qm(q, (0, *v)), (q[0], -q[1], -q[2], -q[3]))[1:])\ndef slerp(a, b, t):\n    d = sum(x * y for x, y in zip(a, b)); b = b if d > 0 else tuple(-x for x in b); o = acos(min(1, abs(d)))\n    return a if o < 1e-9 else tuple((sin((1 - t) * o) * x + sin(t * o) * y) / sin(o) for x, y in zip(a, b))\nX, Y = rot((1, 0, 0), 90), rot((0, 1, 0), 90)\nprint(\"x then y:\", turn(qm(Y, X), (0, 0, 1)), \" y then x:\", turn(qm(X, Y), (0, 0, 1)))\nprint(\"halfway to 90 degrees:\", round(degrees(2 * acos(slerp((1, 0, 0, 0), Y, 0.5)[0])), 3))"
+    },
+    {
+      "type": "problem",
+      "title": "Order",
+      "text": "A point (1, 0) is turned by 90 degrees counterclockwise and then moved by (2, 0). Where is it? And the other way round?",
+      "solution": [],
+      "answer": "(2, 1). The other way round: (3, 0) becomes (0, 3)."
+    },
+    {
+      "type": "problem",
+      "title": "How large?",
+      "text": "A person 1.8 m tall stands 6 m away. The picture has 1080 rows and an angle of view of 60 degrees from top to bottom. How many rows is he tall?",
+      "solution": [
+        "f = 1/tan 30° = 1.732. 1.732 × 1.8 / 6 = 0.52 of half the picture, 540 rows."
+      ],
+      "answer": "About 281."
+    },
+    {
+      "type": "problem",
+      "title": "A direction",
+      "text": "Why must the direction of the sun have w = 0?",
+      "solution": [],
+      "answer": "It must not change when the world is moved."
+    },
+    {
+      "type": "problem",
+      "title": "One matrix",
+      "text": "A model has 200,000 corners and passes model, view and projection matrix. Why multiply the three first?",
+      "solution": [],
+      "answer": "One product of matrices, and then one multiplication for each corner instead of three."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Hughes et al. (2013), ch. 10 to 13; Akenine-Möller et al. (2018), ch. 4; Shoemake, K. (1985), Animating rotation with quaternion curves, SIGGRAPH; Blinn, J. (1996), Jim Blinn's Corner; Reed, N. (2015), Depth precision visualized, NVIDIA; Goldstein, H., Classical Mechanics, ch. 4."
+    }
+  ]
+}

@@ -1,0 +1,207 @@
+{
+  "title": "Space and Hierarchy",
+  "intro": "Time passes and is gone. Memory can be used again. That single difference makes the theory of memory richer in results than that of time. Here are theorems that nobody expected, one of them from 2025, from a professor at MIT who first thought that he had made a mistake.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Classes of memory"
+    },
+    {
+      "type": "prose",
+      "text": "Only the working memory counts, not the input, which may only be read."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Class",
+        "Memory",
+        "Typical problem"
+      ],
+      "rows": [
+        [
+          "L",
+          "c log n: a few counters and pointers",
+          "Is there a path in an undirected graph? (Reingold, 2008)"
+        ],
+        [
+          "NL",
+          "The same, with guessing",
+          "A path in a directed graph"
+        ],
+        [
+          "PSPACE",
+          "A polynomial",
+          "Who wins this game, if both play perfectly?"
+        ],
+        [
+          "EXPSPACE",
+          "Exponential",
+          "Equality of regular expressions with squaring"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A machine with s bits of memory has at most 2^s states times its positions. If one comes back, it is in a loop. So memory s means time at most about 2^s:"
+    },
+    {
+      "type": "math",
+      "tex": "\\mathrm{L}\\subseteq\\mathrm{NL}\\subseteq\\mathrm{P}\\subseteq\\mathrm{NP}\\subseteq\\mathrm{PSPACE}=\\mathrm{NPSPACE}\\subseteq\\mathrm{EXP}"
+    },
+    {
+      "type": "prose",
+      "text": "Of these signs none is known to be a true inequality by itself. But the ends differ: L ≠ PSPACE and P ≠ EXP. So at least one step in between must be real. No one knows which."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Guessing hardly helps"
+    },
+    {
+      "type": "prose",
+      "text": "For time, guessing seems to gain an exponential amount. For memory at most a square (Savitch, 1970). To find out whether b can be reached from a in 2^k steps, try each midpoint m: from a to m in half the steps, then from m to b, using the same memory for both halves."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from functools import lru_cache\nG = {0: [1], 1: [2], 2: [3], 3: [4], 4: [5], 5: [6], 6: [7], 7: []}\ndepth = most = calls = 0\ndef reach(a, b, k):\n    \"\"\"Is there a way from a to b of at most 2^k steps? Remembers only one midpoint on each level.\"\"\"\n    global depth, most, calls\n    calls += 1; depth += 1; most = max(most, depth)\n    if k == 0: r = a == b or b in G[a]\n    else: r = any(reach(a, m, k - 1) and reach(m, b, k - 1) for m in G)\n    depth -= 1; return r\nprint(reach(0, 7, 3), \"with\", most, \"numbers remembered at once and\", calls, \"calls\")"
+    },
+    {
+      "type": "prose",
+      "text": "A breadth-first search marks all nodes and is done after one look at each. This one remembers almost nothing and pays with time. (log n)² bits instead of n."
+    },
+    {
+      "type": "prose",
+      "text": "A second surprise: Immerman and Szelepcsényi showed in 1987, independently, that NL is closed under complement. One can prove with little memory that there is no way, by counting how many can be reached. Szelepcsényi was a student."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Time into space"
+    },
+    {
+      "type": "prose",
+      "text": "A computation of t steps can use at most t cells. Can one always do with less? In 1977 Hopcroft, Paul and Valiant saved a logarithm: t / log t. For almost fifty years no one did better. In February 2025 Ryan Williams showed that √(t log t) is enough. He used a method by James Cook and Ian Mertz (2024) for computing trees with memory that already holds something else and is given back unharmed. It follows that some problems solvable with n cells truly need almost n² time."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How little memory can t steps do with?",
+        "params": [
+          {
+            "key": "n",
+            "label": "your steps (power of ten)",
+            "control": "range",
+            "min": 2,
+            "max": 18,
+            "step": 0.5,
+            "default": 12
+          }
+        ],
+        "config": {
+          "sim": "space-for-time",
+          "xLabel": "steps (power of ten)",
+          "yLabel": "cells (power of ten)",
+          "yMin": 0.0,
+          "yMax": 18.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "These are statements about principle, for machines with several tapes. The method takes far longer than the original."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Games"
+    },
+    {
+      "type": "prose",
+      "text": "What does PSPACE look like? Take a formula with alternating demands: there is an x such that for all y there is a z, and so on. That is a game: I move, whatever you do, I move, and in the end I win. TQBF, the truth of such formulas, is PSPACE-complete. So are many real games of limited length: Hex, Othello, geography with cities, Sokoban, Super Mario Bros. If a game can go on for exponentially long (chess, Go with Japanese ko rules), it goes even further up, to EXP-complete."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def true(q, f, v=()):\n    \"\"\"q: a text of A (for all) and E (exists). f: a function of as many bits.\"\"\"\n    if len(v) == len(q): return f(*v)\n    r = (true(q, f, v + (b,)) for b in (0, 1)); return any(r) if q[len(v)] == \"E\" else all(r)\nf = lambda x, y: (x or y) and (not x or not y)            # x and y differ\nprint(\"for all x there is a y:\", true(\"AE\", f)); print(\"there is a y for all x:\", true(\"EA\", lambda y, x: f(x, y)))"
+    },
+    {
+      "type": "prose",
+      "text": "The order matters, as in life: for every lock a key, or one key for every lock. The recursion takes time 2ⁿ but only n levels of memory."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Between NP and PSPACE"
+    },
+    {
+      "type": "prose",
+      "text": "With one there-is you have NP, with one for-all coNP. Each further change of direction gives one level more of the polynomial hierarchy. Is there a circuit with 100 gates that does the same as this one? is there is, for all: the second level. If P = NP, the whole tower collapses into P."
+    },
+    {
+      "type": "prose",
+      "text": "Counting is another path. #P asks how many solutions there are. Counting perfect matchings is #P-complete (Valiant, 1979) although finding one is easy. And Toda proved in 1991: whoever can count can climb the whole hierarchy."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Problem",
+        "Find one",
+        "Count all"
+      ],
+      "rows": [
+        [
+          "Satisfying values of a formula",
+          "NP-complete",
+          "#P-complete"
+        ],
+        [
+          "Perfect matchings",
+          "P",
+          "#P-complete"
+        ],
+        [
+          "Spanning trees",
+          "P",
+          "P: a determinant (Kirchhoff)"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "States",
+      "text": "A machine has 20 bits of memory. After how many steps at the latest is it in a loop, if it reads no input?",
+      "solution": [],
+      "answer": "After 2^20, about a million (times the few states of its control)."
+    },
+    {
+      "type": "problem",
+      "title": "Savitch",
+      "text": "A graph has a million nodes. How many bits does the method with the midpoints need, roughly?",
+      "solution": [
+        "20 levels, each remembers a few numbers of 20 bits."
+      ],
+      "answer": "Around 20 times 60, about 1200 bits, instead of a million."
+    },
+    {
+      "type": "problem",
+      "title": "Who moves?",
+      "text": "True or false over the bits: for all x there is a y with x AND y = 0. There is a y so that for all x: x AND y = 0.",
+      "solution": [],
+      "answer": "Both true, with y = 0."
+    },
+    {
+      "type": "problem",
+      "title": "The chain",
+      "text": "P ≠ EXP is known. What does that say about NP?",
+      "solution": [],
+      "answer": "That P ≠ NP or NP ≠ EXP, perhaps both. Not which."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Savitch, W. J. (1970), Relationships between nondeterministic and deterministic tape complexities, JCSS 4, 177; Immerman, N. (1988), Nondeterministic space is closed under complementation, SIAM J. Comput. 17, 935; Reingold, O. (2008), Undirected connectivity in log-space, J. ACM 55(4), 17; Williams, R. (2025), Simulating time with square-root space, STOC; Cook, J. & Mertz, I. (2024), Tree evaluation is in space O(log n · log log n), STOC; Stockmeyer, L. J. & Meyer, A. R. (1973), Word problems requiring exponential time, STOC; Toda, S. (1991), PP is as hard as the polynomial-time hierarchy, SIAM J. Comput. 20, 865; Valiant, L. G. (1979), The complexity of computing the permanent, TCS 8, 189."
+    }
+  ]
+}

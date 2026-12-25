@@ -1,0 +1,225 @@
+{
+  "title": "Ray Tracing",
+  "intro": "Albrecht Dürer drew it in 1525: a string from a fixed point through a frame to a lute, and where it crosses the frame a dot is made. That is a ray tracer. For each point of the picture ask what the string touches. A computer does it with a few lines of algebra, and shadows, mirrors and glass cost one more string each.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A ray"
+    },
+    {
+      "type": "prose",
+      "text": "A ray is a start and a direction: p(t) = o + t d. We look for the smallest positive t at which it meets something."
+    },
+    {
+      "type": "prose",
+      "text": "For a ball with centre c and radius r, put it into |p − c|² = r² and get a quadratic equation:"
+    },
+    {
+      "type": "math",
+      "tex": "t = -b \\pm \\sqrt{b^2 - c'},\\qquad b=\\mathbf{d}\\cdot(\\mathbf{o}-\\mathbf{c}),\\quad c'=|\\mathbf{o}-\\mathbf{c}|^2-r^2",
+      "caption": "for a direction of length 1. No root means missed."
+    },
+    {
+      "type": "prose",
+      "text": "For triangles one solves three linear equations (Möller and Trumbore, 1997) and gets t and the barycentric coordinates at once."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "A ray through a glass ball",
+        "params": [
+          {
+            "key": "h",
+            "label": "height of the ray",
+            "control": "range",
+            "min": -1.4,
+            "max": 1.4,
+            "step": 0.05,
+            "default": 0.5
+          },
+          {
+            "key": "n",
+            "label": "refractive index",
+            "control": "range",
+            "min": 1,
+            "max": 2.5,
+            "step": 0.05,
+            "default": 1.5
+          },
+          {
+            "key": "r",
+            "label": "rays",
+            "control": "select",
+            "options": [
+              "1",
+              "9",
+              "21"
+            ],
+            "default": "9"
+          }
+        ],
+        "config": {
+          "sim": "ray-ball",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "Light bends when entering and leaving (Snell, #/physics/optics/ray-optics). With many rays you see the focus just behind the ball, and why the world is upside down in it."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A whole program"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import sqrt\ndef add(a, b): return tuple(x + y for x, y in zip(a, b))\ndef sub(a, b): return tuple(x - y for x, y in zip(a, b))\ndef mul(a, k): return tuple(x * k for x in a)\ndef dot(a, b): return sum(x * y for x, y in zip(a, b))\ndef unit(a): return mul(a, 1 / sqrt(dot(a, a)))\nBALLS = [((0, 0, 5), 1, 0.8, 0.0), ((1.9, -0.3, 4.2), 0.7, 0.3, 0.6), ((0, -101, 5), 100, 0.5, 0.1)]     # centre, radius, grey, mirror\nSUN = unit((-1, 2, -1.5))\ndef hit(o, d):\n    best = None\n    for b in BALLS:\n        oc = sub(o, b[0]); p = dot(d, oc); q = p * p - dot(oc, oc) + b[1] ** 2\n        if q > 0:\n            t = -p - sqrt(q)\n            if t > 1e-4 and (best is None or t < best[0]): best = t, b\n    return best\ndef see(o, d, depth=3):\n    h = hit(o, d)\n    if h is None: return 0.6 + 0.4 * max(0, d[1])                      # sky\n    t, (c, r, grey, mirror) = h; p = add(o, mul(d, t)); n = unit(sub(p, c))\n    light = 0.15 + (0.85 * max(0, dot(n, SUN)) if hit(p, SUN) is None else 0)\n    own = grey * light\n    if mirror and depth: own = (1 - mirror) * own + mirror * see(p, sub(d, mul(n, 2 * dot(d, n))), depth - 1)\n    return own\nW, H = 64, 22\nfor y in range(H):\n    print(\"\".join(\" .:-=+*#%@\"[min(9, int(9.99 * see((0, 0, 0), unit(((x - W / 2) / W * 1.9, (H / 2 - y) / H * 1.3, 2)))))] for x in range(W)))"
+    },
+    {
+      "type": "prose",
+      "text": "Turner Whitted published this scheme in 1980: at each hit one ray to the lamp, one for the mirror, one for the glass. His picture of 640 by 480 took 74 minutes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Shadows, mirrors, glass"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Ray",
+        "From the hit towards",
+        "Asks"
+      ],
+      "rows": [
+        [
+          "Shadow",
+          "The lamp",
+          "Is anything in between?"
+        ],
+        [
+          "Mirror",
+          "d − 2 (d·n) n",
+          "What is seen there?"
+        ],
+        [
+          "Refraction",
+          "Bent by Snell's law",
+          "What is behind?"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Begin new rays a tiny bit away from the surface. Otherwise rounding makes them hit the very surface they come from, and it gets a rash of dark dots."
+    },
+    {
+      "type": "figure",
+      "src": "assets/figures/computer-graphics/rays.svg",
+      "alt": "An eye at the left, a screen with squares, a ball and a floor. A ray goes from the eye through a square to the ball. From there one ray goes to a lamp and one is mirrored to the floor. From the floor another ray goes to the lamp.",
+      "caption": "One pixel and what it sets in motion."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A million triangles"
+    },
+    {
+      "type": "prose",
+      "text": "Testing each ray against each triangle: 8 million pixels times a million triangles is hopeless. Put boxes around groups, boxes around boxes, until there is one for everything: a bounding volume hierarchy (BVH). A ray that misses a box misses all in it."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Boxes save work",
+        "params": [
+          {
+            "key": "n",
+            "label": "your triangles (power of ten)",
+            "control": "range",
+            "min": 1,
+            "max": 9,
+            "step": 0.5,
+            "default": 6
+          },
+          {
+            "key": "f",
+            "label": "children of a box",
+            "control": "select",
+            "options": [
+              "2",
+              "4",
+              "8"
+            ],
+            "default": "2"
+          }
+        ],
+        "config": {
+          "sim": "bvh-tests",
+          "xLabel": "triangles (power of ten)",
+          "yLabel": "tests for one ray (power of ten)",
+          "yMin": 0.0,
+          "yMax": 9.5
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With a million triangles about 50 to 100 tests remain. A good tree puts the borders where the boxes become small: the chance that a random ray hits a box is proportional to its surface (surface area heuristic, 1987)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nrandom.seed(2); N = 4096\nT = [tuple(random.uniform(0, 100) for _ in range(2)) for _ in range(N)]; R = 0.4               # small discs in a plane\ndef build(I):\n    lo = [min(T[i][k] for i in I) - R for k in (0, 1)]; hi = [max(T[i][k] for i in I) + R for k in (0, 1)]\n    if len(I) <= 2: return lo, hi, I\n    k = 0 if hi[0] - lo[0] > hi[1] - lo[1] else 1; I = sorted(I, key=lambda i: T[i][k]); m = len(I) // 2\n    return lo, hi, build(I[:m]), build(I[m:])\ndef shoot(node, y, count):\n    \"\"\"A ray along x at height y: how many boxes and discs are looked at?\"\"\"\n    count[0] += 1\n    if not node[0][1] <= y <= node[1][1]: return 0\n    if len(node) == 3: count[1] += len(node[2]); return sum(abs(T[i][1] - y) <= R for i in node[2])\n    return shoot(node[2], y, count) + shoot(node[3], y, count)\ntree = build(list(range(N))); c = [0, 0]; h = [shoot(tree, random.uniform(0, 100), c) for _ in range(200)]\nprint(\"discs hit: %.1f, boxes looked at: %.0f, discs looked at: %.0f, instead of %d\" % (sum(h) / 200, c[0] / 200, c[1] / 200, N))"
+    },
+    {
+      "type": "prose",
+      "text": "Here the ray must find all hits, across the whole width. A real one stops at the first and needs far fewer."
+    },
+    {
+      "type": "prose",
+      "text": "Graphics chips since 2018 have circuits for exactly these two tests, box and triangle, and do some ten thousand million rays a second."
+    },
+    {
+      "type": "problem",
+      "title": "Hit?",
+      "text": "A ray from (0, 0, 0) along (0, 0, 1). A ball at (0, 3, 10) with radius 2. Hit?",
+      "solution": [],
+      "answer": "No, it passes 3 away from the centre."
+    },
+    {
+      "type": "problem",
+      "title": "Where?",
+      "text": "The same ray, ball at (0, 0, 10) with radius 2. Which t?",
+      "solution": [],
+      "answer": "8 and 12. The first counts."
+    },
+    {
+      "type": "problem",
+      "title": "Mirror",
+      "text": "A ray with direction (1, −1, 0) hits a floor with normal (0, 1, 0). In which direction does it go on?",
+      "solution": [],
+      "answer": "(1, 1, 0)."
+    },
+    {
+      "type": "problem",
+      "title": "How many rays?",
+      "text": "A picture of 2 million pixels, 4 rays through each, each hits something and sends one shadow ray and one mirror ray that again hits and sends a shadow ray. How many rays?",
+      "solution": [
+        "8 million times (1 + 1 + 1 + 1)."
+      ],
+      "answer": "32 million."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Whitted, T. (1980), An improved illumination model for shaded display, CACM 23, 343; Möller, T. & Trumbore, B. (1997), Fast, minimum storage ray/triangle intersection, J. Graphics Tools 2, 21; Goldsmith, J. & Salmon, J. (1987), Automatic creation of object hierarchies for ray tracing, IEEE CG&A 7(5), 14; Shirley, P. et al., Ray Tracing in One Weekend; Pharr, Jakob & Humphreys (2023), ch. 6 and 7; NVIDIA (2018), Turing GPU architecture."
+    }
+  ]
+}

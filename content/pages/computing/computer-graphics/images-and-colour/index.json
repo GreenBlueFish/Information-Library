@@ -1,0 +1,203 @@
+{
+  "title": "Images and Colour",
+  "intro": "A yellow lemon sends out light of nearly all wavelengths between green and red. A yellow lemon on your phone sends out a narrow green and a narrow red and nothing in between. Physically the two have hardly anything in common. You cannot see the difference. The whole of colour technology rests on this weakness of the eye.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Three numbers"
+    },
+    {
+      "type": "prose",
+      "text": "The eye has three kinds of cones, each sensitive to a broad range. All it reports to the brain are three sums. Two lights with the same three sums look equal (metamers). So a screen needs only three kinds of dots. Not every colour can be mixed in this way: a pure laser green lies outside the triangle spanned by any three real dots."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Colour space",
+        "Covers, of all visible colours",
+        "Used in"
+      ],
+      "rows": [
+        [
+          "sRGB",
+          "About 36%",
+          "The Web, most pictures"
+        ],
+        [
+          "Display P3",
+          "About 46%",
+          "Newer phones and screens"
+        ],
+        [
+          "Rec. 2020",
+          "About 76%",
+          "HDR films, as a goal"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Half is not half"
+    },
+    {
+      "type": "prose",
+      "text": "The value 128 of 255 gives only about 22% of the light. This is on purpose. The eye notices differences in the dark much better than in bright light, so the numbers are spread accordingly. Between stored value and light lies a curve, roughly a power of 2.2."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def to_light(v): v /= 255; return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4\ndef to_value(l): return round(255 * (12.92 * l if l <= 0.0031308 else 1.055 * l ** (1 / 2.4) - 0.055))\nprint(\"light of value 128: %.3f\" % to_light(128)); print(\"value for half the light:\", to_value(0.5))\nblack, white = 0, 255\nprint(\"average of black and white, careless: %d, right: %d\" % ((black + white) // 2, to_value((to_light(black) + to_light(white)) / 2)))"
+    },
+    {
+      "type": "prose",
+      "text": "Therefore all arithmetic with light (blurring, shrinking, adding lamps) must be done with the light and not with the stored values. Even large programs got this wrong for decades. You see it as dark fringes where red touches green."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Stored value and light",
+        "params": [
+          {
+            "key": "v",
+            "label": "your value",
+            "control": "range",
+            "min": 0,
+            "max": 255,
+            "step": 1,
+            "default": 128
+          },
+          {
+            "key": "bits",
+            "label": "steps",
+            "control": "select",
+            "options": [
+              "256",
+              "16",
+              "8"
+            ],
+            "default": "256"
+          }
+        ],
+        "config": {
+          "sim": "gamma-curve",
+          "xLabel": "stored value",
+          "yLabel": "light (%)",
+          "yMin": -4.0,
+          "yMax": 106.0
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How many steps?"
+    },
+    {
+      "type": "prose",
+      "text": "With 256 values for each colour there are 16.8 million colours, and still you see bands in a clear evening sky. The eye notices steps of about 1% in brightness. Two remedies: 10 bits, or adding a little noise before rounding (dithering). The noise turns an edge that the eye would catch at once into a grain that it overlooks."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nr = random.Random(1); ramp = [i / 999 for i in range(1000)]\nhard = [round(3 * x) / 3 for x in ramp]; soft = [min(1, max(0, round(3 * x + r.random() - 0.5) / 3)) for x in ramp]\nmean = lambda a, i: sum(a[i:i + 100]) / 100\nfor i in (100, 400, 600): print(\"wanted %.2f, rounded %.2f, with noise %.2f\" % (mean(ramp, i), mean(hard, i), mean(soft, i)))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Other coordinates"
+    },
+    {
+      "type": "prose",
+      "text": "RGB is what the screen wants. For people hue, saturation and brightness (HSV, HSL) are handier. For computing how different two colours look, neither is good. Lab and OKLab (Ottosson, 2020) are built so that equal distances look equally large. And brightness is not the mean: green counts most, blue hardly at all."
+    },
+    {
+      "type": "math",
+      "tex": "Y = 0.2126\\,R + 0.7152\\,G + 0.0722\\,B",
+      "caption": "from linear light, not from stored values"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Transparent things"
+    },
+    {
+      "type": "prose",
+      "text": "A pixel gets a fourth number, alpha: how much it covers. Porter and Duff wrote down in 1984 how one picture is laid over another. It is easiest if the colour has already been multiplied by alpha:"
+    },
+    {
+      "type": "math",
+      "tex": "C = C_{front} + (1-\\alpha_{front})\\,C_{back}"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Making it small"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Format",
+        "Way",
+        "For"
+      ],
+      "rows": [
+        [
+          "PNG",
+          "Predict each pixel from its neighbours, store the error, compress. Nothing is lost",
+          "Screenshots, drawings"
+        ],
+        [
+          "JPEG",
+          "Split off brightness, halve the colour resolution, turn 8 by 8 blocks into waves, drop the fine ones",
+          "Photographs"
+        ],
+        [
+          "AVIF, JPEG XL",
+          "The same ideas, thirty years on",
+          "About half the size of JPEG"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "JPEG knows the eye: we see fine detail in brightness and hardly any in colour. A photograph of 12 million pixels has 36 megabytes and fits into 3. For the waves see Fourier Optics (#/physics/optics/fourier-optics)."
+    },
+    {
+      "type": "problem",
+      "title": "Bytes",
+      "text": "How large is a picture of 3840 by 2160 pixels with 3 bytes each? And 60 of them in a second?",
+      "solution": [],
+      "answer": "24.9 MB. 1.5 GB a second."
+    },
+    {
+      "type": "problem",
+      "title": "How bright?",
+      "text": "Which has more light: value 255 for blue alone, or value 128 for green alone?",
+      "solution": [
+        "Blue: 0.0722. Green: 0.7152 times 0.216."
+      ],
+      "answer": "Green, with 0.154. More than twice as much."
+    },
+    {
+      "type": "problem",
+      "title": "Over",
+      "text": "A half transparent red (1, 0, 0) lies over white. Which colour comes out, in linear light?",
+      "solution": [],
+      "answer": "(1, 0.5, 0.5)."
+    },
+    {
+      "type": "problem",
+      "title": "Shrinking",
+      "text": "A fine pattern of black and white lines is shrunk to a grey area. Which stored value is right?",
+      "solution": [],
+      "answer": "188, half the light. 128 would be far too dark."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: IEC 61966-2-1 (1999), sRGB; Poynton, C. (2012), Digital Video and HD, 2nd ed.; Porter, T. & Duff, T. (1984), Compositing digital images, SIGGRAPH; Wallace, G. K. (1991), The JPEG still picture compression standard, CACM 34(4), 30; Ottosson, B. (2020), A perceptual color space for image processing; Wyszecki, G. & Stiles, W. S. (2000), Color Science, 2nd ed."
+    }
+  ]
+}

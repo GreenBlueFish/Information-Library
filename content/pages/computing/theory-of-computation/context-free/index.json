@@ -1,0 +1,257 @@
+{
+  "title": "Context-Free Languages",
+  "intro": "The mouse the cat the dog chased bit ran. Grammatical, hardly bearable, and beyond any finite automaton: each noun waits for its verb, and there is no limit to how many wait. What is needed is a pile. The last to come is served first. With this one addition a whole new class of languages opens up, and nearly every programming language lives in it.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Grammars"
+    },
+    {
+      "type": "prose",
+      "text": "A context-free grammar has rules such as S → a S b, S → ε. The sign on the left may be replaced anywhere, whatever stands beside it. That is what context-free means."
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Language",
+        "Grammar"
+      ],
+      "rows": [
+        [
+          "As many a's as b's after them",
+          "S → a S b, S → ε"
+        ],
+        [
+          "Matching brackets",
+          "S → ( S ) S, S → ε"
+        ],
+        [
+          "Palindromes",
+          "S → a S a, S → b S b, S → a, S → b, S → ε"
+        ],
+        [
+          "Sums and products",
+          "E → E + T, E → T, T → T * F, T → F, F → ( E ), F → n"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Noam Chomsky ordered grammars in 1956 by how much the rules may do:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Type",
+        "Rules",
+        "Machine"
+      ],
+      "rows": [
+        [
+          "3",
+          "A → a B",
+          "Finite automaton"
+        ],
+        [
+          "2",
+          "A → anything",
+          "With a stack"
+        ],
+        [
+          "1",
+          "Never shorter",
+          "With memory as long as the text"
+        ],
+        [
+          "0",
+          "Anything",
+          "Turing machine"
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The machine"
+    },
+    {
+      "type": "prose",
+      "text": "A pushdown automaton is a finite automaton with a stack. It sees only the top. Exactly the context-free languages are what it accepts, if it may guess. Without guessing it is weaker: palindromes without a mark in the middle need the guess where the middle is. So here, unlike with finite automata, nondeterminism truly helps. Languages that need no guess can be parsed in linear time, and all practical grammars are chosen in this way (Parsing, #/computing/compilers/parsing)."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "The height of the stack",
+        "params": [
+          {
+            "key": "n",
+            "label": "pairs of brackets",
+            "control": "range",
+            "min": 2,
+            "max": 30,
+            "step": 1,
+            "default": 10
+          },
+          {
+            "key": "kind",
+            "label": "text",
+            "control": "select",
+            "options": [
+              "random and correct",
+              "deep",
+              "flat",
+              "with one mistake"
+            ],
+            "default": "random and correct"
+          },
+          {
+            "key": "seed",
+            "label": "another text",
+            "control": "range",
+            "min": 1,
+            "max": 20,
+            "step": 1,
+            "default": 1
+          }
+        ],
+        "config": {
+          "sim": "bracket-stack",
+          "xLabel": "letters read",
+          "yLabel": "open brackets"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "The curve of a correct text never falls below zero and ends at zero. The number of such curves with n pairs is the Catalan number."
+    },
+    {
+      "type": "math",
+      "tex": "C_n = \\frac{1}{n+1}\\binom{2n}{n}",
+      "caption": "1, 1, 2, 5, 14, 42, 132, ... It also counts the ways to put brackets into a product of n + 1 factors, and binary trees with n nodes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Parsing everything"
+    },
+    {
+      "type": "prose",
+      "text": "Any context-free grammar can be brought into a form with only A → B C and A → a (Chomsky normal form). Then a table solves the matter: for each piece of the text, from short to long, note which signs could produce it. That is the CYK algorithm, in time n³."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def cyk(text, unit, pair, start=\"S\"):\n    n = len(text); T = {(i, i + 1): {A for A, a in unit if a == c} for i, c in enumerate(text)}\n    for w in range(2, n + 1):\n        for i in range(n - w + 1):\n            T[i, i + w] = {A for k in range(i + 1, i + w) for A, B, C in pair if B in T[i, k] and C in T[k, i + w]}\n    return start in T[0, n]\n# Matching brackets: S -> S S | ( ) | ( R, R -> S )\nunit = [(\"L\", \"(\"), (\"E\", \")\")]; pair = [(\"S\", \"S\", \"S\"), (\"S\", \"L\", \"E\"), (\"S\", \"L\", \"R\"), (\"R\", \"S\", \"E\")]\nfor t in (\"()\", \"(()())\", \"(()\", \"())(\"): print(t, cyk(t, unit, pair))"
+    },
+    {
+      "type": "prose",
+      "text": "Leslie Valiant showed in 1975 that parsing is no harder than multiplying matrices."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Ambiguity"
+    },
+    {
+      "type": "prose",
+      "text": "If one text has two trees, the grammar is ambiguous, and the meaning is not fixed. For some languages every grammar is ambiguous: aⁿbⁿcᵐ together with aᵐbⁿcⁿ is one. And no program can tell for every grammar whether it is ambiguous. That is undecidable."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Too weak again"
+    },
+    {
+      "type": "prose",
+      "text": "A stack can compare two numbers, not three. For aⁿbⁿcⁿ it must have forgotten the a's after comparing them with the b's. The proof goes through the tree: in a long text some sign repeats on a path from the root, so two pieces can be pumped at the same time, one left, one right."
+    },
+    {
+      "type": "math",
+      "tex": "s = uvwxy,\\quad |vwx|\\le p,\\quad |vx|\\ge 1,\\quad uv^iwx^iy \\in L \\text{ for all } i"
+    },
+    {
+      "type": "prose",
+      "text": "Two pieces can touch at most two of the three letters, and the balance is lost."
+    },
+    {
+      "type": "prose",
+      "text": "So context-free languages are not closed under intersection: aⁿbⁿcᵐ and aᵐbⁿcⁿ are both context-free, what they share is not. Neither is the complement always context-free."
+    },
+    {
+      "type": "prose",
+      "text": "That a variable must be declared before use is not context-free either. So compilers leave it to a later pass. And human languages? Swiss German crosses its verbs and nouns in a way that no context-free grammar can produce (Shieber, 1985). They seem to need just a little more."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What can be decided"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Question",
+        "Regular",
+        "Context-free"
+      ],
+      "rows": [
+        [
+          "Does this text belong to it?",
+          "Linear time",
+          "About n³, practical ones linear"
+        ],
+        [
+          "Is it empty?",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Does it contain everything?",
+          "Yes",
+          "Undecidable"
+        ],
+        [
+          "Are two of them equal?",
+          "Yes",
+          "Undecidable for grammars. Decidable for stacks without guessing (Sénizergues, 1997)"
+        ]
+      ]
+    },
+    {
+      "type": "problem",
+      "title": "Grammar",
+      "text": "Give a grammar for all texts aⁿb²ⁿ.",
+      "solution": [],
+      "answer": "S → a S b b, S → ε."
+    },
+    {
+      "type": "problem",
+      "title": "Catalan",
+      "text": "How many correct texts are there with 4 pairs of brackets?",
+      "solution": [
+        "C₄ = (1/5) times 70."
+      ],
+      "answer": "14."
+    },
+    {
+      "type": "problem",
+      "title": "Which class?",
+      "text": "a) texts with equally many a's and b's in any order, b) every text followed by itself, ww.",
+      "solution": [],
+      "answer": "a) Context-free: the stack holds the surplus. b) Not context-free. The stack gives back the first half in reverse order. (Palindromes are fine for that reason.)"
+    },
+    {
+      "type": "problem",
+      "title": "Ambiguous?",
+      "text": "The grammar E → E − E, E → n. How many trees does n − n − n have, and which values for 9 − 4 − 3?",
+      "solution": [],
+      "answer": "Two: (9 − 4) − 3 = 2 and 9 − (4 − 3) = 8."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Chomsky, N. (1956), Three models for the description of language, IRE Trans. Inf. Theory 2, 113; Younger, D. H. (1967), Recognition and parsing of context-free languages in time n³, Inf. Control 10, 189; Valiant, L. G. (1975), General context-free recognition in less than cubic time, JCSS 10, 308; Shieber, S. M. (1985), Evidence against the context-freeness of natural language, Linguistics and Philosophy 8, 333; Sénizergues, G. (2001), L(A) = L(B)? Decidability results from complete formal systems, TCS 251, 1; Sipser (2012), ch. 2."
+    }
+  ]
+}

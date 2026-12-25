@@ -1,0 +1,199 @@
+{
+  "title": "Randomness and Interaction",
+  "intro": "A friend who is colour-blind holds two balls that seem the same to him. You say that one is red and one green. How do you convince him? He hides them behind his back, swaps them or not, and shows them again. You say each time whether he swapped. After twenty rounds he believes you, and he still does not know which one is red. That is a proof. It is just not one that can be written down.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Coins"
+    },
+    {
+      "type": "prose",
+      "text": "BPP is the class of problems solved in polynomial time by a machine that tosses coins and errs with probability at most 1/3. A third sounds bad. But repeat it and take the majority, and the error falls exponentially."
+    },
+    {
+      "type": "math",
+      "tex": "P(\\text{majority wrong after } k) \\le e^{-k/18}\\ \\text{at error } 1/3"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Making it surer",
+        "params": [
+          {
+            "key": "e",
+            "label": "error of one run (%)",
+            "control": "range",
+            "min": 1,
+            "max": 49,
+            "step": 1,
+            "default": 33
+          },
+          {
+            "key": "k",
+            "label": "your repetitions",
+            "control": "range",
+            "min": 1,
+            "max": 301,
+            "step": 2,
+            "default": 51
+          }
+        ],
+        "config": {
+          "sim": "majority-vote",
+          "xLabel": "repetitions",
+          "yLabel": "chance that the majority is wrong (power of ten)",
+          "yMin": -41.0,
+          "yMax": 1.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "After some hundred repetitions a cosmic ray in the computer is likelier than an error of the method."
+    },
+    {
+      "type": "prose",
+      "text": "Example: are two polynomials the same? Multiplying them out can take exponentially long. Put in random numbers instead. A polynomial of degree d that is not zero is zero for at most d out of |S| values (Schwartz and Zippel)."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nP = 2 ** 61 - 1\ndef det(M):\n    n, d = len(M), 1; M = [r[:] for r in M]\n    for i in range(n):\n        p = next((r for r in range(i, n) if M[r][i] % P), None)\n        if p is None: return 0\n        if p != i: M[i], M[p] = M[p], M[i]; d = -d\n        d = d * M[i][i] % P; inv = pow(M[i][i], -1, P)\n        for r in range(i + 1, n):\n            f = M[r][i] * inv % P\n            for c in range(i, n): M[r][c] = (M[r][c] - f * M[i][c]) % P\n    return d % P\ndef has_matching(n, edges, rng=random.Random(1)):\n    \"\"\"Lovasz: put a random number at each possible pair. The determinant is a polynomial that is zero only without a perfect matching.\"\"\"\n    M = [[0] * n for _ in range(n)]\n    for a, b in edges: M[a][b] = rng.randrange(1, P)\n    return det(M) != 0\nprint(has_matching(3, [(0, 0), (0, 1), (1, 0), (2, 1), (2, 2)]), has_matching(3, [(0, 0), (1, 0), (2, 1), (2, 2), (1, 0)]))"
+    },
+    {
+      "type": "prose",
+      "text": "Does chance truly help? It is believed that not: P = BPP. If there are problems that need large circuits, one can build number generators so good that no polynomial method notices the difference (Impagliazzo and Wigderson, 1997). Then every coin can be replaced. Primality was the best example: chance since 1976, without it since 2002."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Proofs as conversations"
+    },
+    {
+      "type": "prose",
+      "text": "Let the one who checks ask questions and toss coins, and let the one who proves be all-powerful but untrustworthy. The class of what can be proven in this way is IP. One expected a bit more than NP. In 1990 Shamir, after Lund, Fortnow, Karloff and Nisan, proved: IP = PSPACE. A weak checker can be convinced by an almighty prover that White wins this position, without looking at the game tree."
+    },
+    {
+      "type": "prose",
+      "text": "The trick is to turn the statement into a polynomial and to check it at random points. A lie at one point must be covered by a lie at the next, and in the end there is a value that the checker computes himself."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nP = 1000003\ndef g(x, y, z): return (x * y + (1 - x) * z + x * y * z) % P       # agrees with a formula on bits\ndef total(fix): \n    n = 3 - len(fix); return sum(g(*fix, *((k >> i) & 1 for i in range(n))) for k in range(2 ** n)) % P\ndef at(v, x):\n    \"\"\"Value at x of the polynomial of degree at most 1 through (0, v0), (1, v1).\"\"\"\n    return (v[0] + (v[1] - v[0]) * x) % P\ndef sumcheck(claim, cheat=False, rng=random.Random(5)):\n    fix = []\n    for _ in range(3):\n        v = [total(fix + [0]), total(fix + [1])]\n        if cheat: v[0] = (claim - v[1]) % P                       # keeps this round's sum looking right\n        if sum(v) % P != claim: return False\n        r = rng.randrange(P); claim = at(v, r); fix.append(r)\n    return claim == g(*fix)\nt = total([]); print(\"true sum\", t, sumcheck(t)); print(\"false claim\", t + 1, sumcheck(t + 1), sumcheck(t + 1, cheat=True))"
+    },
+    {
+      "type": "prose",
+      "text": "The liar passes each single round and is caught at the end, except with a probability of about 3 in a million. This sumcheck is the engine of modern proof systems."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Zero knowledge"
+    },
+    {
+      "type": "prose",
+      "text": "Goldwasser, Micali and Rackoff asked in 1985: how much does a proof give away beyond the truth of the statement? It can be nothing. For three colours of a map: I hide a colouring in envelopes, with the colours renamed at random. You choose one border. I open the two envelopes, and you see two different colours. If I cheat, at least one of the m borders is wrong, and you find it with probability 1/m each time."
+    },
+    {
+      "type": "math",
+      "tex": "P(\\text{not caught after } k \\text{ rounds}) = \\left(1-\\tfrac{1}{m}\\right)^k"
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "How long until you believe it?",
+        "params": [
+          {
+            "key": "m",
+            "label": "borders on the map",
+            "control": "range",
+            "min": 3,
+            "max": 200,
+            "step": 1,
+            "default": 20
+          },
+          {
+            "key": "k",
+            "label": "your rounds",
+            "control": "range",
+            "min": 1,
+            "max": 5000,
+            "step": 1,
+            "default": 300
+          }
+        ],
+        "config": {
+          "sim": "zk-rounds",
+          "xLabel": "rounds",
+          "yLabel": "chance that a cheat gets through (power of ten)",
+          "yMin": -12.6,
+          "yMax": 0.8
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "And you learn nothing: you could have invented the whole record yourself, by drawing two different colours for any border you like. That everything in NP has such a proof (Goldreich, Micali, Wigderson, 1986) is the basis of anonymous credentials and of many blockchains. How it is done with numbers is in Cryptography (#/computing/cryptography/protocols-and-failures)."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Checking by looking at three places"
+    },
+    {
+      "type": "prose",
+      "text": "The PCP theorem (1992, 1998) is perhaps the strangest: every proof can be rewritten so that one need only read a constant number of random places in it, however long it is, to notice an error with high probability. Håstad brought it down to three bits. An error anywhere spreads over everything."
+    },
+    {
+      "type": "prose",
+      "text": "Its other face: approximating is hard too. If one could always satisfy more than 7/8 of the clauses of a satisfiable 3-SAT formula, P would be NP. And 7/8 are reached by blind chance."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Several provers"
+    },
+    {
+      "type": "prose",
+      "text": "Two provers who cannot talk to each other can be played off against each other, as in an interrogation. Their power rises to NEXP. And if they share entangled quantum states, it rises beyond all measure: MIP* = RE (Ji, Natarajan, Vidick, Wright, Yuen, 2020). They could convince you that a program stops. The proof also settled a question of Connes about infinite matrices that had been open since 1976."
+    },
+    {
+      "type": "problem",
+      "title": "Repeat",
+      "text": "A test finds a false statement with probability 1/2 and never rejects a true one. How often must you repeat for an error under one in a million?",
+      "solution": [],
+      "answer": "20 times."
+    },
+    {
+      "type": "problem",
+      "title": "Blind chance",
+      "text": "Why does a random assignment satisfy 7/8 of the clauses with three different variables on average?",
+      "solution": [],
+      "answer": "A clause fails only if all three are wrong: 1/8."
+    },
+    {
+      "type": "problem",
+      "title": "Envelopes",
+      "text": "A map has 20 borders. How likely is it that a cheat with one wrong border passes 60 rounds?",
+      "solution": [
+        "0.95^60."
+      ],
+      "answer": "About 4.6%. After 300 rounds two in ten million."
+    },
+    {
+      "type": "problem",
+      "title": "Without renaming",
+      "text": "What would you learn in the game with the envelopes if the colours were not renamed each time?",
+      "solution": [],
+      "answer": "Piece by piece the whole colouring."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Goldwasser, S., Micali, S. & Rackoff, C. (1989), The knowledge complexity of interactive proof systems, SIAM J. Comput. 18, 186; Shamir, A. (1992), IP = PSPACE, J. ACM 39, 869; Lund, C. et al. (1992), Algebraic methods for interactive proof systems, J. ACM 39, 859; Goldreich, O., Micali, S. & Wigderson, A. (1991), Proofs that yield nothing but their validity, J. ACM 38, 691; Impagliazzo, R. & Wigderson, A. (1997), P = BPP if E requires exponential circuits, STOC; Arora, S. et al. (1998), Proof verification and the hardness of approximation problems, J. ACM 45, 501; Håstad, J. (2001), Some optimal inapproximability results, J. ACM 48, 798; Ji, Z. et al. (2021), MIP* = RE, CACM 64(11), 131."
+    }
+  ]
+}

@@ -1,0 +1,338 @@
+{
+  "title": "GPU Pipeline",
+  "intro": "A processor in your computer is a handful of brilliant craftsmen. Each can do anything, and quickly. A graphics chip is a hall with ten thousand apprentices who all take the same step when the foreman calls. For one task the craftsmen win. For eight million equal ones they have no chance.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The line"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Station",
+        "Work",
+        "Programmable?"
+      ],
+      "rows": [
+        [
+          "Vertex shader",
+          "Move each corner to its place",
+          "Yes"
+        ],
+        [
+          "Assembly, clipping",
+          "Put triangles together, cut off what is outside",
+          "No"
+        ],
+        [
+          "Rasteriser",
+          "Find the pixels",
+          "No"
+        ],
+        [
+          "Fragment shader",
+          "Compute a colour for each pixel",
+          "Yes"
+        ],
+        [
+          "Depth and blending",
+          "Keep it, throw it away or mix it",
+          "Settings only"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Until 2001 nothing was programmable. One chose among given formulas, and all games looked alike. Since then small programs run at two stations: shaders. Compute shaders (2009) leave the line entirely and do anything. Mesh shaders (2018) replace the first two stations."
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "from math import sin\ndef vertex(c, time): x, y, z = c; return (x, y + 0.2 * sin(3 * x + time), z)          # waves on a flag\ndef fragment(u, v):\n    \"\"\"The colour of one pixel, from its place alone. A shader knows nothing of its neighbours.\"\"\"\n    d = ((u - 0.5) ** 2 + (v - 0.5) ** 2) ** 0.5; return \"#\" if d < 0.3 else \".\" if int(u * 8) % 2 == int(v * 4) % 2 else \" \"\nprint([round(vertex((x, 0, 0), 0)[1], 2) for x in (0, 0.5, 1)])\nfor y in range(10): print(\"\".join(fragment((x + 0.5) / 40, (y + 0.5) / 10) for x in range(40)))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "In step"
+    },
+    {
+      "type": "prose",
+      "text": "Threads run in groups of 32 or 64 that share one instruction counter (SIMT). At an if, where some want this and others that, both sides are run one after the other, and the others wait."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Waiting for the others",
+        "params": [
+          {
+            "key": "w",
+            "label": "threads in a group",
+            "control": "range",
+            "min": 4,
+            "max": 64,
+            "step": 4,
+            "default": 32
+          },
+          {
+            "key": "l",
+            "label": "short way takes (% of the long)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "default": 20
+          },
+          {
+            "key": "g",
+            "label": "neighbours decide alike",
+            "control": "select",
+            "options": [
+              "no",
+              "yes"
+            ],
+            "default": "no"
+          },
+          {
+            "key": "p",
+            "label": "your share (%)",
+            "control": "range",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "default": 10
+          }
+        ],
+        "config": {
+          "sim": "simt-split",
+          "xLabel": "share that takes the long way (%)",
+          "yLabel": "time (% of the long way)",
+          "yMin": -4.0,
+          "yMax": 210.0
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "With 32 in a group, it is enough that a tenth wants the long way for nearly every group to take it. That is why shader writers fear the if, and why sorting rays before computing them can pay."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Memory"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Level",
+        "Size",
+        "Reach it in (steps)"
+      ],
+      "rows": [
+        [
+          "Registers",
+          "Some hundred kB for each block of cores",
+          "1"
+        ],
+        [
+          "Shared in a block",
+          "128 to 256 kB",
+          "About 30"
+        ],
+        [
+          "Cache for all",
+          "A few to 100 MB",
+          "About 200"
+        ],
+        [
+          "Graphics memory",
+          "8 to 32 GB, over 1 TB/s",
+          "About 500"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "A processor hides such waiting with big caches and guessing (#/computing/operating-systems/virtual-memory). A graphics chip simply takes another group meanwhile. It needs thousands of threads just to always have someone who can work. So: more delay, more throughput."
+    },
+    {
+      "type": "prose",
+      "text": "What limits you? Computing, memory or the number of triangles? Try it out: halve the resolution. If it becomes faster, it was the pixels."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Computing or fetching?",
+        "params": [
+          {
+            "key": "f",
+            "label": "peak (Tflop/s)",
+            "control": "range",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "default": 40
+          },
+          {
+            "key": "b",
+            "label": "memory (TB/s)",
+            "control": "range",
+            "min": 0.1,
+            "max": 4,
+            "step": 0.1,
+            "default": 1
+          },
+          {
+            "key": "x",
+            "label": "your program (power of two)",
+            "control": "range",
+            "min": -3,
+            "max": 10,
+            "step": 0.5,
+            "default": 2
+          }
+        ],
+        "config": {
+          "sim": "roofline",
+          "xLabel": "operations for each byte fetched (power of two)",
+          "yLabel": "speed (Tflop/s, power of ten)",
+          "yMin": -2.2,
+          "yMax": 2.4
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A frame"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Step",
+        "What",
+        "Time, for example (ms)"
+      ],
+      "rows": [
+        [
+          "1",
+          "Depth only",
+          "1"
+        ],
+        [
+          "2",
+          "Shadow maps",
+          "2"
+        ],
+        [
+          "3",
+          "Material numbers for each pixel (G-buffer)",
+          "3"
+        ],
+        [
+          "4",
+          "Light, for each pixel once",
+          "4"
+        ],
+        [
+          "5",
+          "Traced mirrors and soft light",
+          "3"
+        ],
+        [
+          "6",
+          "Transparent things, smoke",
+          "1"
+        ],
+        [
+          "7",
+          "Tone mapping, enlarging, text",
+          "2"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Deferred shading (steps 3 and 4) computes light only for what is finally seen, whatever lay behind it. The price is memory, and transparent things need a way of their own. Phones cut the picture into tiles of about 32 by 32 and finish each in fast memory on the chip, which saves energy."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Talking to it"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Interface",
+        "From",
+        "Character"
+      ],
+      "rows": [
+        [
+          "OpenGL",
+          "1992",
+          "Simple, the driver guesses much"
+        ],
+        [
+          "Vulkan, Direct3D 12, Metal",
+          "2014 to 2016",
+          "You say everything, also when to wait"
+        ],
+        [
+          "WebGPU",
+          "In all large browsers since 2025",
+          "Safe, for the Web"
+        ]
+      ]
+    },
+    {
+      "type": "prose",
+      "text": "Ten lines for a triangle in the first, about a thousand in Vulkan. Begin with WebGPU, or with Shadertoy, where you write only the fragment shader."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "More than pictures"
+    },
+    {
+      "type": "prose",
+      "text": "Multiplying matrices is the same operation as moving corners. In 2012 a network trained on two gaming cards won a competition for recognising pictures by a wide margin. Since then more such chips are sold for learning than for games (Machine Learning, #/computing/machine-learning/training)."
+    },
+    {
+      "type": "problem",
+      "title": "Time",
+      "text": "60 pictures a second, 2 million pixels, 5 shader runs for each because things overlap. How many runs a second?",
+      "solution": [],
+      "answer": "600 million."
+    },
+    {
+      "type": "problem",
+      "title": "Groups",
+      "text": "32 threads, each takes the long way with probability 5%, independently. How often does a group have to run it?",
+      "solution": [
+        "1 − 0.95^32."
+      ],
+      "answer": "81%."
+    },
+    {
+      "type": "problem",
+      "title": "Fetching",
+      "text": "A chip computes 40 Tflop/s and fetches 1 TB/s. How many operations for each byte does a program need so that memory does not limit it?",
+      "solution": [],
+      "answer": "40."
+    },
+    {
+      "type": "problem",
+      "title": "What limits?",
+      "text": "At half the resolution a game runs just as slowly. What is it?",
+      "solution": [],
+      "answer": "Not the pixels. Too many triangles or draw calls, or the processor."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Akenine-Möller et al. (2018), ch. 2, 3, 20 and 23; Giesen, F. (2011), A trip through the graphics pipeline; Williams, S., Waterman, A. & Patterson, D. (2009), Roofline, CACM 52(4), 65; Lindholm, E. et al. (2008), NVIDIA Tesla: a unified graphics and computing architecture, IEEE Micro 28(2), 39; W3C, WebGPU; Krizhevsky, A., Sutskever, I. & Hinton, G. (2012), ImageNet classification with deep convolutional neural networks, NIPS."
+    }
+  ]
+}

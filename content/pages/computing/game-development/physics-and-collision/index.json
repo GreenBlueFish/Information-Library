@@ -1,0 +1,268 @@
+{
+  "title": "Physics and Collision",
+  "intro": "In a game a bullet flies at 900 metres a second. In a sixtieth of a second that is 15 metres. If you ask only at the beginning and at the end of each step, it has jumped over the wall, the enemy and the house behind him without having been in any of them. Half of all game physics is about noticing that something happened at all.",
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Moving"
+    },
+    {
+      "type": "prose",
+      "text": "Speed first, then place, with the new speed (semi-implicit Euler). That one line of difference decides whether a spring stays quiet or blows up (#/computing/game-development/game-loop)."
+    },
+    {
+      "type": "math",
+      "tex": "v \\leftarrow v + a\\,\\Delta t,\\qquad x \\leftarrow x + v\\,\\Delta t"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def swing(first, n=2000, dt=0.1):\n    x, v = 1.0, 0.0\n    for _ in range(n):\n        if first == \"place\": x, v = x + v * dt, v - x * dt\n        else: v -= x * dt; x += v * dt\n    return (x * x + v * v) ** 0.5\nprint(\"place first: %.0f times as far, speed first: %.2f\" % (swing(\"place\"), swing(\"speed\")))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Step one: who could?"
+    },
+    {
+      "type": "prose",
+      "text": "A thousand things are half a million pairs. Nearly all are far apart. So first a rough test with boxes along the axes:"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Way",
+        "Idea",
+        "Good when"
+      ],
+      "rows": [
+        [
+          "Grid",
+          "Each thing notes its cell. Only cells beside each other are compared",
+          "All about the same size"
+        ],
+        [
+          "Sort along an axis",
+          "Sort the ends of all boxes, look at overlaps",
+          "Little changes from step to step"
+        ],
+        [
+          "Tree of boxes",
+          "As in ray tracing (#/computing/computer-graphics/ray-tracing)",
+          "Sizes differ"
+        ]
+      ]
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "import random\nfrom collections import defaultdict\nr = random.Random(1); N, R, W = 1000, 1.0, 100; P = [(r.uniform(0, W), r.uniform(0, W)) for _ in range(N)]\nnear = lambda i, j: (P[i][0] - P[j][0]) ** 2 + (P[i][1] - P[j][1]) ** 2 < (2 * R) ** 2\nall_pairs = {(i, j) for i in range(N) for j in range(i) if near(i, j)}\ngrid = defaultdict(list); [grid[int(x / (2 * R)), int(y / (2 * R))].append(i) for i, (x, y) in enumerate(P)]\ntests, found = 0, set()\nfor (a, b), L in grid.items():\n    for i in L:\n        for u in (a - 1, a, a + 1):\n            for v in (b - 1, b, b + 1):\n                for j in grid.get((u, v), ()):\n                    if j < i: tests += 1; found |= {(i, j)} if near(i, j) else set()\nprint(\"all pairs: %d tests, grid: %d tests, the same %d hits: %s\" % (N * (N - 1) // 2, tests, len(found), found == all_pairs))"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Step two: do they?"
+    },
+    {
+      "type": "table",
+      "columns": [
+        "Shapes",
+        "Test"
+      ],
+      "rows": [
+        [
+          "Two circles or balls",
+          "Distance less than the sum of the radii"
+        ],
+        [
+          "Boxes along the axes",
+          "Overlap on each axis"
+        ],
+        [
+          "Convex shapes",
+          "Separating axes: if there is a line on which their shadows do not overlap, they do not touch"
+        ],
+        [
+          "Any convex shapes",
+          "GJK (1988): walks to the closest point in the difference of both shapes"
+        ]
+      ]
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Two boxes and their shadows",
+        "params": [
+          {
+            "key": "x",
+            "label": "second box, x",
+            "control": "range",
+            "min": -4,
+            "max": 4,
+            "step": 0.1,
+            "default": 1.6
+          },
+          {
+            "key": "y",
+            "label": "second box, y",
+            "control": "range",
+            "min": -3,
+            "max": 3,
+            "step": 0.1,
+            "default": 0.8
+          },
+          {
+            "key": "a",
+            "label": "turned (degrees)",
+            "control": "range",
+            "min": 0,
+            "max": 90,
+            "step": 5,
+            "default": 30
+          }
+        ],
+        "config": {
+          "sim": "sat-boxes",
+          "xLabel": "x",
+          "yLabel": "y"
+        }
+      }
+    },
+    {
+      "type": "prose",
+      "text": "In two dimensions only the directions of the edges need be tried. If all shadows overlap, they touch, and the direction with the smallest overlap says which way to push them apart."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Too fast"
+    },
+    {
+      "type": "prose",
+      "text": "Continuous collision detection asks not where a thing is but when it arrives. For a ball against a wall that is a division. More simply: stretch the shape along its way (swept box), or for bullets just send a ray."
+    },
+    {
+      "type": "widget",
+      "widget": {
+        "type": "parameter-plot",
+        "title": "Through the wall",
+        "params": [
+          {
+            "key": "v",
+            "label": "speed (m a second)",
+            "control": "range",
+            "min": 1,
+            "max": 900,
+            "step": 1,
+            "default": 60
+          },
+          {
+            "key": "hz",
+            "label": "steps a second",
+            "control": "range",
+            "min": 30,
+            "max": 240,
+            "step": 30,
+            "default": 60
+          },
+          {
+            "key": "w",
+            "label": "thickness of the wall (m)",
+            "control": "range",
+            "min": 0.05,
+            "max": 2,
+            "step": 0.05,
+            "default": 0.2
+          },
+          {
+            "key": "r",
+            "label": "size of the thing (m)",
+            "control": "range",
+            "min": 0.01,
+            "max": 1,
+            "step": 0.01,
+            "default": 0.1
+          }
+        ],
+        "config": {
+          "sim": "tunnel-steps",
+          "xLabel": "place (m)",
+          "yLabel": "step"
+        }
+      }
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Step three: what now?"
+    },
+    {
+      "type": "prose",
+      "text": "At the point of contact a push J acts along the normal, on both, in opposite directions. How large must it be so that they fly apart with e times the speed at which they came?"
+    },
+    {
+      "type": "math",
+      "tex": "J=\\frac{-(1+e)\\,(\\mathbf{v}_{rel}\\cdot\\mathbf{n})}{1/m_1+1/m_2}",
+      "caption": "e = 0: clay, e = 1: billiards. Turning adds two more terms below the line"
+    },
+    {
+      "type": "code",
+      "lang": "python",
+      "source": "def bounce(m1, v1, m2, v2, e):\n    J = -(1 + e) * (v2 - v1) / (1 / m1 + 1 / m2); return v1 - J / m1, v2 + J / m2\nfor e in (0, 0.5, 1): a, b = bounce(2, 3, 1, -1, e); print(\"e=%.1f: %.2f and %.2f, momentum %.2f, energy lost %.2f\" % (e, a, b, 2 * a + b, 0.5 * (2 * 9 + 1) - 0.5 * (2 * a * a + b * b)))"
+    },
+    {
+      "type": "prose",
+      "text": "Friction pushes along the surface, at most μ times the normal push."
+    },
+    {
+      "type": "prose",
+      "text": "A pile of boxes is the hard test: each contact influences all others. One goes through all of them several times and corrects each a little (sequential impulses, Erin Catto's Box2D, 2006). Ten rounds suffice for a wall, not for a tower of twenty. Two tricks help: begin with last step's pushes (warm starting), and put to sleep what does not move."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Not too real"
+    },
+    {
+      "type": "prose",
+      "text": "In a jump-and-run physics is usually a lie. The hero stops in the air when you release the button, he can turn while flying, he stands on edges with half a foot. A real body in his place would be no fun to steer. So heroes are mostly capsules moved by hand, and only the barrels follow Newton."
+    },
+    {
+      "type": "problem",
+      "title": "Pairs",
+      "text": "How many pairs do 200 things have?",
+      "solution": [],
+      "answer": "19,900."
+    },
+    {
+      "type": "problem",
+      "title": "Tunnel",
+      "text": "A ball of 10 cm flies at 30 m/s against a wall of 10 cm. How many steps a second are needed for it to be inside at least once?",
+      "solution": [
+        "It may move at most 10 + 10 cm in a step."
+      ],
+      "answer": "At least 150."
+    },
+    {
+      "type": "problem",
+      "title": "A wall",
+      "text": "A ball of 1 kg hits a wall at 5 m/s with e = 0.6. How large is the push?",
+      "solution": [],
+      "hint": "The wall has infinite mass.",
+      "answer": "1.6 × 5 = 8 N s. It flies back at 3 m/s."
+    },
+    {
+      "type": "problem",
+      "title": "Boxes",
+      "text": "Two boxes along the axes: one from (0, 0) to (2, 2), the other from (1.5, 1) to (4, 3). In which direction do you push them apart?",
+      "solution": [],
+      "answer": "They overlap by 0.5 in x and by 1 in y. Along x, by 0.5."
+    },
+    {
+      "type": "callout",
+      "text": "Sources: Ericson, C. (2005), Real-Time Collision Detection; Gilbert, E. G., Johnson, D. W. & Keerthi, S. S. (1988), A fast procedure for computing the distance between complex objects, IEEE J. Robotics Autom. 4, 193; Catto, E. (2006), Fast and simple physics using sequential impulses, GDC; Millington, I. (2010), Game Physics Engine Development, 2nd ed.; Müller, M. et al. (2020), Detailed rigid body simulation with extended position based dynamics, SCA."
+    }
+  ]
+}
